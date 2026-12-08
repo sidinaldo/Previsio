@@ -6,6 +6,7 @@ using Previsio.Aplicacao.Abstracoes;
 using Previsio.Aplicacao.Notas;
 using Previsio.Aplicacao.Avisos;
 using Previsio.Aplicacao.Dtos;
+using Previsio.Aplicacao.WhatsApp;
 
 namespace Previsio.Aplicacao.Saude;
 
@@ -25,12 +26,14 @@ public class SaudeService
         new string[] { "busca-xml-sefaz", "XML na SEFAZ (notas só em PDF)" },
         new string[] { "resumo-semanal", "Resumo por e-mail" },
         new string[] { "alerta-vencimentos", "Alerta de vencimentos (hoje e amanhã)" },
+        new string[] { "alerta-whatsapp", "Alerta de vencimentos por WhatsApp" },
         new string[] { "avisos-teste", "Avisos do teste grátis" }
     };
 
     private readonly IRepositorio<Cliente> _clientes;
     private readonly IRepositorio<Aviso> _registrosAviso;
     private readonly IRepositorio<NotaFiscal> _notas;
+    private readonly IRepositorio<EnvioWhatsApp> _enviosWhatsApp;
     private readonly AvisosService _avisos;
     private readonly IAgendaJobs _agenda;
     private readonly TimeProvider _relogio;
@@ -39,6 +42,7 @@ public class SaudeService
         IRepositorio<Cliente> clientes,
         IRepositorio<Aviso> registrosAviso,
         IRepositorio<NotaFiscal> notas,
+        IRepositorio<EnvioWhatsApp> enviosWhatsApp,
         AvisosService avisos,
         IAgendaJobs agenda,
         TimeProvider relogio)
@@ -46,6 +50,7 @@ public class SaudeService
         _clientes = clientes;
         _registrosAviso = registrosAviso;
         _notas = notas;
+        _enviosWhatsApp = enviosWhatsApp;
         _avisos = avisos;
         _agenda = agenda;
         _relogio = relogio;
@@ -76,6 +81,12 @@ public class SaudeService
             .Select(g => new { g.Key.ClienteId, g.Key.EmpresaId, g.Key.Status, Quantidade = g.Count(), UltimaEm = g.Max(n => n.RecebidaEm) })
             .ToListAsync(cancelamento);
 
+        // Envios de WhatsApp dos últimos dias, de todas as redes de uma vez
+        DateTime hoje = PeriodoTeste.HojeBrasil(saude.GeradoEm);
+        List<EnvioWhatsApp> enviosWhatsApp = await SituacaoWhatsAppRede
+            .Recentes(_enviosWhatsApp.ConsultarSomenteLeitura(), hoje)
+            .ToListAsync(cancelamento);
+
         foreach (Cliente cliente in clientes)
         {
             var rede = new SaudeRedeDto();
@@ -89,6 +100,10 @@ public class SaudeService
             rede.AvisosAbertos = avisos.Count(a => a.ClienteId == cliente.Id);
             rede.Atencao = rede.AvisosAbertos > 0;
             rede.Caixa = Caixa(cliente);
+            if (SituacaoWhatsAppRede.Ligado(cliente))
+            {
+                rede.WhatsApp = WhatsApp(enviosWhatsApp.Where(e => e.ClienteId == cliente.Id).ToList());
+            }
 
             var daRede = contagens.Where(c => c.ClienteId == cliente.Id).ToList();
             rede.NotasAguardando = daRede.Where(c => c.Status == StatusNota.Recebida).Sum(c => c.Quantidade);
@@ -193,6 +208,26 @@ public class SaudeService
         }
         // Estado que o Hangfire já apagou (expirou): a execução aconteceu e não ficou erro
         return "Ok";
+    }
+
+    private static SaudeWhatsAppDto WhatsApp(List<EnvioWhatsApp> envios)
+    {
+        var dto = new SaudeWhatsAppDto();
+        SituacaoWhatsAppRede? situacao = SituacaoWhatsAppRede.Do(envios);
+        if (situacao == null)
+        {
+            return dto;
+        }
+        dto.UltimoDia = situacao.UltimoDia;
+        dto.Enviados = situacao.Enviados;
+        dto.Falhas = situacao.Falhas;
+        dto.Falhando = situacao.Falhando;
+        if (situacao.Falhas > 0)
+        {
+            dto.UltimaFalhaEm = situacao.UltimaFalhaEm;
+            dto.UltimoErro = situacao.UltimoErro;
+        }
+        return dto;
     }
 
     private static SaudeCaixaDto Caixa(ICaixaEmail caixa)

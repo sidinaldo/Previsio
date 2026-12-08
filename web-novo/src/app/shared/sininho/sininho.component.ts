@@ -14,7 +14,8 @@ const ICONES: Record<TipoAviso, string> = {
   NotaComProblema: 'receipt_long',
   BlingDesconectado: 'link_off',
   CaixaEmailFalhando: 'mail',
-  ContasVencidas: 'event_busy'
+  ContasVencidas: 'event_busy',
+  WhatsAppFalhando: 'sms_failed'
 };
 
 /**

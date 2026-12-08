@@ -151,6 +151,29 @@
             </div>
           </div>
 
+          @if (rede.whatsApp; as whatsApp) {
+            <div class="pv-saude__caixa pv-saude__whatsapp" [class.pv-saude__caixa--falhando]="whatsApp.falhando">
+              <i class="material-icons" aria-hidden="true">chat</i>
+              <div>
+                <span class="pv-saude__caixa-titulo">WhatsApp</span>
+                @if (whatsApp.ultimoDia) {
+                  <span>Em {{ whatsApp.ultimoDia | date:'dd/MM/yyyy' }}: {{ quantidade(whatsApp.enviados, 'enviada', 'enviadas') }} · {{ quantidade(whatsApp.falhas, 'com falha', 'com falha') }}</span>
+                  @if (whatsApp.falhando) {
+                    <span class="badge badge-danger ml-1">Falhando</span>
+                    <span class="pv-tabela__auxiliar">Os alertas continuam indo por e-mail.</span>
+                  }
+                  @if (whatsApp.ultimoErro) {
+                    <span class="pv-tabela__auxiliar pv-tabela__auxiliar--quebra">
+                      Última falha às {{ whatsApp.ultimaFalhaEm | date:'dd/MM/yyyy HH:mm' }}: {{ whatsApp.ultimoErro }}
+                    </span>
+                  }
+                } @else {
+                  <span class="pv-tabela__auxiliar">Ligado, sem envio nos últimos dias</span>
+                }
+              </div>
+            </div>
+          }
+
           @if (rede.empresas.length > 0) {
             <div class="table-responsive">
               <table class="table">

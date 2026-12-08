@@ -11,6 +11,8 @@ public class SaudeRedeDto
     public bool Atencao { get; set; }
     public int AvisosAbertos { get; set; }
     public SaudeCaixaDto? Caixa { get; set; }
+    // Nulo quando a rede não usa WhatsApp (alerta e resumo desligados)
+    public SaudeWhatsAppDto? WhatsApp { get; set; }
     public int NotasAguardando { get; set; }
     public int NotasComProblema { get; set; }
     public DateTime? UltimaNotaEm { get; set; }

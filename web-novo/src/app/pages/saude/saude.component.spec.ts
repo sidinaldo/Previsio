@@ -14,6 +14,10 @@ function rede(clienteId: number, nome: string, atencao: boolean): SaudeRede {
       ultimaFalhaEm: atencao ? '2026-11-11T14:00:00Z' : null,
       ultimoErro: atencao ? 'Usuário ou senha recusados' : null, falhando: atencao
     },
+    whatsApp: atencao
+      ? { ultimoDia: '2026-11-11T00:00:00', enviados: 0, falhas: 2, ultimaFalhaEm: '2026-11-11T12:05:00Z',
+          ultimoErro: 'Número sem WhatsApp', falhando: true }
+      : null,
     notasAguardando: 1, notasComProblema: atencao ? 3 : 0, ultimaNotaEm: '2026-11-11T12:00:00Z',
     empresas: [{
       id: clienteId * 10, nome: 'Loja ' + nome, cnpj: '11222333000181', erpConectado: !atencao,
@@ -71,6 +75,18 @@ describe('SaudeComponent', () => {
     expect(redes[1].textContent).toContain('Em dia');
     expect(redes[1].textContent).toContain('Conectado');
     expect(redes[1].textContent).toContain('11.222.333/0001-81');
+  });
+
+  it('mostra o WhatsApp falhando só na rede que usa WhatsApp', async () => {
+    const { tela } = await montar();
+    const redes = tela.querySelectorAll('.pv-saude__rede');
+    const whatsApp = redes[0].querySelector('.pv-saude__whatsapp');
+    expect(whatsApp?.classList.contains('pv-saude__caixa--falhando')).toBe(true);
+    expect(whatsApp?.textContent).toContain('Em 11/11/2026: 0 enviadas · 2 com falha');
+    expect(whatsApp?.textContent).toContain('Falhando');
+    expect(whatsApp?.textContent).toContain('continuam indo por e-mail');
+    expect(whatsApp?.textContent).toContain('Número sem WhatsApp');
+    expect(redes[1].querySelector('.pv-saude__whatsapp')).toBeNull();
   });
 
   it('filtra por nome e só as que pedem atenção', async () => {
