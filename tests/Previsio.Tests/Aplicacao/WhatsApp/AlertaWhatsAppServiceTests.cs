@@ -82,6 +82,26 @@ public class AlertaWhatsAppServiceTests
         return ServicosDeTeste.AlertaVencimentosService(_db, _email, _configuracao, _relogio, NullLogger<AlertaVencimentosService>.Instance, _whatsapp);
     }
 
+    [Fact]
+    public async Task Rede_bpo_manda_whatsapp_so_aos_usuarios_do_bpo_e_nunca_ao_cliente_final()
+    {
+        await CadastrarRede();
+        _rede.EhBpo = true;
+        var clienteFinal = new ClienteFinal { ClienteId = _rede.Id, Nome = "Auto Peças Alfa", DestinoAlertas = DestinoAlertasBpo.Ambos };
+        _db.ClientesFinais.Add(clienteFinal);
+        await _db.SaveChangesAsync();
+        Usuario("Bia BPO", "5584999990001", optIn: true);
+        Usuario usuarioDoCliente = Usuario("Ana Alfa", "5584999990002", optIn: true);
+        usuarioDoCliente.ClienteFinalId = clienteFinal.Id;
+        Conta(1, 900m, "ALFA DISTRIBUIDORA");
+        await _db.SaveChangesAsync();
+        Em(Hoje, 9);
+
+        await Servico().EnviarDevidosAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { "5584999990001" }, _whatsapp.Enviados.Select(e => e.Telefone).ToArray());
+    }
+
     // ---------------------------------------------------------------- antecedência e duplicidade
 
     [Fact]
