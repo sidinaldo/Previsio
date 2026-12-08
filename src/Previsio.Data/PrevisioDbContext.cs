@@ -60,6 +60,9 @@ public class PrevisioDbContext : DbContext
             entidade.Property(e => e.SefazBuscaAtiva).HasDefaultValue(true);
             entidade.Property(e => e.SefazUltimoNsu).HasMaxLength(15);
             entidade.Property(e => e.SefazSituacao).HasMaxLength(500);
+            entidade.Property(e => e.SaldoInicial).HasPrecision(14, 2);
+            entidade.Property(e => e.SaldoInicialData).HasColumnType("date");
+            entidade.Ignore(e => e.SaldoInicialInformado);
 
             entidade.HasOne(e => e.Cliente)
                 .WithMany(c => c.Empresas)

@@ -182,6 +182,11 @@ export class RelatoriosComponent {
     window.print();
   }
 
+  /** Coluna do saldo acumulado: com o fluxo de caixa (como antes) ou com algum saldo inicial informado. */
+  mostraAcumulado(d: Dossie): boolean {
+    return d.projecao.fluxoCaixaAtivo || d.projecao.saldoInicialInformado === true;
+  }
+
   cnpj(valor: string): string {
     return formatarCnpj(valor);
   }

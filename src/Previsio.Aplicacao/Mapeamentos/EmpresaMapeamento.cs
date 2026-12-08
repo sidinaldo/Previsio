@@ -27,6 +27,9 @@ public static class EmpresaMapeamento
         dto.ImapUsuario = empresa.ImapUsuario;
         dto.ImapSenhaCadastrada = !string.IsNullOrEmpty(empresa.ImapSenhaProtegida);
         dto.UltimaSincronizacaoEm = empresa.UltimaSincronizacaoEm;
+        dto.SaldoInicial = empresa.SaldoInicial;
+        dto.SaldoInicialData = empresa.SaldoInicialData;
+        dto.SaldoInicialInformado = empresa.SaldoInicialInformado;
         dto.CertificadoCadastrado = empresa.TemCertificado;
         dto.CertificadoTitular = empresa.CertificadoTitular;
         dto.CertificadoValidoAte = empresa.CertificadoValidoAte;

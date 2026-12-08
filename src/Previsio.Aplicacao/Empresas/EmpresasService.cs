@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Previsio.Core.Comum;
 using Previsio.Core.Entidades;
 using Previsio.Core.NFe;
 using Previsio.Core.Abstracoes;
@@ -17,6 +18,12 @@ namespace Previsio.Aplicacao.Empresas;
 public class EmpresasService
 {
     public const string MensagemNaoEncontrada = "Empresa não encontrada.";
+    public const string MensagemSaldoObrigatorio = "Informe o saldo inicial.";
+    public const string MensagemSaldoForaDoLimite = "Saldo inicial fora do limite aceito.";
+    public const string MensagemSaldoDataFutura = "A data do saldo inicial não pode estar no futuro.";
+
+    // Cabe na coluna numeric(14,2)
+    public const decimal SaldoInicialMaximo = 999999999999.99m;
 
     private readonly IRepositorio<Empresa> _empresas;
     private readonly IRepositorio<Cliente> _clientes;
@@ -209,6 +216,78 @@ public class EmpresasService
 
         await _empresas.SalvarAsync(cancelamento);
         return Resultado<EmpresaDto>.Ok(EmpresaMapeamento.ParaDto(empresa));
+    }
+
+    /// <summary>
+    /// Informa ou altera o saldo bancário da empresa numa data (padrão: hoje). O saldo pode ser
+    /// negativo; a data não pode estar no futuro. Quem chama garante o perfil (Admin ou Gestor);
+    /// aqui fica o isolamento: empresa de outra rede responde como inexistente.
+    /// </summary>
+    public async Task<Resultado<EmpresaDto>> AlterarSaldoInicialAsync(
+        int empresaId, SaldoInicialDto dados, ClaimsPrincipal usuario, CancellationToken cancelamento)
+    {
+        Empresa? empresa = await ObterParaAlterarAsync(empresaId, usuario, cancelamento);
+        if (empresa == null)
+        {
+            return Resultado<EmpresaDto>.NaoEncontrado(MensagemNaoEncontrada);
+        }
+
+        if (!dados.Valor.HasValue)
+        {
+            return Resultado<EmpresaDto>.Invalido(MensagemSaldoObrigatorio);
+        }
+        decimal valor = Math.Round(dados.Valor.Value, 2);
+        if (Math.Abs(valor) > SaldoInicialMaximo)
+        {
+            return Resultado<EmpresaDto>.Invalido(MensagemSaldoForaDoLimite);
+        }
+
+        DateTime hoje = RelogioBrasil.Hoje();
+        DateTime data = hoje;
+        if (dados.Data.HasValue)
+        {
+            data = dados.Data.Value.Date;
+        }
+        if (data > hoje)
+        {
+            return Resultado<EmpresaDto>.Invalido(MensagemSaldoDataFutura);
+        }
+
+        empresa.SaldoInicial = valor;
+        empresa.SaldoInicialData = data;
+        await _empresas.SalvarAsync(cancelamento);
+        return Resultado<EmpresaDto>.Ok(EmpresaMapeamento.ParaDto(empresa));
+    }
+
+    /// <summary>
+    /// Volta a empresa para "saldo inicial não informado": a projeção dela parte de zero, com o aviso.
+    /// </summary>
+    public async Task<Resultado<EmpresaDto>> RemoverSaldoInicialAsync(
+        int empresaId, ClaimsPrincipal usuario, CancellationToken cancelamento)
+    {
+        Empresa? empresa = await ObterParaAlterarAsync(empresaId, usuario, cancelamento);
+        if (empresa == null)
+        {
+            return Resultado<EmpresaDto>.NaoEncontrado(MensagemNaoEncontrada);
+        }
+
+        empresa.SaldoInicial = null;
+        empresa.SaldoInicialData = null;
+        await _empresas.SalvarAsync(cancelamento);
+        return Resultado<EmpresaDto>.Ok(EmpresaMapeamento.ParaDto(empresa));
+    }
+
+    // Empresa de outra rede volta nula, igual a inexistente, para não revelar ids
+    private async Task<Empresa?> ObterParaAlterarAsync(int empresaId, ClaimsPrincipal usuario, CancellationToken cancelamento)
+    {
+        bool permitido = await _acesso.PodeAcessarAsync(usuario, empresaId, cancelamento);
+        if (!permitido)
+        {
+            return null;
+        }
+        return await _empresas.Consultar()
+            .Include(e => e.Cliente)
+            .FirstOrDefaultAsync(e => e.Id == empresaId, cancelamento);
     }
 
     /// <summary>

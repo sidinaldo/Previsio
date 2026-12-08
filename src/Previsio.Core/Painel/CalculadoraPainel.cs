@@ -46,6 +46,13 @@ public class CalculadoraPainel
         resumo.NotasPendentes = notasPendentes.Count;
         resumo.ValorNotasPendentes = notasPendentes.Sum(n => n.ValorTotal);
 
+        // Saldo inicial: soma das empresas do painel (as sem saldo informado entram como zero)
+        resumo.SaldoInicial = SaldoInicialProjecao.Soma(empresas);
+        resumo.SaldoInicialInformado = empresas.Any(e => e.SaldoInicial.HasValue);
+        resumo.EmpresasSemSaldoInicial = empresas.Count(e => !e.SaldoInicial.HasValue);
+        resumo.SaldoInicialData = SaldoInicialProjecao.DataComum(empresas);
+        resumo.AvisoSaldoInicial = SaldoInicialProjecao.AvisoDaRede(empresas);
+
         DateTime fimSemanaAtual = inicio.AddDays(6);
         resumo.TotalSemanaAtual = contasDoPeriodo
             .Where(c => c.Vencimento.Date <= fimSemanaAtual)
@@ -85,6 +92,10 @@ public class CalculadoraPainel
             total.NotasPendentes = pendentesEmpresa.Count;
             total.ValorNotasPendentes = pendentesEmpresa.Sum(n => n.ValorTotal);
             total.UltimaSincronizacaoEm = empresa.UltimaSincronizacaoEm;
+            total.SaldoInicial = empresa.SaldoInicial;
+            total.SaldoInicialData = empresa.SaldoInicialData;
+            total.SaldoInicialInformado = empresa.SaldoInicial.HasValue;
+            total.AvisoSaldoInicial = SaldoInicialProjecao.AvisoDaEmpresa(empresa);
 
             if (contasEmpresa.Count > 0)
             {
@@ -99,6 +110,7 @@ public class CalculadoraPainel
         }
 
         resumo.NotasParaResolver = MaisUrgentes(notasPendentes, empresas);
+        AtualizarSaldosAcumulados(resumo);
         return resumo;
     }
 
@@ -137,20 +149,43 @@ public class CalculadoraPainel
         resumo.QuantidadeContasReceber = doPeriodo.Count;
         resumo.SaldoPeriodo = resumo.TotalEntradasPeriodo - resumo.TotalPeriodo;
 
-        decimal acumulado = 0m;
         foreach (TotalSemana semana in resumo.Semanas)
         {
             semana.Entradas = doPeriodo
                 .Where(c => c.Vencimento.Date >= semana.Inicio && c.Vencimento.Date <= semana.Fim)
                 .Sum(c => c.Valor);
             semana.Saldo = semana.Entradas - semana.Valor;
-            acumulado = acumulado + semana.Saldo;
-            semana.SaldoAcumulado = acumulado;
         }
 
         foreach (TotalEmpresa empresa in resumo.Empresas)
         {
             empresa.ValorReceber = doPeriodo.Where(c => c.EmpresaId == empresa.EmpresaId).Sum(c => c.Valor);
+        }
+        AtualizarSaldosAcumulados(resumo);
+    }
+
+    /// <summary>
+    /// Saldo acumulado das semanas (a partir do saldo inicial da rede), o saldo no fim do período e o
+    /// de cada empresa (a partir do saldo inicial dela). Sem o fluxo de caixa, as entradas são zero.
+    /// </summary>
+    private static void AtualizarSaldosAcumulados(ResumoPainel resumo)
+    {
+        decimal acumulado = resumo.SaldoInicial;
+        foreach (TotalSemana semana in resumo.Semanas)
+        {
+            acumulado = acumulado + semana.Entradas - semana.Valor;
+            semana.SaldoAcumulado = acumulado;
+        }
+        resumo.SaldoAcumuladoFinal = acumulado;
+
+        foreach (TotalEmpresa empresa in resumo.Empresas)
+        {
+            decimal inicial = 0m;
+            if (empresa.SaldoInicial.HasValue)
+            {
+                inicial = empresa.SaldoInicial.Value;
+            }
+            empresa.SaldoAcumulado = inicial + empresa.ValorReceber - empresa.Valor;
         }
     }
 
