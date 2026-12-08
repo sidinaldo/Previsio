@@ -396,6 +396,7 @@ public static class ServicosDeTeste
             new Repositorio<Cliente>(db),
             new Repositorio<Aviso>(db),
             new Repositorio<NotaFiscal>(db),
+            new Repositorio<EnvioWhatsApp>(db),
             avisos,
             agenda,
             relogio);
@@ -457,6 +458,7 @@ public static class ServicosDeTeste
             new Repositorio<NotaFiscal>(db),
             new Repositorio<NotaSoPdf>(db),
             new Repositorio<ContaPagarSincronizada>(db),
+            new Repositorio<EnvioWhatsApp>(db),
             email,
             configuracao,
             relogio,

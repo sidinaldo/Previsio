@@ -16,5 +16,9 @@ public enum TipoAviso
     CaixaEmailFalhando = 2,
 
     // Contas a pagar em aberto no Bling com vencimento passado há mais dias que a tolerância da rede
-    ContasVencidas = 3
+    ContasVencidas = 3,
+
+    // No último dia com envio, o WhatsApp falhou com todos os destinatários (número bloqueado
+    // ou desconectado). Os alertas continuam indo por e-mail.
+    WhatsAppFalhando = 4
 }

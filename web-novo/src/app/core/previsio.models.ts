@@ -721,7 +721,7 @@ export const DESCRICAO_ETAPA: { [etapa: string]: string } = {
   LancamentoContaPagar: 'Lançamento da conta a pagar'
 };
 
-export type TipoAviso = 'NotaComProblema' | 'BlingDesconectado' | 'CaixaEmailFalhando' | 'ContasVencidas';
+export type TipoAviso = 'NotaComProblema' | 'BlingDesconectado' | 'CaixaEmailFalhando' | 'ContasVencidas' | 'WhatsAppFalhando';
 
 /** Um problema em aberto que precisa de alguém (sininho do topo). */
 export interface Aviso {
@@ -775,6 +775,16 @@ export interface SaudeCaixa {
   falhando: boolean;
 }
 
+// WhatsApp da rede: o último dia com envio (nulo quando ainda não houve) e se nada saiu nele
+export interface SaudeWhatsApp {
+  ultimoDia: string | null;
+  enviados: number;
+  falhas: number;
+  ultimaFalhaEm: string | null;
+  ultimoErro: string | null;
+  falhando: boolean;
+}
+
 export interface SaudeEmpresa {
   id: number;
   nome: string;
@@ -797,6 +807,8 @@ export interface SaudeRede {
   atencao: boolean;
   avisosAbertos: number;
   caixa: SaudeCaixa | null;
+  // Nulo quando a rede não usa WhatsApp
+  whatsApp?: SaudeWhatsApp | null;
   notasAguardando: number;
   notasComProblema: number;
   ultimaNotaEm: string | null;
