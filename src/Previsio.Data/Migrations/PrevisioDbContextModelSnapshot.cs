@@ -571,6 +571,13 @@ namespace Previsio.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<decimal?>("SaldoInicial")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateTime?>("SaldoInicialData")
+                        .HasColumnType("date");
+
                     b.Property<bool>("SefazBuscaAtiva")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

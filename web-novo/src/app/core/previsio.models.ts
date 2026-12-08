@@ -3,9 +3,10 @@ export interface TotalSemana {
   fim: string;
   /** Saídas: contas a pagar em aberto da semana. */
   valor: number;
-  /** Fluxo de caixa: contas a receber em aberto da semana, entradas - saídas e o acumulado. */
+  /** Fluxo de caixa: contas a receber em aberto da semana e entradas - saídas. */
   entradas?: number;
   saldo?: number;
+  /** Saldo inicial + entradas - saídas acumuladas até o fim da semana (sem o fluxo, entradas = 0). */
   saldoAcumulado?: number;
 }
 
@@ -22,6 +23,14 @@ export interface TotalEmpresa {
   proximoVencimento: string | null;
   valorProximoVencimento: number;
   ultimaSincronizacaoEm: string | null;
+  /** Saldo bancário informado pela rede; null = não informado (a projeção da empresa parte de zero). */
+  saldoInicial?: number | null;
+  saldoInicialData?: string | null;
+  saldoInicialInformado?: boolean;
+  /** Texto pronto da API quando o saldo não foi informado; null quando foi. */
+  avisoSaldoInicial?: string | null;
+  /** Saldo inicial + a receber - a pagar no período, só desta empresa. */
+  saldoAcumulado?: number;
 }
 
 export interface ResumoPainel {
@@ -42,6 +51,16 @@ export interface ResumoPainel {
   saldoPeriodo?: number;
   totalReceberVencido?: number;
   quantidadeReceberVencido?: number;
+  /** Soma dos saldos iniciais informados das empresas (as sem saldo entram como zero). */
+  saldoInicial?: number;
+  saldoInicialInformado?: boolean;
+  empresasSemSaldoInicial?: number;
+  /** Data comum dos saldos; null quando as datas diferem (cada empresa traz a sua) ou nenhuma informou. */
+  saldoInicialData?: string | null;
+  /** Texto pronto da API quando falta saldo inicial; null quando todas informaram. */
+  avisoSaldoInicial?: string | null;
+  /** Saldo inicial + entradas - saídas do período. */
+  saldoAcumuladoFinal?: number;
   semanas: TotalSemana[];
   empresas: TotalEmpresa[];
   /** As notas pendentes que vencem primeiro (até 5); as demais ficam em Notas pendentes. */
@@ -160,10 +179,20 @@ export interface Empresa {
   sefazUltimaBuscaEm?: string | null;
   sefazSituacao?: string | null;
   uf?: string | null;
+  /** Saldo bancário da empresa numa data (pode ser negativo); null = não informado. */
+  saldoInicial?: number | null;
+  saldoInicialData?: string | null;
+  saldoInicialInformado?: boolean;
   ativo: boolean;
   /** Rede BPO: o cliente final dono do CNPJ (nulo = do próprio BPO). */
   clienteFinalId?: number | null;
   clienteFinalNome?: string | null;
+}
+
+/** Saldo inicial a gravar: data vazia = hoje. */
+export interface SaldoInicial {
+  valor: number;
+  data: string | null;
 }
 
 export type OrigemAplicativoErp = 'Empresa' | 'Rede' | 'Padrao';
@@ -296,6 +325,8 @@ export interface Usuario {
   redeBpo?: boolean;
   /** Só consulta (painel, dossiê, contas, notas): sem cadastro nem configuração. */
   somenteConsulta?: boolean;
+  /** Admin e Gestor informam o saldo inicial das empresas; o Cliente só vê (decidido pela API). */
+  podeAlterarSaldoInicial?: boolean;
 }
 
 export const PERFIL_CLIENTE = 'Cliente';
@@ -859,7 +890,7 @@ export interface Dossie {
   /** Rede BPO: o dossiê é só deste cliente final. */
   clienteFinalId?: number | null;
   clienteFinalNome?: string | null;
-  empresas: { nome: string; cnpj: string }[];
+  empresas: EmpresaDossie[];
   geradoEm: string;
   dias: number;
   de: string;
@@ -869,6 +900,17 @@ export interface Dossie {
   comparativo: ComparativoDossie;
 }
 
+export interface EmpresaDossie {
+  nome: string;
+  cnpj: string;
+  /** Saldo bancário informado; null = não informado (a projeção da empresa parte de zero). */
+  saldoInicial?: number | null;
+  saldoInicialData?: string | null;
+  saldoInicialInformado?: boolean;
+  avisoSaldoInicial?: string | null;
+  saldoAcumulado?: number;
+}
+
 export interface ProjecaoCaixa {
   inicio: string;
   fim: string;
@@ -876,6 +918,14 @@ export interface ProjecaoCaixa {
   totalEntradas: number;
   totalSaidas: number;
   saldo: number;
+  /** Soma dos saldos iniciais informados; as empresas sem saldo entram como zero. */
+  saldoInicial?: number;
+  saldoInicialInformado?: boolean;
+  empresasSemSaldoInicial?: number;
+  saldoInicialData?: string | null;
+  avisoSaldoInicial?: string | null;
+  /** Saldo inicial + entradas - saídas do período. */
+  saldoFinal?: number;
   saidasVencidas: number;
   entradasVencidas: number;
   mediaSaidasSemana: number;

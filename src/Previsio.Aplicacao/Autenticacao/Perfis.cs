@@ -14,6 +14,18 @@ public static class Perfis
     // Quem pode cadastrar e alterar usuários
     public const string GestaoUsuarios = Admin + "," + Gestor;
 
+    // Quem informa e altera o saldo inicial das empresas; o Cliente só vê
+    public const string AlteracaoSaldoInicial = Admin + "," + Gestor;
+
+    public static bool PodeAlterarSaldoInicial(PerfilUsuario perfil)
+    {
+        if (perfil == PerfilUsuario.Admin || perfil == PerfilUsuario.Gestor)
+        {
+            return true;
+        }
+        return false;
+    }
+
     public static string Nome(PerfilUsuario perfil)
     {
         if (perfil == PerfilUsuario.Admin)

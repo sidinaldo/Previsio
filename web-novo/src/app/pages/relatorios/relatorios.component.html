@@ -72,6 +72,16 @@
                 {{ empresa.nome }} ({{ cnpj(empresa.cnpj) }})@if (!ultima) {<span>, </span>}
               }
             </span>
+            <span class="pv-dossie__saldos">
+              @for (empresa of d.empresas; track empresa.cnpj; let ultima = $last) {
+                @if (empresa.saldoInicialInformado) {
+                  {{ empresa.nome }}: saldo inicial {{ empresa.saldoInicial | currency:'BRL':'symbol':'1.2-2' }} em {{ empresa.saldoInicialData | date:'dd/MM/yyyy' }}
+                } @else {
+                  {{ empresa.nome }}: {{ empresa.avisoSaldoInicial }}
+                }
+                @if (!ultima) {<span> · </span>}
+              }
+            </span>
             <span>Período {{ d.de | date:'dd/MM/yyyy' }} a {{ d.ate | date:'dd/MM/yyyy' }} · projeção de {{ d.dias }} dias</span>
             <span class="pv-dossie__gerado">Gerado em {{ d.geradoEm | date:'dd/MM/yyyy HH:mm' }}</span>
           </div>
@@ -81,6 +91,19 @@
         <section class="pv-dossie__bloco">
           <h2 class="pv-dossie__titulo"><span class="pv-dossie__numero">1</span> Projeção de caixa · próximos {{ d.dias }} dias</h2>
           <div class="pv-dossie__kpis">
+            <div class="pv-dossie__kpi" [class.pv-dossie__kpi--negativo]="(d.projecao.saldoInicial ?? 0) < 0">
+              <span>Saldo inicial</span>
+              @if (d.projecao.saldoInicialInformado) {
+                <strong class="pv-numero">{{ (d.projecao.saldoInicial ?? 0) | currency:'BRL':'symbol':'1.0-0' }}</strong>
+                @if (d.projecao.saldoInicialData) {
+                  <small>em {{ d.projecao.saldoInicialData | date:'dd/MM/yyyy' }}</small>
+                } @else {
+                  <small>datas por empresa</small>
+                }
+              } @else {
+                <strong class="pv-dossie__sem">Não informado</strong>
+              }
+            </div>
             <div class="pv-dossie__kpi">
               <span>Entradas previstas</span>
               @if (d.projecao.fluxoCaixaAtivo) {
@@ -96,6 +119,10 @@
             <div class="pv-dossie__kpi" [class.pv-dossie__kpi--negativo]="d.projecao.saldo < 0">
               <span>Saldo do período</span>
               <strong class="pv-numero">{{ d.projecao.saldo | currency:'BRL':'symbol':'1.0-0' }}</strong>
+            </div>
+            <div class="pv-dossie__kpi" [class.pv-dossie__kpi--negativo]="(d.projecao.saldoFinal ?? 0) < 0">
+              <span>Saldo no fim</span>
+              <strong class="pv-numero">{{ (d.projecao.saldoFinal ?? 0) | currency:'BRL':'symbol':'1.0-0' }}</strong>
             </div>
             @if (d.projecao.fluxoCaixaAtivo) {
               <div class="pv-dossie__kpi" [class.pv-dossie__kpi--negativo]="d.projecao.saldoNegativoEm">
@@ -156,7 +183,7 @@
                     <th class="text-right">Entradas</th>
                   }
                   <th class="text-right">Saídas</th>
-                  @if (d.projecao.fluxoCaixaAtivo) {
+                  @if (mostraAcumulado(d)) {
                     <th class="text-right">Saldo acumulado</th>
                   }
                   <th>Atenção</th>
@@ -170,7 +197,7 @@
                       <td class="text-right pv-numero">{{ semana.entradas | currency:'BRL':'symbol':'1.0-0' }}</td>
                     }
                     <td class="text-right pv-numero">{{ semana.saidas | currency:'BRL':'symbol':'1.0-0' }}</td>
-                    @if (d.projecao.fluxoCaixaAtivo) {
+                    @if (mostraAcumulado(d)) {
                       <td class="text-right pv-numero" [class.pv-dossie__negativo]="semana.saldoAcumulado < 0">
                         {{ semana.saldoAcumulado | currency:'BRL':'symbol':'1.0-0' }}
                       </td>
@@ -193,7 +220,12 @@
           <p class="pv-dossie__nota">
             Semana crítica: pico de desembolso, com saídas a partir de {{ d.projecao.fatorSemanaCritica | number:'1.0-1' }}× a média semanal
             ({{ d.projecao.mediaSaidasSemana | currency:'BRL':'symbol':'1.0-0' }}).
-            O saldo parte de zero (só o efeito das contas).
+            @if (d.projecao.saldoInicialInformado) {
+              O saldo acumulado parte do saldo inicial informado das empresas.
+            }
+            @if (d.projecao.avisoSaldoInicial) {
+              {{ d.projecao.avisoSaldoInicial }}.
+            }
             @if (d.projecao.saidasVencidas > 0) {
               Fora da projeção: {{ d.projecao.saidasVencidas | currency:'BRL':'symbol':'1.0-0' }} a pagar já vencidos.
             }

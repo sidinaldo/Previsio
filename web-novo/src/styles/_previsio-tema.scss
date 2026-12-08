@@ -4339,3 +4339,43 @@ app-paginacao.pv-paginacao {
 .pv-tabela__inativa td {
   color: var(--pv-texto-auxiliar);
 }
+
+/* Saldo inicial da empresa (card na tela da empresa) */
+.pv-saldo-inicial__valor {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Painel: faixa do saldo projetado (saldo inicial + entradas - saídas), abaixo dos indicadores */
+.pv-saldo-projetado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 40px;
+  padding: 16px 20px;
+}
+
+.pv-saldo-projetado__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pv-saldo-projetado__item strong {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.pv-saldo-projetado__aviso {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  flex-basis: 100%;
+}
+
+.pv-saldo-projetado__aviso .material-icons {
+  font-size: 18px;
+}

@@ -1,6 +1,7 @@
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.Notas;
 using Previsio.Core.Entidades;
+using Previsio.Core.Painel;
 using Previsio.Core.Painel.Modelos;
 
 namespace Previsio.Aplicacao.Relatorios;
@@ -21,7 +22,8 @@ public static class CalculoDossie
     public const string TipoFornecedor = "fornecedor";
 
     /// <summary>
-    /// As semanas do painel com o saldo acumulado a partir de zero. Crítica: pico de desembolso, com saídas
+    /// As semanas do painel com o saldo acumulado a partir do saldo inicial das empresas (as que não
+    /// informaram entram como zero). Crítica: pico de desembolso, com saídas
     /// a partir de "fator" vezes a média semanal. Com o fluxo de caixa ligado, marca também a semana em que
     /// o saldo acumulado fica negativo pela primeira vez.
     /// </summary>
@@ -34,6 +36,11 @@ public static class CalculoDossie
         projecao.FatorSemanaCritica = fator;
         projecao.SaidasVencidas = resumo.TotalVencidas;
         projecao.EntradasVencidas = resumo.TotalReceberVencido;
+        projecao.SaldoInicial = resumo.SaldoInicial;
+        projecao.SaldoInicialInformado = resumo.SaldoInicialInformado;
+        projecao.EmpresasSemSaldoInicial = resumo.EmpresasSemSaldoInicial;
+        projecao.SaldoInicialData = resumo.SaldoInicialData;
+        projecao.AvisoSaldoInicial = resumo.AvisoSaldoInicial;
 
         decimal totalSaidas = resumo.Semanas.Sum(s => s.Valor);
         decimal media = 0m;
@@ -43,7 +50,7 @@ public static class CalculoDossie
         }
         projecao.MediaSaidasSemana = media;
 
-        decimal acumulado = 0m;
+        decimal acumulado = resumo.SaldoInicial;
         bool primeira = true;
         foreach (TotalSemana semana in resumo.Semanas)
         {
@@ -82,8 +89,35 @@ public static class CalculoDossie
         projecao.TotalSaidas = totalSaidas;
         projecao.TotalEntradas = projecao.Semanas.Sum(s => s.Entradas);
         projecao.Saldo = projecao.TotalEntradas - projecao.TotalSaidas;
+        projecao.SaldoFinal = projecao.SaldoInicial + projecao.Saldo;
         projecao.QuantidadeCriticas = projecao.Semanas.Count(s => s.Critica);
         return projecao;
+    }
+
+    /// <summary>
+    /// A empresa no cabeçalho do Dossiê, com o saldo inicial dela e o saldo acumulado no horizonte
+    /// (do mesmo painel que gerou a projeção; sem a empresa no painel, o acumulado é o próprio saldo).
+    /// </summary>
+    public static EmpresaDossieDto EmpresaDoCabecalho(Empresa empresa, ResumoPainel resumo)
+    {
+        var dto = new EmpresaDossieDto();
+        dto.Nome = empresa.Nome;
+        dto.Cnpj = empresa.Cnpj;
+        dto.SaldoInicial = empresa.SaldoInicial;
+        dto.SaldoInicialData = empresa.SaldoInicialData;
+        dto.SaldoInicialInformado = empresa.SaldoInicial.HasValue;
+        dto.AvisoSaldoInicial = SaldoInicialProjecao.AvisoDaEmpresa(empresa);
+
+        TotalEmpresa? total = resumo.Empresas.FirstOrDefault(e => e.EmpresaId == empresa.Id);
+        if (total != null)
+        {
+            dto.SaldoAcumulado = total.SaldoAcumulado;
+        }
+        else if (empresa.SaldoInicial.HasValue)
+        {
+            dto.SaldoAcumulado = empresa.SaldoInicial.Value;
+        }
+        return dto;
     }
 
     /// <summary>

@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Previsio.Api.Dtos;
+using Previsio.Aplicacao.Autenticacao;
 using Previsio.Aplicacao.Empresas;
 using Previsio.Aplicacao.Certificados;
 using Previsio.Aplicacao.Dtos;
@@ -33,6 +35,28 @@ public class EmpresasController : PrevisioControllerBase
         int empresaId, AlteracaoEmpresaDto dados, CancellationToken cancelamento)
     {
         return Responder(await _empresas.AlterarAsync(empresaId, dados, User, cancelamento));
+    }
+
+    /// <summary>
+    /// Informa ou altera o saldo bancário inicial da empresa (pode ser negativo; data vazia = hoje).
+    /// Só Admin e Gestor da rede; o Cliente recebe 403. Empresa de outra rede responde 404.
+    /// </summary>
+    [HttpPut("{empresaId:int}/saldo-inicial")]
+    [Authorize(Roles = Perfis.AlteracaoSaldoInicial)]
+    public async Task<ActionResult<EmpresaDto>> AlterarSaldoInicial(
+        int empresaId, SaldoInicialDto dados, CancellationToken cancelamento)
+    {
+        return Responder(await _empresas.AlterarSaldoInicialAsync(empresaId, dados, User, cancelamento));
+    }
+
+    /// <summary>
+    /// Apaga o saldo inicial: a projeção da empresa volta a partir de zero, com o aviso de não informado.
+    /// </summary>
+    [HttpDelete("{empresaId:int}/saldo-inicial")]
+    [Authorize(Roles = Perfis.AlteracaoSaldoInicial)]
+    public async Task<ActionResult<EmpresaDto>> RemoverSaldoInicial(int empresaId, CancellationToken cancelamento)
+    {
+        return Responder(await _empresas.RemoverSaldoInicialAsync(empresaId, User, cancelamento));
     }
 
     /// <summary>

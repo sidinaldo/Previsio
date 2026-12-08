@@ -41,4 +41,9 @@ public class EmpresaDto
     // Só na rede BPO: o cliente final dono do CNPJ (nulo = do próprio BPO). O nome vem quando a consulta inclui o cliente final
     public int? ClienteFinalId { get; set; }
     public string? ClienteFinalNome { get; set; }
+
+    // Saldo bancário informado pela rede e a data a que se refere; nulo = não informado
+    public decimal? SaldoInicial { get; set; }
+    public DateTime? SaldoInicialData { get; set; }
+    public bool SaldoInicialInformado { get; set; }
 }

@@ -14,6 +14,7 @@ import {
   Cliente,
   EmailIgnorado,
   Empresa,
+  SaldoInicial,
   FiltroContas,
   FiltroFalhas,
   FiltroNotas,
@@ -316,6 +317,16 @@ export class PrevisioService {
   /** Liga ou desliga a busca completa das NF-e da empresa na SEFAZ. */
   alterarBuscaSefaz(empresaId: number, ativa: boolean): Observable<Empresa> {
     return this.http.put<Empresa>(`${this.api}/empresas/${empresaId}/sefaz`, { ativa });
+  }
+
+  /** Informa ou altera o saldo bancário inicial da empresa (Admin e Gestor). Data null = hoje. */
+  alterarSaldoInicial(empresaId: number, saldo: SaldoInicial): Observable<Empresa> {
+    return this.http.put<Empresa>(`${this.api}/empresas/${empresaId}/saldo-inicial`, saldo);
+  }
+
+  /** Apaga o saldo inicial: a projeção da empresa volta a partir de zero. */
+  removerSaldoInicial(empresaId: number): Observable<Empresa> {
+    return this.http.delete<Empresa>(`${this.api}/empresas/${empresaId}/saldo-inicial`);
   }
 
   removerCertificado(empresaId: number): Observable<Empresa> {

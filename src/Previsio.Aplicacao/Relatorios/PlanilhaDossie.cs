@@ -23,6 +23,7 @@ public static class PlanilhaDossie
             new ColunaPlanilha("Atenção", TipoColunaPlanilha.Texto, 34)
         };
         var planilha = new PlanilhaXlsx("Projeção", colunas);
+        planilha.AdicionarLinha(null, null, null, null, null, projecao.SaldoInicial, TextoSaldoInicial(projecao));
         foreach (SemanaProjecaoDto semana in projecao.Semanas)
         {
             string critica = "";
@@ -42,6 +43,31 @@ public static class PlanilhaDossie
         }
         planilha.AdicionarLinha(null, null, projecao.TotalEntradas, projecao.TotalSaidas, projecao.Saldo, null, "Total do período");
         return planilha;
+    }
+
+    /// <summary>
+    /// Linha do saldo inicial: a data dele e, quando falta empresa, o aviso de que entra como zero.
+    /// </summary>
+    public static string TextoSaldoInicial(ProjecaoCaixaDto projecao)
+    {
+        if (!projecao.SaldoInicialInformado)
+        {
+            return projecao.AvisoSaldoInicial ?? "";
+        }
+        string texto = "Saldo inicial";
+        if (projecao.SaldoInicialData.HasValue)
+        {
+            texto = texto + " em " + projecao.SaldoInicialData.Value.ToString("dd/MM/yyyy");
+        }
+        else
+        {
+            texto = texto + " (datas por empresa)";
+        }
+        if (projecao.AvisoSaldoInicial != null)
+        {
+            texto = texto + "; " + projecao.AvisoSaldoInicial;
+        }
+        return texto;
     }
 
     public static PlanilhaXlsx Auditoria(AuditoriaLancamentosDto auditoria)
