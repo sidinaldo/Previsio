@@ -168,6 +168,9 @@ namespace Previsio.Data.Migrations
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("EhBpo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ErpClientId")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -247,6 +250,39 @@ namespace Previsio.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("clientes", (string)null);
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.ClienteFinal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DestinoAlertas")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId", "Nome")
+                        .IsUnique();
+
+                    b.ToTable("clientes_finais", (string)null);
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.ContaPagarSincronizada", b =>
@@ -464,6 +500,9 @@ namespace Previsio.Data.Migrations
                     b.Property<DateTime?>("CertificadoValidoAte")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("ClienteFinalId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ClienteId")
                         .HasColumnType("integer");
 
@@ -559,6 +598,8 @@ namespace Previsio.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClienteFinalId");
 
                     b.HasIndex("ClienteId", "Cnpj")
                         .IsUnique();
@@ -1064,6 +1105,9 @@ namespace Previsio.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int?>("ClienteFinalId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("ClienteId")
                         .HasColumnType("integer");
 
@@ -1100,6 +1144,8 @@ namespace Previsio.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClienteFinalId");
+
                     b.HasIndex("ClienteId");
 
                     b.HasIndex("Email")
@@ -1130,6 +1176,17 @@ namespace Previsio.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Empresa");
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.ClienteFinal", b =>
+                {
+                    b.HasOne("Previsio.Core.Entidades.Cliente", "Cliente")
+                        .WithMany("ClientesFinais")
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.ContaPagarSincronizada", b =>
@@ -1174,6 +1231,11 @@ namespace Previsio.Data.Migrations
 
             modelBuilder.Entity("Previsio.Core.Entidades.Empresa", b =>
                 {
+                    b.HasOne("Previsio.Core.Entidades.ClienteFinal", "ClienteFinal")
+                        .WithMany("Empresas")
+                        .HasForeignKey("ClienteFinalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Previsio.Core.Entidades.Cliente", "Cliente")
                         .WithMany("Empresas")
                         .HasForeignKey("ClienteId")
@@ -1181,6 +1243,8 @@ namespace Previsio.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("ClienteFinal");
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.FalhaProcessamento", b =>
@@ -1295,14 +1359,28 @@ namespace Previsio.Data.Migrations
 
             modelBuilder.Entity("Previsio.Core.Entidades.Usuario", b =>
                 {
+                    b.HasOne("Previsio.Core.Entidades.ClienteFinal", "ClienteFinal")
+                        .WithMany()
+                        .HasForeignKey("ClienteFinalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Previsio.Core.Entidades.Cliente", "Cliente")
                         .WithMany()
                         .HasForeignKey("ClienteId");
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("ClienteFinal");
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.Cliente", b =>
+                {
+                    b.Navigation("ClientesFinais");
+
+                    b.Navigation("Empresas");
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.ClienteFinal", b =>
                 {
                     b.Navigation("Empresas");
                 });

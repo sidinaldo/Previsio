@@ -12,6 +12,11 @@ public class Usuario
     public int? ClienteId { get; set; }
     public Cliente? Cliente { get; set; }
 
+    // Só na rede BPO: usuário de um cliente final, que só consulta as empresas desse cliente final.
+    // Nulo para o usuário do próprio BPO (e de qualquer rede comum)
+    public int? ClienteFinalId { get; set; }
+    public ClienteFinal? ClienteFinal { get; set; }
+
     public string Nome { get; set; } = "";
     public string Email { get; set; } = "";
     public string SenhaHash { get; set; } = "";

@@ -137,6 +137,8 @@ public class ContasReceberService
     {
         IQueryable<ContaReceberSincronizada> consulta = _contas.ConsultarSomenteLeitura()
             .Where(c => c.Empresa!.ClienteId == clienteId && c.Empresa.Ativo);
+        // Rede BPO: só as empresas do cliente final (sempre junto do filtro da rede acima)
+        consulta = Bpo.FiltroClienteFinal.ContasReceber(consulta, filtro.ClienteFinalId);
 
         if (filtro.EmpresaId.HasValue)
         {

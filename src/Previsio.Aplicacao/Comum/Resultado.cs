@@ -40,4 +40,9 @@ public class Resultado
     {
         return new Resultado(TipoResultado.Conflito, mensagem);
     }
+
+    public static Resultado Proibido()
+    {
+        return new Resultado(TipoResultado.Proibido, null);
+    }
 }

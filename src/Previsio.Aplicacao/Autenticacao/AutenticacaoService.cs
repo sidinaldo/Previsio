@@ -3,6 +3,7 @@ using Previsio.Core.Abstracoes;
 using Previsio.Core.Entidades;
 using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Abstracoes;
+using Previsio.Aplicacao.Dtos;
 
 namespace Previsio.Aplicacao.Autenticacao;
 
@@ -52,6 +53,31 @@ public class AutenticacaoService
     }
 
     /// <summary>
+    /// Login e /auth/eu: se a rede está no modo BPO e, para o usuário de cliente final, o nome dele.
+    /// </summary>
+    public async Task PreencherBpoAsync(Usuario usuario, UsuarioDto dto, CancellationToken cancelamento)
+    {
+        if (!usuario.ClienteId.HasValue)
+        {
+            return;
+        }
+        int id = usuario.Id;
+        var contexto = await _usuarios.ConsultarSomenteLeitura()
+            .Where(u => u.Id == id)
+            .Select(u => new { RedeBpo = u.Cliente != null && u.Cliente.EhBpo, ClienteFinal = u.ClienteFinal })
+            .FirstOrDefaultAsync(cancelamento);
+        if (contexto == null)
+        {
+            return;
+        }
+        dto.RedeBpo = contexto.RedeBpo;
+        if (contexto.ClienteFinal != null)
+        {
+            dto.ClienteFinalNome = contexto.ClienteFinal.Nome;
+        }
+    }
+
+    /// <summary>
     /// Retorna o usuário quando e-mail e senha conferem e o acesso está liberado.
     /// Qualquer falha retorna null, sem dizer o motivo para quem tentou entrar.
     /// </summary>
@@ -67,6 +93,7 @@ public class AutenticacaoService
 
         Usuario? usuario = await _usuarios.Consultar()
             .Include(u => u.Cliente)
+            .Include(u => u.ClienteFinal)
             .FirstOrDefaultAsync(u => u.Email == emailNormalizado, cancelamento);
 
         if (usuario == null)
@@ -83,7 +110,8 @@ public class AutenticacaoService
             return null;
         }
 
-        if (!usuario.Ativo || (usuario.Cliente != null && !usuario.Cliente.Ativo))
+        if (!usuario.Ativo || (usuario.Cliente != null && !usuario.Cliente.Ativo)
+            || (usuario.ClienteFinal != null && !usuario.ClienteFinal.Ativo))
         {
             _logger.LogWarning("Login recusado: usuário {UsuarioId} ou cliente inativo", usuario.Id);
             return null;

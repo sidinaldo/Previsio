@@ -502,4 +502,21 @@ public static class ServicosDeTeste
             relogio,
             opcoes);
     }
+
+    public static Previsio.Aplicacao.Bpo.EscopoClienteFinalService EscopoClienteFinal(PrevisioDbContext db)
+    {
+        return new Previsio.Aplicacao.Bpo.EscopoClienteFinalService(
+            new Repositorio<Cliente>(db),
+            new Repositorio<ClienteFinal>(db),
+            new Repositorio<Empresa>(db));
+    }
+
+    public static Previsio.Aplicacao.Bpo.ClientesFinaisService ClientesFinais(PrevisioDbContext db)
+    {
+        return new Previsio.Aplicacao.Bpo.ClientesFinaisService(
+            new Repositorio<Cliente>(db),
+            new Repositorio<ClienteFinal>(db),
+            new Repositorio<Empresa>(db),
+            new Repositorio<Usuario>(db));
+    }
 }

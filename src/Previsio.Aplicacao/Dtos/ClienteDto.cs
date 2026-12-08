@@ -25,4 +25,7 @@ public class ClienteDto
     public int? DiasRestantesTeste { get; set; }
 
     public bool Ativo { get; set; }
+    // Modo BPO: a rede atende clientes finais. Só na lista do admin vem o uso (base da cobrança)
+    public bool EhBpo { get; set; }
+    public UsoBpoDto? UsoBpo { get; set; }
 }

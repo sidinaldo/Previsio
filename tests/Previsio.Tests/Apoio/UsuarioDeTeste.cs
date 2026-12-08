@@ -32,6 +32,21 @@ public static class UsuarioDeTeste
         return Contexto(Principal(usuarioId, Perfis.Gestor, clienteId));
     }
 
+    /// <summary>
+    /// Usuário de um cliente final de BPO: perfil Cliente, só consulta as empresas do cliente final.
+    /// </summary>
+    public static ControllerContext DoClienteFinal(int clienteId, int clienteFinalId, int usuarioId = 50)
+    {
+        return Contexto(PrincipalDoClienteFinal(clienteId, clienteFinalId, usuarioId));
+    }
+
+    public static ClaimsPrincipal PrincipalDoClienteFinal(int clienteId, int clienteFinalId, int usuarioId = 50)
+    {
+        ClaimsPrincipal principal = Principal(usuarioId, Perfis.Cliente, clienteId);
+        ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(ClaimsPrevisio.ClienteFinalId, clienteFinalId.ToString()));
+        return principal;
+    }
+
     public static ClaimsPrincipal PrincipalAdmin()
     {
         return Principal(1, Perfis.Admin, null);

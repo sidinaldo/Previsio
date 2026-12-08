@@ -35,18 +35,37 @@ public class EmpresasService
         _protetor = protetor;
     }
 
-    public async Task<List<EmpresaDto>> ListarDoClienteAsync(int clienteId, CancellationToken cancelamento)
+    public Task<List<EmpresaDto>> ListarDoClienteAsync(int clienteId, CancellationToken cancelamento)
     {
-        List<Empresa> empresas = await _empresas.ConsultarSomenteLeitura()
+        return ListarDoClienteAsync(clienteId, null, false, cancelamento);
+    }
+
+    /// <summary>
+    /// clienteFinalId: só as empresas desse cliente final do BPO (0 = as sem cliente final).
+    /// somenteConsulta: para o usuário de cliente final, sem os dados de configuração.
+    /// </summary>
+    public async Task<List<EmpresaDto>> ListarDoClienteAsync(
+        int clienteId, int? clienteFinalId, bool somenteConsulta, CancellationToken cancelamento)
+    {
+        IQueryable<Empresa> consulta = _empresas.ConsultarSomenteLeitura()
             .Include(e => e.Cliente)
-            .Where(e => e.ClienteId == clienteId)
+            .Include(e => e.ClienteFinal)
+            .Where(e => e.ClienteId == clienteId);
+        List<Empresa> empresas = await Bpo.FiltroClienteFinal.Empresas(consulta, clienteFinalId)
             .OrderBy(e => e.Nome)
             .ToListAsync(cancelamento);
 
         var lista = new List<EmpresaDto>();
         foreach (Empresa empresa in empresas)
         {
-            lista.Add(EmpresaMapeamento.ParaDto(empresa));
+            if (somenteConsulta)
+            {
+                lista.Add(EmpresaMapeamento.ParaConsulta(empresa));
+            }
+            else
+            {
+                lista.Add(EmpresaMapeamento.ParaDto(empresa));
+            }
         }
         return lista;
     }

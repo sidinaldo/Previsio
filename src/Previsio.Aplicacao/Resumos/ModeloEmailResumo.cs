@@ -54,7 +54,7 @@ public static class ModeloEmailResumo
         {
             string vencidas = Quantidade(resumo.Vencidas, "conta vencida", "contas vencidas") + " em aberto no Bling, somando "
                 + Dinheiro(resumo.TotalVencidas) + ". Pague ou dê baixa no Bling.";
-            string link = AlertaVencimentosService.LinkVencidas(urlFront);
+            string link = Bpo.DestinatariosBpo.ComClienteFinal(AlertaVencimentosService.LinkVencidas(urlFront), resumo.ClienteFinalId);
             html.Append("<p style=\"margin:0 0 24px;padding:12px 16px;border:1px solid #FCA5A5;border-radius:8px;background:#FEF2F2\">"
                 + "<strong style=\"color:#B91C1C\">Atenção:</strong> " + Html(vencidas)
                 + " <a href=\"" + Html(link) + "\" style=\"color:#B91C1C;font-weight:600\">Ver as vencidas</a></p>");
@@ -147,10 +147,11 @@ public static class ModeloEmailResumo
             }
         }
 
-        html.Append("<p><a href=\"" + Html(urlFront + "/pages/painel") + "\" style=\"color:#1D4ED8;font-weight:600\">Abrir o painel</a></p>");
+        string linkPainel = Bpo.DestinatariosBpo.ComClienteFinal(urlFront + "/pages/painel", resumo.ClienteFinalId);
+        html.Append("<p><a href=\"" + Html(linkPainel) + "\" style=\"color:#1D4ED8;font-weight:600\">Abrir o painel</a></p>");
         html.Append("<p style=\"color:" + CorAuxiliar + ";font-size:12px\">Valores das contas a pagar em aberto no Bling, sincronizadas pelo Previsio. "
             + "O dia e a hora deste e-mail são escolhidos na tela Empresas.</p></div>");
-        texto.Append("\nAbrir o painel: " + urlFront + "/pages/painel\n");
+        texto.Append("\nAbrir o painel: " + linkPainel + "\n");
 
         var mensagem = new MensagemEmail();
         mensagem.Para = usuario.Email;

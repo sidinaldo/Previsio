@@ -47,6 +47,8 @@ public static class RegistroAplicacao
         servicos.AddScoped<ClientesService>();
         servicos.AddScoped<EmpresasService>();
         servicos.AddScoped<AcessoEmpresaService>();
+        servicos.AddScoped<Bpo.EscopoClienteFinalService>();
+        servicos.AddScoped<Bpo.ClientesFinaisService>();
         servicos.AddScoped<UsuariosService>();
         servicos.AddScoped<AutenticacaoService>();
         servicos.AddScoped<RedefinicaoSenhaService>();

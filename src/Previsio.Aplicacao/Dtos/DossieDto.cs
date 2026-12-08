@@ -7,6 +7,9 @@ namespace Previsio.Aplicacao.Dtos;
 public class DossieDto
 {
     public string RedeNome { get; set; } = "";
+    // Rede BPO: o dossiê é só deste cliente final (nulo = todas as empresas da rede)
+    public int? ClienteFinalId { get; set; }
+    public string? ClienteFinalNome { get; set; }
     public List<EmpresaDossieDto> Empresas { get; set; } = new List<EmpresaDossieDto>();
     public DateTime GeradoEm { get; set; }
     // Horizonte da projeção (30, 60 ou 90 dias)

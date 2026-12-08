@@ -8,5 +8,7 @@ public enum TipoResultado
     Sucesso,
     NaoEncontrado,
     Invalido,
-    Conflito
+    Conflito,
+    // Existe, mas quem pediu não pode ver (usuário de cliente final fora do próprio escopo)
+    Proibido
 }

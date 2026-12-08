@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 using Previsio.Aplicacao.Contas;
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.Autenticacao;
+using Previsio.Aplicacao.Bpo;
+using Previsio.Aplicacao.Comum;
+using Previsio.Api.Autenticacao;
 
 namespace Previsio.Api.Controllers;
 
@@ -12,10 +15,12 @@ namespace Previsio.Api.Controllers;
 public class ContasPagarController : PrevisioControllerBase
 {
     private readonly ContasPagarService _contas;
+    private readonly EscopoClienteFinalService _escopo;
 
-    public ContasPagarController(ContasPagarService contas)
+    public ContasPagarController(ContasPagarService contas, EscopoClienteFinalService escopo)
     {
         _contas = contas;
+        _escopo = escopo;
     }
 
     /// <summary>
@@ -24,6 +29,7 @@ public class ContasPagarController : PrevisioControllerBase
     /// (grupo, precisa-pagar ou sai-sozinho).
     /// </summary>
     [HttpGet("api/clientes/{clienteId:int}/contas-pagar")]
+    [PermiteClienteFinal]
     public async Task<ActionResult<PaginaContasPagarDto>> Listar(
         int clienteId,
         [FromQuery] int? empresaId,
@@ -37,13 +43,20 @@ public class ContasPagarController : PrevisioControllerBase
         [FromQuery] string? forma,
         [FromQuery] int pagina,
         [FromQuery] int? tamanho,
+        [FromQuery] int? clienteFinalId,
         CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
         FiltroContas filtro = Filtro(empresaId, de, ate, situacao, origem, busca, ordem, categoria, forma);
+        filtro.ClienteFinalId = escopo.Valor;
         return Responder(await _contas.ListarAsync(clienteId, filtro, pagina, tamanho, cancelamento));
     }
 

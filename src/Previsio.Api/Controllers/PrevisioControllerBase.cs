@@ -49,6 +49,16 @@ public abstract class PrevisioControllerBase : ControllerBase
         {
             return Conflict(mensagem);
         }
+        if (tipo == TipoResultado.Proibido)
+        {
+            return Forbid();
+        }
         return BadRequest(mensagem);
+    }
+
+    /// <summary>A resposta de erro de um resultado que não deu certo (ex.: o escopo do cliente final).</summary>
+    protected ActionResult Erro<T>(Resultado<T> resultado)
+    {
+        return RespostaDeErro(resultado.Tipo, resultado.Mensagem);
     }
 }

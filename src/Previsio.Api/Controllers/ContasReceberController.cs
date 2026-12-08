@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Previsio.Aplicacao.Autenticacao;
+using Previsio.Aplicacao.Bpo;
+using Previsio.Aplicacao.Comum;
+using Previsio.Api.Autenticacao;
 using Previsio.Aplicacao.Clientes;
 using Previsio.Aplicacao.Contas;
 using Previsio.Aplicacao.Dtos;
@@ -14,11 +17,13 @@ public class ContasReceberController : PrevisioControllerBase
 {
     private readonly ContasReceberService _contas;
     private readonly FluxoCaixaService _fluxoCaixa;
+    private readonly EscopoClienteFinalService _escopo;
 
-    public ContasReceberController(ContasReceberService contas, FluxoCaixaService fluxoCaixa)
+    public ContasReceberController(ContasReceberService contas, FluxoCaixaService fluxoCaixa, EscopoClienteFinalService escopo)
     {
         _contas = contas;
         _fluxoCaixa = fluxoCaixa;
+        _escopo = escopo;
     }
 
     /// <summary>
@@ -26,6 +31,7 @@ public class ContasReceberController : PrevisioControllerBase
     /// e busca por cliente ou empresa.
     /// </summary>
     [HttpGet("api/clientes/{clienteId:int}/contas-receber")]
+    [PermiteClienteFinal]
     public async Task<ActionResult<PaginaContasReceberDto>> Listar(
         int clienteId,
         [FromQuery] int? empresaId,
@@ -36,13 +42,20 @@ public class ContasReceberController : PrevisioControllerBase
         [FromQuery] string? ordem,
         [FromQuery] int pagina,
         [FromQuery] int? tamanho,
+        [FromQuery] int? clienteFinalId,
         CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
         FiltroContasReceber filtro = Filtro(empresaId, de, ate, situacao, busca, ordem);
+        filtro.ClienteFinalId = escopo.Valor;
         return Responder(await _contas.ListarAsync(clienteId, filtro, pagina, tamanho, cancelamento));
     }
 
@@ -51,6 +64,7 @@ public class ContasReceberController : PrevisioControllerBase
     /// mostra entradas × saídas.
     /// </summary>
     [HttpGet("api/clientes/{clienteId:int}/fluxo-caixa")]
+    [PermiteClienteFinal]
     public async Task<ActionResult<FluxoCaixaDto>> ObterFluxoCaixa(int clienteId, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))

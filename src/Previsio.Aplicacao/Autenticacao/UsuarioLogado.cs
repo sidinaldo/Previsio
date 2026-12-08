@@ -27,6 +27,22 @@ public static class UsuarioLogado
     }
 
     /// <summary>
+    /// Cliente final do BPO ao qual o usuário pertence. Nulo para o usuário do BPO, de rede comum e o admin.
+    /// </summary>
+    public static int? ClienteFinalId(this ClaimsPrincipal usuario)
+    {
+        return LerInteiro(usuario, ClaimsPrevisio.ClienteFinalId);
+    }
+
+    /// <summary>
+    /// Usuário de um cliente final de BPO: só consulta as empresas do cliente final dele.
+    /// </summary>
+    public static bool EhDeClienteFinal(this ClaimsPrincipal usuario)
+    {
+        return usuario.ClienteFinalId().HasValue;
+    }
+
+    /// <summary>
     /// Administrador acessa qualquer cliente; os demais, só o próprio.
     /// </summary>
     public static bool PodeAcessarCliente(this ClaimsPrincipal usuario, int clienteId)

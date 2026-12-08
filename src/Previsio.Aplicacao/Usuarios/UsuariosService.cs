@@ -19,6 +19,7 @@ public class UsuariosService
     private const int TamanhoMaximoNome = 200;
     private const string MensagemNaoEncontrado = "Usuário não encontrado.";
     private const string MensagemEmailEmUso = "Já existe um usuário com esse e-mail.";
+    public const string MensagemClienteFinalPerfil = "Usuário de cliente final tem o perfil Cliente (só consulta).";
 
     private readonly IRepositorio<Usuario> _usuarios;
     private readonly IRepositorio<Cliente> _clientes;
@@ -46,7 +47,7 @@ public class UsuariosService
             }
         }
 
-        IQueryable<Usuario> consulta = _usuarios.ConsultarSomenteLeitura();
+        IQueryable<Usuario> consulta = _usuarios.ConsultarSomenteLeitura().Include(u => u.ClienteFinal);
         if (clienteId.HasValue)
         {
             consulta = consulta.Where(u => u.ClienteId == clienteId.Value);
@@ -124,6 +125,21 @@ public class UsuariosService
             }
         }
 
+        ClienteFinal? clienteFinal = null;
+        if (dados.ClienteFinalId.HasValue && dados.ClienteFinalId.Value != 0)
+        {
+            if (perfil != PerfilUsuario.Cliente || !clienteId.HasValue)
+            {
+                return Resultado<UsuarioDto>.Invalido(MensagemClienteFinalPerfil);
+            }
+            Resultado<ClienteFinal> busca = await ClienteFinalDaRedeAsync(clienteId.Value, dados.ClienteFinalId.Value, cancelamento);
+            if (!busca.Sucesso)
+            {
+                return Repassar(busca);
+            }
+            clienteFinal = busca.Valor;
+        }
+
         bool emailEmUso = await _usuarios.ExisteAsync(u => u.Email == email, cancelamento);
         if (emailEmUso)
         {
@@ -135,6 +151,10 @@ public class UsuariosService
         usuario.Email = email;
         usuario.Perfil = perfil;
         usuario.ClienteId = clienteId;
+        if (clienteFinal != null)
+        {
+            usuario.ClienteFinalId = clienteFinal.Id;
+        }
         _autenticacao.DefinirSenha(usuario, dados.Senha);
 
         _usuarios.Adicionar(usuario);
@@ -150,7 +170,12 @@ public class UsuariosService
             return Resultado<UsuarioDto>.Conflito(MensagemEmailEmUso);
         }
 
-        return Resultado<UsuarioDto>.Ok(UsuarioMapeamento.ParaDto(usuario));
+        UsuarioDto criado = UsuarioMapeamento.ParaDto(usuario);
+        if (clienteFinal != null)
+        {
+            criado.ClienteFinalNome = clienteFinal.Nome;
+        }
+        return Resultado<UsuarioDto>.Ok(criado);
     }
 
     /// <summary>
@@ -224,8 +249,40 @@ public class UsuariosService
                 {
                     return Resultado<UsuarioDto>.Invalido("Você não pode mudar o próprio perfil.");
                 }
+                if (perfil != PerfilUsuario.Cliente && usuario.ClienteFinalId.HasValue && dados.ClienteFinalId != 0)
+                {
+                    return Resultado<UsuarioDto>.Invalido(MensagemClienteFinalPerfil);
+                }
                 usuario.Perfil = perfil;
                 // O perfil vai no token: as sessões abertas precisam entrar de novo
+                AutenticacaoService.RevogarTokens(usuario);
+            }
+        }
+
+        if (dados.ClienteFinalId.HasValue)
+        {
+            int? novo = null;
+            if (dados.ClienteFinalId.Value != 0)
+            {
+                if (usuario.Perfil != PerfilUsuario.Cliente || !usuario.ClienteId.HasValue)
+                {
+                    return Resultado<UsuarioDto>.Invalido(MensagemClienteFinalPerfil);
+                }
+                Resultado<ClienteFinal> busca = await ClienteFinalDaRedeAsync(usuario.ClienteId.Value, dados.ClienteFinalId.Value, cancelamento);
+                if (!busca.Sucesso)
+                {
+                    return Repassar(busca);
+                }
+                novo = busca.Valor!.Id;
+            }
+            if (novo != usuario.ClienteFinalId)
+            {
+                if (ehOProprio)
+                {
+                    return Resultado<UsuarioDto>.Invalido("Você não pode mudar o próprio cliente final.");
+                }
+                usuario.ClienteFinalId = novo;
+                // O cliente final vai no token: as sessões abertas precisam entrar de novo
                 AutenticacaoService.RevogarTokens(usuario);
             }
         }
@@ -263,6 +320,50 @@ public class UsuariosService
             _usuarios.DescartarAlteracoes();
             return Resultado<UsuarioDto>.Conflito(MensagemEmailEmUso);
         }
-        return Resultado<UsuarioDto>.Ok(UsuarioMapeamento.ParaDto(usuario));
+        UsuarioDto alterado = UsuarioMapeamento.ParaDto(usuario);
+        if (usuario.ClienteFinalId.HasValue)
+        {
+            int idFinal = usuario.ClienteFinalId.Value;
+            alterado.ClienteFinalNome = await _clientes.ConsultarSomenteLeitura()
+                .SelectMany(c => c.ClientesFinais)
+                .Where(f => f.Id == idFinal)
+                .Select(f => f.Nome)
+                .FirstOrDefaultAsync(cancelamento);
+        }
+        return Resultado<UsuarioDto>.Ok(alterado);
+    }
+
+    /// <summary>
+    /// Cliente final ativo da rede (que precisa estar no modo BPO) para ligar ao usuário.
+    /// </summary>
+    private async Task<Resultado<ClienteFinal>> ClienteFinalDaRedeAsync(int clienteId, int clienteFinalId, CancellationToken cancelamento)
+    {
+        bool bpo = await _clientes.ExisteAsync(c => c.Id == clienteId && c.EhBpo, cancelamento);
+        if (!bpo)
+        {
+            return Resultado<ClienteFinal>.Invalido(Bpo.ClientesFinaisService.MensagemNaoBpo);
+        }
+        ClienteFinal? clienteFinal = await _clientes.ConsultarSomenteLeitura()
+            .Where(c => c.Id == clienteId)
+            .SelectMany(c => c.ClientesFinais)
+            .FirstOrDefaultAsync(f => f.Id == clienteFinalId, cancelamento);
+        if (clienteFinal == null)
+        {
+            return Resultado<ClienteFinal>.NaoEncontrado(Bpo.EscopoClienteFinalService.MensagemNaoEncontrado);
+        }
+        if (!clienteFinal.Ativo)
+        {
+            return Resultado<ClienteFinal>.Invalido(Bpo.ClientesFinaisService.MensagemInativo);
+        }
+        return Resultado<ClienteFinal>.Ok(clienteFinal);
+    }
+
+    private static Resultado<UsuarioDto> Repassar(Resultado<ClienteFinal> erro)
+    {
+        if (erro.Tipo == TipoResultado.NaoEncontrado)
+        {
+            return Resultado<UsuarioDto>.NaoEncontrado(erro.Mensagem);
+        }
+        return Resultado<UsuarioDto>.Invalido(erro.Mensagem ?? "");
     }
 }

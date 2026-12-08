@@ -68,8 +68,13 @@ public class Cliente : ICaixaEmail
     public DateTime? TesteAvisoEncerradoEnviadoEm { get; set; }
     public DateTime? ContratadoEm { get; set; }
 
+    // Modo BPO: a rede é um escritório que atende vários clientes finais, cada um com os próprios CNPJs.
+    // Só o admin da Soft.IO liga
+    public bool EhBpo { get; set; }
+
     public bool Ativo { get; set; } = true;
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 
     public List<Empresa> Empresas { get; set; } = new List<Empresa>();
+    public List<ClienteFinal> ClientesFinais { get; set; } = new List<ClienteFinal>();
 }

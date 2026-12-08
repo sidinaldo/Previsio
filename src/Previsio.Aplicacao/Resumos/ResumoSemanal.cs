@@ -8,6 +8,8 @@ namespace Previsio.Aplicacao.Resumos;
 public class ResumoSemanal
 {
     public string ClienteNome { get; set; } = "";
+    // Rede BPO: o resumo é só deste cliente final (os links abrem o painel dele)
+    public int? ClienteFinalId { get; set; }
     public DateTime Hoje { get; set; }
 
     // Contas a pagar em aberto no Bling: próximos 30 dias e próximos 7, dia a dia

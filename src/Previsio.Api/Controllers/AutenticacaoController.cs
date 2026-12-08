@@ -15,6 +15,7 @@ namespace Previsio.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/auth")]
+[PermiteClienteFinal]
 public class AutenticacaoController : PrevisioControllerBase
 {
     // Mesma resposta exista ou não o e-mail: não revela quem tem acesso
@@ -58,6 +59,7 @@ public class AutenticacaoController : PrevisioControllerBase
 
         UsuarioDto dto = UsuarioMapeamento.ParaDto(usuario);
         dto.ErpNome = await _autenticacao.NomeErpDaRedeAsync(usuario, cancelamento);
+        await _autenticacao.PreencherBpoAsync(usuario, dto, cancelamento);
         return dto;
     }
 
@@ -127,6 +129,7 @@ public class AutenticacaoController : PrevisioControllerBase
         resposta.ExpiraEm = token.ExpiraEm;
         resposta.Usuario = UsuarioMapeamento.ParaDto(usuario);
         resposta.Usuario.ErpNome = await _autenticacao.NomeErpDaRedeAsync(usuario, cancelamento);
+        await _autenticacao.PreencherBpoAsync(usuario, resposta.Usuario, cancelamento);
         return resposta;
     }
 }

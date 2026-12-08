@@ -29,7 +29,7 @@ public class ExportacaoService
     /// <summary>
     /// Notas com os filtros da tela, uma linha por parcela (a nota se repete). Nota sem parcela vira uma linha só.
     /// </summary>
-    public async Task<Resultado<ArquivoExportado>> NotasAsync(
+    public Task<Resultado<ArquivoExportado>> NotasAsync(
         int clienteId,
         int? empresaId,
         string? situacao,
@@ -39,8 +39,23 @@ public class ExportacaoService
         string? ordem,
         CancellationToken cancelamento)
     {
+        return NotasAsync(clienteId, empresaId, situacao, de, ate, busca, ordem, null, cancelamento);
+    }
+
+    /// <summary>Como acima, só das empresas de um cliente final do BPO (nulo = a rede toda).</summary>
+    public async Task<Resultado<ArquivoExportado>> NotasAsync(
+        int clienteId,
+        int? empresaId,
+        string? situacao,
+        DateTime? de,
+        DateTime? ate,
+        string? busca,
+        string? ordem,
+        int? clienteFinalId,
+        CancellationToken cancelamento)
+    {
         Resultado<List<NotaFiscal>> consulta = await _notas.ListarParaExportarAsync(
-            clienteId, empresaId, situacao, de, ate, busca, ordem, cancelamento);
+            clienteId, empresaId, situacao, de, ate, busca, ordem, clienteFinalId, cancelamento);
         if (!consulta.Sucesso)
         {
             return Resultado<ArquivoExportado>.Invalido(consulta.Mensagem!);
@@ -124,10 +139,17 @@ public class ExportacaoService
     public Task<Resultado<ArquivoExportado>> ContasPagarAsync(
         int clienteId, int dias, int? empresaId, CancellationToken cancelamento)
     {
+        return ContasPagarAsync(clienteId, dias, empresaId, null, cancelamento);
+    }
+
+    public Task<Resultado<ArquivoExportado>> ContasPagarAsync(
+        int clienteId, int dias, int? empresaId, int? clienteFinalId, CancellationToken cancelamento)
+    {
         dias = PainelService.NormalizarDias(dias);
         DateTime hoje = _contas.Hoje();
         var filtro = new FiltroContas();
         filtro.EmpresaId = empresaId;
+        filtro.ClienteFinalId = clienteFinalId;
         filtro.De = hoje;
         filtro.Ate = hoje.AddDays(dias);
         filtro.Situacao = SituacaoFiltroContas.Abertas;

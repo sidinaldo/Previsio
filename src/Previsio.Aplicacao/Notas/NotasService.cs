@@ -53,20 +53,34 @@ public class NotasService
     /// </summary>
     public Task<int> ContarPendentesAsync(int clienteId, CancellationToken cancelamento)
     {
-        return _notas.ConsultarSomenteLeitura()
-            .CountAsync(n => n.ClienteId == clienteId && StatusPendentes.Todos.Contains(n.Status), cancelamento);
+        return ContarPendentesAsync(clienteId, null, cancelamento);
+    }
+
+    /// <summary>Como acima, só das empresas de um cliente final do BPO (nulo = a rede toda).</summary>
+    public Task<int> ContarPendentesAsync(int clienteId, int? clienteFinalId, CancellationToken cancelamento)
+    {
+        IQueryable<NotaFiscal> consulta = _notas.ConsultarSomenteLeitura()
+            .Where(n => n.ClienteId == clienteId && StatusPendentes.Todos.Contains(n.Status));
+        return Bpo.FiltroClienteFinal.Notas(consulta, clienteFinalId).CountAsync(cancelamento);
     }
 
     /// <summary>
     /// Notas que chegaram no e-mail e ainda não viraram conta a pagar no Bling.
     /// </summary>
-    public async Task<List<NotaDto>> ListarPendentesAsync(int clienteId, int? empresaId, CancellationToken cancelamento)
+    public Task<List<NotaDto>> ListarPendentesAsync(int clienteId, int? empresaId, CancellationToken cancelamento)
+    {
+        return ListarPendentesAsync(clienteId, empresaId, null, cancelamento);
+    }
+
+    public async Task<List<NotaDto>> ListarPendentesAsync(
+        int clienteId, int? empresaId, int? clienteFinalId, CancellationToken cancelamento)
     {
         IQueryable<NotaFiscal> consulta = _notas.ConsultarSomenteLeitura()
             .Include(n => n.Empresa)
             .Include(n => n.EmpresaCaixa)
             .Include(n => n.Parcelas)
             .Where(n => n.ClienteId == clienteId && StatusPendentes.Todos.Contains(n.Status));
+        consulta = Bpo.FiltroClienteFinal.Notas(consulta, clienteFinalId);
 
         if (empresaId.HasValue)
         {
@@ -107,7 +121,7 @@ public class NotasService
     }
 
     /// <summary>Como acima, com "tamanho" de 1 a 100 itens por página (sem ele, 25).</summary>
-    public async Task<Resultado<PaginaNotasDto>> ListarAsync(
+    public Task<Resultado<PaginaNotasDto>> ListarAsync(
         int clienteId,
         int? empresaId,
         string? situacao,
@@ -119,13 +133,30 @@ public class NotasService
         int? tamanho,
         CancellationToken cancelamento)
     {
+        return ListarAsync(clienteId, empresaId, situacao, de, ate, busca, ordem, pagina, tamanho, null, cancelamento);
+    }
+
+    /// <summary>Como acima, só das empresas de um cliente final do BPO (nulo = a rede toda).</summary>
+    public async Task<Resultado<PaginaNotasDto>> ListarAsync(
+        int clienteId,
+        int? empresaId,
+        string? situacao,
+        DateTime? de,
+        DateTime? ate,
+        string? busca,
+        string? ordem,
+        int pagina,
+        int? tamanho,
+        int? clienteFinalId,
+        CancellationToken cancelamento)
+    {
         int tamanhoPagina = TamanhoPagina.Valido(tamanho);
         if (pagina < 1)
         {
             pagina = 1;
         }
 
-        Resultado<IOrderedQueryable<NotaFiscal>> filtro = Filtrar(clienteId, empresaId, situacao, de, ate, busca, ordem);
+        Resultado<IOrderedQueryable<NotaFiscal>> filtro = Filtrar(clienteId, empresaId, situacao, de, ate, busca, ordem, clienteFinalId);
         if (!filtro.Sucesso)
         {
             return Resultado<PaginaNotasDto>.Invalido(filtro.Mensagem!);
@@ -163,7 +194,7 @@ public class NotasService
     /// <summary>
     /// As mesmas notas da listagem (mesmos filtros, busca e ordem), todas de uma vez e com as parcelas, para a planilha.
     /// </summary>
-    public async Task<Resultado<List<NotaFiscal>>> ListarParaExportarAsync(
+    public Task<Resultado<List<NotaFiscal>>> ListarParaExportarAsync(
         int clienteId,
         int? empresaId,
         string? situacao,
@@ -173,7 +204,21 @@ public class NotasService
         string? ordem,
         CancellationToken cancelamento)
     {
-        Resultado<IOrderedQueryable<NotaFiscal>> filtro = Filtrar(clienteId, empresaId, situacao, de, ate, busca, ordem);
+        return ListarParaExportarAsync(clienteId, empresaId, situacao, de, ate, busca, ordem, null, cancelamento);
+    }
+
+    public async Task<Resultado<List<NotaFiscal>>> ListarParaExportarAsync(
+        int clienteId,
+        int? empresaId,
+        string? situacao,
+        DateTime? de,
+        DateTime? ate,
+        string? busca,
+        string? ordem,
+        int? clienteFinalId,
+        CancellationToken cancelamento)
+    {
+        Resultado<IOrderedQueryable<NotaFiscal>> filtro = Filtrar(clienteId, empresaId, situacao, de, ate, busca, ordem, clienteFinalId);
         if (!filtro.Sucesso)
         {
             return Resultado<List<NotaFiscal>>.Invalido(filtro.Mensagem!);
@@ -202,9 +247,12 @@ public class NotasService
         DateTime? de,
         DateTime? ate,
         string? busca,
-        string? ordem)
+        string? ordem,
+        int? clienteFinalId)
     {
         IQueryable<NotaFiscal> consulta = _notas.ConsultarSomenteLeitura().Where(n => n.ClienteId == clienteId);
+        // Rede BPO: só as notas das empresas do cliente final
+        consulta = Bpo.FiltroClienteFinal.Notas(consulta, clienteFinalId);
 
         if (empresaId.HasValue)
         {

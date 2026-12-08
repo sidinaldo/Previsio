@@ -6,6 +6,9 @@ namespace Previsio.Aplicacao.Contas;
 public class FiltroContas
 {
     public int? EmpresaId { get; set; }
+
+    // Rede BPO: só as empresas deste cliente final (0 = as sem cliente final). Preenchido pelo escopo, nunca direto da tela
+    public int? ClienteFinalId { get; set; }
     public DateTime? De { get; set; }
     public DateTime? Ate { get; set; }
 

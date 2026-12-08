@@ -11,4 +11,11 @@ public class UsuarioDto
     public DateTime? UltimoAcessoEm { get; set; }
     // Só no login e em /auth/eu: nome do ERP da rede do usuário nos textos do painel; nulo para o admin
     public string? ErpNome { get; set; }
+    // Usuário de um cliente final de BPO: só consulta as empresas desse cliente final
+    public int? ClienteFinalId { get; set; }
+    public string? ClienteFinalNome { get; set; }
+    // Só no login e em /auth/eu: a rede do usuário está no modo BPO (mostra o filtro por cliente final)
+    public bool RedeBpo { get; set; }
+    // Só consulta (painel, dossiê, contas, notas): o menu não mostra cadastro nem configuração
+    public bool SomenteConsulta { get; set; }
 }

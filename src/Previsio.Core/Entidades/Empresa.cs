@@ -9,6 +9,10 @@ public class Empresa : ICaixaEmail
     public int ClienteId { get; set; }
     public Cliente? Cliente { get; set; }
 
+    // Só na rede BPO: o cliente final dono deste CNPJ. Nulo = do próprio BPO ("Sem cliente final")
+    public int? ClienteFinalId { get; set; }
+    public ClienteFinal? ClienteFinal { get; set; }
+
     public string Nome { get; set; } = "";
     public string Cnpj { get; set; } = "";
 

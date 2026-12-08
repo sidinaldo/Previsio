@@ -16,6 +16,12 @@ public static class UsuarioMapeamento
         dto.Perfil = Perfis.Nome(usuario.Perfil);
         dto.Ativo = usuario.Ativo;
         dto.UltimoAcessoEm = usuario.UltimoAcessoEm;
+        dto.ClienteFinalId = usuario.ClienteFinalId;
+        if (usuario.ClienteFinal != null)
+        {
+            dto.ClienteFinalNome = usuario.ClienteFinal.Nome;
+        }
+        dto.SomenteConsulta = usuario.ClienteFinalId.HasValue;
         return dto;
     }
 }

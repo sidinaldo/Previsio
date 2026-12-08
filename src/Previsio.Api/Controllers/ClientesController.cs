@@ -5,6 +5,9 @@ using Previsio.Aplicacao.Empresas;
 using Previsio.Aplicacao.Autenticacao;
 using Previsio.Aplicacao.Contratos;
 using Previsio.Aplicacao.Dtos;
+using Previsio.Aplicacao.Bpo;
+using Previsio.Aplicacao.Comum;
+using Previsio.Api.Autenticacao;
 
 namespace Previsio.Api.Controllers;
 
@@ -15,9 +18,15 @@ public class ClientesController : PrevisioControllerBase
     private readonly ClientesService _clientes;
     private readonly EmpresasService _empresas;
     private readonly ContratosService _contratos;
+    private readonly ClientesFinaisService _clientesFinais;
+    private readonly EscopoClienteFinalService _escopo;
 
-    public ClientesController(ClientesService clientes, EmpresasService empresas, ContratosService contratos)
+    public ClientesController(
+        ClientesService clientes, EmpresasService empresas, ContratosService contratos,
+        ClientesFinaisService clientesFinais, EscopoClienteFinalService escopo)
     {
+        _clientesFinais = clientesFinais;
+        _escopo = escopo;
         _clientes = clientes;
         _empresas = empresas;
         _contratos = contratos;
@@ -46,15 +55,30 @@ public class ClientesController : PrevisioControllerBase
 
     [HttpGet]
     [Authorize(Roles = Perfis.Admin)]
-    public Task<List<ClienteDto>> Listar(CancellationToken cancelamento)
+    public async Task<List<ClienteDto>> Listar(CancellationToken cancelamento)
     {
-        return _clientes.ListarAsync(cancelamento);
+        List<ClienteDto> clientes = await _clientes.ListarAsync(cancelamento);
+        // Rede BPO: clientes finais e CNPJs ativos, a base da cobrança
+        List<int> bpos = clientes.Where(c => c.EhBpo).Select(c => c.Id).ToList();
+        if (bpos.Count > 0)
+        {
+            Dictionary<int, UsoBpoDto> usos = await _clientesFinais.UsoDasRedesAsync(bpos, cancelamento);
+            foreach (ClienteDto cliente in clientes)
+            {
+                if (usos.ContainsKey(cliente.Id))
+                {
+                    cliente.UsoBpo = usos[cliente.Id];
+                }
+            }
+        }
+        return clientes;
     }
 
     /// <summary>
     /// Admin vê qualquer cliente; o usuário de cliente, só o próprio.
     /// </summary>
     [HttpGet("{clienteId:int}")]
+    [PermiteClienteFinal]
     public async Task<ActionResult<ClienteDto>> Obter(int clienteId, CancellationToken cancelamento)
     {
         // Cliente de outro usuário responde igual a inexistente, para não revelar ids
@@ -63,7 +87,17 @@ public class ClientesController : PrevisioControllerBase
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
 
-        return Responder(await _clientes.ObterAsync(clienteId, cancelamento));
+        Resultado<ClienteDto> resultado = await _clientes.ObterAsync(clienteId, cancelamento);
+        if (resultado.Sucesso && User.EhDeClienteFinal())
+        {
+            // Usuário de cliente final só consulta: sem a configuração do BPO (caixa de e-mail e aplicativo do ERP)
+            ClienteDto dto = resultado.Valor!;
+            dto.ImapHost = "";
+            dto.ImapUsuario = "";
+            dto.ErpClientId = null;
+            dto.ErpClientSecretCadastrado = false;
+        }
+        return Responder(resultado);
     }
 
     /// <summary>
@@ -85,15 +119,26 @@ public class ClientesController : PrevisioControllerBase
         return Responder(await _clientes.CriarAsync(dados, cancelamento));
     }
 
+    /// <summary>
+    /// Empresas da rede. Rede BPO: "clienteFinalId" filtra as de um cliente final (0 = as sem cliente
+    /// final); o usuário de cliente final recebe só as dele, sem os dados de configuração.
+    /// </summary>
     [HttpGet("{clienteId:int}/empresas")]
-    public async Task<ActionResult<List<EmpresaDto>>> ListarEmpresas(int clienteId, CancellationToken cancelamento)
+    [PermiteClienteFinal]
+    public async Task<ActionResult<List<EmpresaDto>>> ListarEmpresas(
+        int clienteId, [FromQuery] int? clienteFinalId, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
 
-        return await _empresas.ListarDoClienteAsync(clienteId, cancelamento);
+        return await _empresas.ListarDoClienteAsync(clienteId, escopo.Valor, User.EhDeClienteFinal(), cancelamento);
     }
 
     [HttpPost("{clienteId:int}/empresas")]

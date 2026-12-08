@@ -42,4 +42,9 @@ public class Resultado<T>
     {
         return new Resultado<T>(TipoResultado.Conflito, default, mensagem);
     }
+
+    public static Resultado<T> Proibido()
+    {
+        return new Resultado<T>(TipoResultado.Proibido, default, null);
+    }
 }

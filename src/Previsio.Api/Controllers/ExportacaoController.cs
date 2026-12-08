@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Previsio.Aplicacao.Bpo;
+using Previsio.Api.Autenticacao;
 using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Contas;
 using Previsio.Aplicacao.Exportacao;
@@ -10,13 +12,16 @@ namespace Previsio.Api.Controllers;
 /// Planilhas Excel das listas do cliente. Os filtros são os mesmos das telas.
 /// </summary>
 [ApiController]
+[PermiteClienteFinal]
 public class ExportacaoController : PrevisioControllerBase
 {
     private readonly ExportacaoService _exportacao;
+    private readonly EscopoClienteFinalService _escopo;
 
-    public ExportacaoController(ExportacaoService exportacao)
+    public ExportacaoController(ExportacaoService exportacao, EscopoClienteFinalService escopo)
     {
         _exportacao = exportacao;
+        _escopo = escopo;
     }
 
     /// <summary>
@@ -31,14 +36,20 @@ public class ExportacaoController : PrevisioControllerBase
         [FromQuery] DateTime? ate,
         [FromQuery] string? busca,
         [FromQuery] string? ordem,
+        [FromQuery] int? clienteFinalId,
         CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
         Resultado<ArquivoExportado> resultado = await _exportacao.NotasAsync(
-            clienteId, empresaId, situacao, de, ate, busca, ordem, cancelamento);
+            clienteId, empresaId, situacao, de, ate, busca, ordem, escopo.Valor, cancelamento);
         return Responder(resultado, arquivo => File(arquivo.Conteudo, ArquivoExportado.TipoXlsx, arquivo.Nome));
     }
 
@@ -59,20 +70,27 @@ public class ExportacaoController : PrevisioControllerBase
         [FromQuery] string? ordem,
         [FromQuery] string? categoria,
         [FromQuery] string? forma,
+        [FromQuery] int? clienteFinalId,
         CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
         Resultado<ArquivoExportado> resultado;
         if (dias.HasValue)
         {
-            resultado = await _exportacao.ContasPagarAsync(clienteId, dias.Value, empresaId, cancelamento);
+            resultado = await _exportacao.ContasPagarAsync(clienteId, dias.Value, empresaId, escopo.Valor, cancelamento);
         }
         else
         {
             FiltroContas filtro = ContasPagarController.Filtro(empresaId, de, ate, situacao, origem, busca, ordem, categoria, forma);
+            filtro.ClienteFinalId = escopo.Valor;
             resultado = await _exportacao.ContasPagarAsync(clienteId, filtro, cancelamento);
         }
         return Responder(resultado, arquivo => File(arquivo.Conteudo, ArquivoExportado.TipoXlsx, arquivo.Nome));
@@ -90,13 +108,20 @@ public class ExportacaoController : PrevisioControllerBase
         [FromQuery] string? situacao,
         [FromQuery] string? busca,
         [FromQuery] string? ordem,
+        [FromQuery] int? clienteFinalId,
         CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
         FiltroContasReceber filtro = ContasReceberController.Filtro(empresaId, de, ate, situacao, busca, ordem);
+        filtro.ClienteFinalId = escopo.Valor;
         Resultado<ArquivoExportado> resultado = await _exportacao.ContasReceberAsync(clienteId, filtro, cancelamento);
         return Responder(resultado, arquivo => File(arquivo.Conteudo, ArquivoExportado.TipoXlsx, arquivo.Nome));
     }

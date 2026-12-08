@@ -28,6 +28,8 @@ public class ClientesService
         _protetor = protetor;
     }
 
+    public const string MensagemDesligarBpo = "Desative os clientes finais antes de desligar o modo BPO.";
+
     public async Task<List<ClienteDto>> ListarAsync(CancellationToken cancelamento)
     {
         List<Cliente> clientes = await _clientes.ConsultarSomenteLeitura()
@@ -156,6 +158,23 @@ public class ClientesService
         if (dados.Ativo.HasValue)
         {
             cliente.Ativo = dados.Ativo.Value;
+        }
+        if (dados.EhBpo.HasValue && dados.EhBpo.Value != cliente.EhBpo)
+        {
+            if (!dados.EhBpo.Value)
+            {
+                // Desligar com cliente final ativo deixaria os usuários dele vendo a rede toda
+                int id = cliente.Id;
+                bool temClienteFinal = await _clientes.ConsultarSomenteLeitura()
+                    .Where(c => c.Id == id)
+                    .SelectMany(c => c.ClientesFinais)
+                    .AnyAsync(f => f.Ativo, cancelamento);
+                if (temClienteFinal)
+                {
+                    return Resultado<ClienteDto>.Invalido(MensagemDesligarBpo);
+                }
+            }
+            cliente.EhBpo = dados.EhBpo.Value;
         }
 
         string clientIdAnterior = cliente.ErpClientId ?? "";

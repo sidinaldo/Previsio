@@ -33,6 +33,7 @@ public static class ClienteMapeamento
             dto.DiasRestantesTeste = PeriodoTeste.DiasRestantes(cliente.TesteTerminaEm.Value, agoraUtc);
         }
         dto.Ativo = cliente.Ativo;
+        dto.EhBpo = cliente.EhBpo;
         return dto;
     }
 }

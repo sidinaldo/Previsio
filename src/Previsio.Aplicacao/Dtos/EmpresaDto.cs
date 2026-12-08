@@ -38,4 +38,7 @@ public class EmpresaDto
     public string? SefazSituacao { get; set; }
 
     public bool Ativo { get; set; }
+    // Só na rede BPO: o cliente final dono do CNPJ (nulo = do próprio BPO). O nome vem quando a consulta inclui o cliente final
+    public int? ClienteFinalId { get; set; }
+    public string? ClienteFinalNome { get; set; }
 }

@@ -54,10 +54,20 @@ public class DossieService
     }
 
     /// <summary>Sem período, vale o mês atual.</summary>
-    public async Task<Resultado<DossieDto>> MontarAsync(
+    public Task<Resultado<DossieDto>> MontarAsync(
         int clienteId, int dias, DateTime? de, DateTime? ate, CancellationToken cancelamento)
     {
-        Resultado<DossieCompleto> completo = await MontarCompletoAsync(clienteId, dias, de, ate, cancelamento);
+        return MontarAsync(clienteId, dias, de, ate, null, cancelamento);
+    }
+
+    /// <summary>
+    /// Com clienteFinalId, o dossiê só das empresas desse cliente final do BPO (0 = as sem cliente final):
+    /// os mesmos três blocos, sem nenhum valor de outro cliente final.
+    /// </summary>
+    public async Task<Resultado<DossieDto>> MontarAsync(
+        int clienteId, int dias, DateTime? de, DateTime? ate, int? clienteFinalId, CancellationToken cancelamento)
+    {
+        Resultado<DossieCompleto> completo = await MontarCompletoAsync(clienteId, dias, de, ate, clienteFinalId, cancelamento);
         if (!completo.Sucesso)
         {
             return Falha<DossieDto>(completo);
@@ -68,10 +78,16 @@ public class DossieService
     /// <summary>
     /// Planilha do dossiê: Projeção, Auditoria, Por empresa, Fornecedores, Categorias e as contas a pagar do período.
     /// </summary>
-    public async Task<Resultado<ArquivoExportado>> ExportarAsync(
+    public Task<Resultado<ArquivoExportado>> ExportarAsync(
         int clienteId, int dias, DateTime? de, DateTime? ate, CancellationToken cancelamento)
     {
-        Resultado<DossieCompleto> completo = await MontarCompletoAsync(clienteId, dias, de, ate, cancelamento);
+        return ExportarAsync(clienteId, dias, de, ate, null, cancelamento);
+    }
+
+    public async Task<Resultado<ArquivoExportado>> ExportarAsync(
+        int clienteId, int dias, DateTime? de, DateTime? ate, int? clienteFinalId, CancellationToken cancelamento)
+    {
+        Resultado<DossieCompleto> completo = await MontarCompletoAsync(clienteId, dias, de, ate, clienteFinalId, cancelamento);
         if (!completo.Sucesso)
         {
             return Falha<ArquivoExportado>(completo);
@@ -93,7 +109,7 @@ public class DossieService
     }
 
     private async Task<Resultado<DossieCompleto>> MontarCompletoAsync(
-        int clienteId, int dias, DateTime? de, DateTime? ate, CancellationToken cancelamento)
+        int clienteId, int dias, DateTime? de, DateTime? ate, int? clienteFinalId, CancellationToken cancelamento)
     {
         if (!HorizontesValidos.Contains(dias))
         {
@@ -120,14 +136,33 @@ public class DossieService
         {
             return Resultado<DossieCompleto>.NaoEncontrado(ClientesService.MensagemNaoEncontrado);
         }
-        List<Empresa> empresas = await _empresas.ConsultarSomenteLeitura()
-            .Where(e => e.ClienteId == clienteId && e.Ativo)
+        IQueryable<Empresa> consultaEmpresas = _empresas.ConsultarSomenteLeitura()
+            .Where(e => e.ClienteId == clienteId && e.Ativo);
+        List<Empresa> empresas = await Bpo.FiltroClienteFinal.Empresas(consultaEmpresas, clienteFinalId)
             .OrderBy(e => e.Nome)
             .ToListAsync(cancelamento);
         List<int> ids = empresas.Select(e => e.Id).ToList();
 
         var dossie = new DossieDto();
         dossie.RedeNome = cliente.Nome;
+        if (clienteFinalId.HasValue)
+        {
+            dossie.ClienteFinalId = clienteFinalId.Value;
+            if (clienteFinalId.Value == Bpo.FiltroClienteFinal.SemClienteFinal)
+            {
+                dossie.ClienteFinalNome = Bpo.ClientesFinaisService.NomeSemClienteFinal;
+            }
+            else
+            {
+                int idFinal = clienteFinalId.Value;
+                dossie.ClienteFinalNome = await _clientes.ConsultarSomenteLeitura()
+                    .Where(c => c.Id == clienteId)
+                    .SelectMany(c => c.ClientesFinais)
+                    .Where(f => f.Id == idFinal)
+                    .Select(f => f.Nome)
+                    .FirstOrDefaultAsync(cancelamento);
+            }
+        }
         dossie.GeradoEm = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, RelogioBrasil.Fuso);
         dossie.Dias = dias;
         dossie.De = inicio;
@@ -138,7 +173,7 @@ public class DossieService
         }
 
         // 1) Projeção: as semanas do painel no horizonte escolhido
-        ResumoPainel resumo = await _painel.ResumoAsync(clienteId, dias, cancelamento);
+        ResumoPainel resumo = await _painel.ResumoAsync(clienteId, dias, clienteFinalId, cancelamento);
         dossie.Projecao = CalculoDossie.Projecao(resumo, _opcoes.FatorSemanaCriticaValido());
 
         // Contas a pagar do período (pagas e em aberto; devolvidas e canceladas não saem do caixa)
@@ -156,8 +191,9 @@ public class DossieService
         // RecebidaEm é UTC: o período (dias de Brasília) vira o intervalo em UTC
         DateTime recebidaDe = RelogioBrasil.InicioDoDiaEmUtc(inicio);
         DateTime recebidaAte = RelogioBrasil.InicioDoDiaEmUtc(fimDoDia);
-        List<NotaFiscal> notasPeriodo = await _notas.ConsultarSomenteLeitura()
-            .Where(n => n.ClienteId == clienteId && n.RecebidaEm >= recebidaDe && n.RecebidaEm < recebidaAte)
+        IQueryable<NotaFiscal> consultaNotas = _notas.ConsultarSomenteLeitura()
+            .Where(n => n.ClienteId == clienteId && n.RecebidaEm >= recebidaDe && n.RecebidaEm < recebidaAte);
+        List<NotaFiscal> notasPeriodo = await Bpo.FiltroClienteFinal.Notas(consultaNotas, clienteFinalId)
             .ToListAsync(cancelamento);
         List<ContaPagarSincronizada> emAberto = await _contas.ConsultarSomenteLeitura()
             .Where(c => ids.Contains(c.EmpresaId)

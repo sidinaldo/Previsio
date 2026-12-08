@@ -43,6 +43,10 @@ public class GeradorTokenJwt
         {
             claims[ClaimsPrevisio.ClienteId] = usuario.ClienteId.Value.ToString(CultureInfo.InvariantCulture);
         }
+        if (usuario.ClienteFinalId.HasValue)
+        {
+            claims[ClaimsPrevisio.ClienteFinalId] = usuario.ClienteFinalId.Value.ToString(CultureInfo.InvariantCulture);
+        }
 
         var descritor = new SecurityTokenDescriptor();
         descritor.Issuer = _opcoes.Emissor;

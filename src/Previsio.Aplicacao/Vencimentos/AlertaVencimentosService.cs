@@ -176,32 +176,19 @@ public class AlertaVencimentosService
                 }
             }
 
-            MensagemEmail? modelo = await MontarAsync(cliente, hoje, cancelamento);
-            if (modelo != null && _email.Configurado)
+            if (cliente.EhBpo)
             {
-                List<Usuario> usuarios = await _usuarios.ConsultarSomenteLeitura()
-                    .Where(u => u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteId == cliente.Id)
-                    .ToListAsync(cancelamento);
-                foreach (Usuario usuario in usuarios)
+                await EnviarBpoAsync(cliente, hoje, cancelamento);
+            }
+            else
+            {
+                MensagemEmail? modelo = await MontarAsync(cliente, hoje, cancelamento);
+                if (modelo != null && _email.Configurado)
                 {
-                    var mensagem = new MensagemEmail();
-                    mensagem.Para = usuario.Email;
-                    mensagem.NomePara = usuario.Nome;
-                    mensagem.Assunto = modelo.Assunto;
-                    mensagem.Html = modelo.Html.Replace("{nome}", WebUtility.HtmlEncode(usuario.Nome));
-                    mensagem.Texto = modelo.Texto.Replace("{nome}", usuario.Nome);
-                    try
-                    {
-                        await _email.EnviarAsync(mensagem, cancelamento);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        throw;
-                    }
-                    catch (Exception erro)
-                    {
-                        _logger.LogError(erro, "Falha ao enviar o alerta de vencimentos ao usuário {UsuarioId}", usuario.Id);
-                    }
+                    List<Usuario> usuarios = await _usuarios.ConsultarSomenteLeitura()
+                        .Where(u => u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteId == cliente.Id)
+                        .ToListAsync(cancelamento);
+                    await EnviarParaAsync(modelo, usuarios, cancelamento);
                 }
             }
             cliente.AlertaVencimentosEnviadoEm = agoraUtc;
@@ -210,14 +197,96 @@ public class AlertaVencimentosService
     }
 
     /// <summary>
+    /// Rede BPO: um e-mail por cliente final, só com as contas dele, para quem o BPO escolheu
+    /// (usuários do BPO, do cliente final ou os dois). As empresas sem cliente final vão só para o BPO.
+    /// Nenhum e-mail junta dois clientes finais.
+    /// </summary>
+    private async Task EnviarBpoAsync(Cliente cliente, DateTime hoje, CancellationToken cancelamento)
+    {
+        if (!_email.Configurado)
+        {
+            return;
+        }
+        List<Usuario> usuarios = await _usuarios.ConsultarSomenteLeitura()
+            .Where(u => u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteId == cliente.Id)
+            .ToListAsync(cancelamento);
+        List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null).ToList();
+        int clienteId = cliente.Id;
+        List<ClienteFinal> finais = await _clientes.ConsultarSomenteLeitura()
+            .Where(c => c.Id == clienteId)
+            .SelectMany(c => c.ClientesFinais)
+            .Where(f => f.Ativo)
+            .OrderBy(f => f.Nome)
+            .ToListAsync(cancelamento);
+
+        foreach (ClienteFinal clienteFinal in finais)
+        {
+            MensagemEmail? modelo = await MontarAsync(cliente, hoje, clienteFinal.Id, clienteFinal.Nome, cancelamento);
+            if (modelo == null)
+            {
+                continue;
+            }
+            await EnviarParaAsync(modelo, Bpo.DestinatariosBpo.Do(clienteFinal, usuarios), cancelamento);
+        }
+
+        MensagemEmail? semClienteFinal = await MontarAsync(
+            cliente, hoje, Bpo.FiltroClienteFinal.SemClienteFinal, cliente.Nome, cancelamento);
+        if (semClienteFinal != null)
+        {
+            await EnviarParaAsync(semClienteFinal, doBpo, cancelamento);
+        }
+    }
+
+    private async Task EnviarParaAsync(MensagemEmail modelo, List<Usuario> usuarios, CancellationToken cancelamento)
+    {
+        foreach (Usuario usuario in usuarios)
+        {
+            var mensagem = new MensagemEmail();
+            mensagem.Para = usuario.Email;
+            mensagem.NomePara = usuario.Nome;
+            mensagem.Assunto = modelo.Assunto;
+            mensagem.Html = modelo.Html.Replace("{nome}", WebUtility.HtmlEncode(usuario.Nome));
+            mensagem.Texto = modelo.Texto.Replace("{nome}", usuario.Nome);
+            try
+            {
+                await _email.EnviarAsync(mensagem, cancelamento);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception erro)
+            {
+                _logger.LogError(erro, "Falha ao enviar o alerta de vencimentos ao usuário {UsuarioId}", usuario.Id);
+            }
+        }
+    }
+
+    /// <summary>
     /// O e-mail do dia (com "{nome}" no lugar do nome do usuário); nulo quando não há nada a avisar.
     /// </summary>
-    public async Task<MensagemEmail?> MontarAsync(Cliente cliente, DateTime hoje, CancellationToken cancelamento)
+    public Task<MensagemEmail?> MontarAsync(Cliente cliente, DateTime hoje, CancellationToken cancelamento)
     {
-        var empresas = await _empresas.ConsultarSomenteLeitura()
-            .Where(e => e.ClienteId == cliente.Id && e.Ativo)
+        return MontarAsync(cliente, hoje, null, null, cancelamento);
+    }
+
+    /// <summary>
+    /// Como acima, só com as empresas de um cliente final do BPO (0 = as sem cliente final);
+    /// "nome" vai no título e no assunto no lugar do nome da rede.
+    /// </summary>
+    public async Task<MensagemEmail?> MontarAsync(
+        Cliente cliente, DateTime hoje, int? clienteFinalId, string? nome, CancellationToken cancelamento)
+    {
+        string nomeNoEmail = nome ?? cliente.Nome;
+        IQueryable<Empresa> consultaEmpresas = _empresas.ConsultarSomenteLeitura()
+            .Where(e => e.ClienteId == cliente.Id && e.Ativo);
+        var empresas = await Bpo.FiltroClienteFinal.Empresas(consultaEmpresas, clienteFinalId)
             .Select(e => new { e.Id, e.Nome })
             .ToListAsync(cancelamento);
+        if (empresas.Count == 0 && clienteFinalId.HasValue)
+        {
+            return null;
+        }
         List<int> ids = empresas.Select(e => e.Id).ToList();
         DateTime amanha = hoje.AddDays(1);
 
@@ -240,21 +309,22 @@ public class AlertaVencimentosService
         var formas = new FormasDasContas(formasDaRede, _opcoesFormas.GruposSaiSozinhoValidos());
 
         string urlFront = (_configuracao["Front:Url"] ?? "http://localhost:4200/#").TrimEnd('/');
+        string linkPainel = Bpo.DestinatariosBpo.ComClienteFinal(urlFront + "/pages/painel", clienteFinalId);
         Dictionary<int, string> nomes = empresas.ToDictionary(e => e.Id, e => e.Nome);
         var html = new StringBuilder();
         var texto = new StringBuilder();
         html.Append("<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#0F172A;max-width:600px\">");
         html.Append("<p style=\"font-size:20px;font-weight:600;color:#0B1B36;margin:0 0 4px\">Previsio</p>");
-        html.Append("<p style=\"color:#5E6E85;margin:0 0 20px\">Vencimentos · " + WebUtility.HtmlEncode(cliente.Nome) + " · " + hoje.ToString("dd/MM/yyyy", Brasil) + "</p>");
+        html.Append("<p style=\"color:#5E6E85;margin:0 0 20px\">Vencimentos · " + WebUtility.HtmlEncode(nomeNoEmail) + " · " + hoje.ToString("dd/MM/yyyy", Brasil) + "</p>");
         html.Append("<p>Olá, {nome}.</p>");
-        texto.Append("Previsio · Vencimentos · " + cliente.Nome + " · " + hoje.ToString("dd/MM/yyyy", Brasil) + "\n\nOlá, {nome}.\n\n");
+        texto.Append("Previsio · Vencimentos · " + nomeNoEmail + " · " + hoje.ToString("dd/MM/yyyy", Brasil) + "\n\nOlá, {nome}.\n\n");
 
         int maximo = _opcoes.MaximoContasPorBlocoValido();
         // Hoje e amanhã: as maiores primeiro; vencidas: as mais antigas primeiro
         Bloco(html, texto, "Vencem hoje", deHoje.OrderByDescending(c => c.Valor).ToList(), nomes, formas,
-            LinkDoDia(urlFront, hoje), hoje, maximo, false);
+            Bpo.DestinatariosBpo.ComClienteFinal(LinkDoDia(urlFront, hoje), clienteFinalId), hoje, maximo, false);
         Bloco(html, texto, "Vencem amanhã", deAmanha.OrderByDescending(c => c.Valor).ToList(), nomes, formas,
-            LinkDoDia(urlFront, amanha), hoje, maximo, false);
+            Bpo.DestinatariosBpo.ComClienteFinal(LinkDoDia(urlFront, amanha), clienteFinalId), hoje, maximo, false);
         if (vencidas.Count > 0)
         {
             string linha = Quantidade(vencidas.Count, "conta vencida", "contas vencidas") + " em aberto no Bling, somando "
@@ -263,11 +333,11 @@ public class AlertaVencimentosService
                 + WebUtility.HtmlEncode(linha) + "</p>");
             texto.Append("ATENÇÃO: " + linha + "\n");
             Linhas(html, texto, vencidas.OrderBy(c => c.Vencimento).ThenByDescending(c => c.Valor).ToList(), nomes, formas,
-                LinkVencidas(urlFront), hoje, maximo, true);
+                Bpo.DestinatariosBpo.ComClienteFinal(LinkVencidas(urlFront), clienteFinalId), hoje, maximo, true);
         }
-        html.Append("<p><a href=\"" + WebUtility.HtmlEncode(urlFront + "/pages/painel") + "\" style=\"color:#1D4ED8;font-weight:600\">Abrir o painel</a></p>");
+        html.Append("<p><a href=\"" + WebUtility.HtmlEncode(linkPainel) + "\" style=\"color:#1D4ED8;font-weight:600\">Abrir o painel</a></p>");
         html.Append("<p style=\"color:#5E6E85;font-size:12px\">Contas em aberto no Bling, sincronizadas pelo Previsio. A hora deste e-mail é escolhida na tela Configurações.</p></div>");
-        texto.Append("Abrir o painel: " + urlFront + "/pages/painel\n");
+        texto.Append("Abrir o painel: " + linkPainel + "\n");
         decimal totalHoje = deHoje.Sum(c => c.Valor);
         string assunto;
         if (deHoje.Count > 0)
@@ -284,7 +354,7 @@ public class AlertaVencimentosService
         }
 
         var mensagem = new MensagemEmail();
-        mensagem.Assunto = assunto + " · " + cliente.Nome;
+        mensagem.Assunto = assunto + " · " + nomeNoEmail;
         mensagem.Html = html.ToString();
         mensagem.Texto = texto.ToString();
         return mensagem;

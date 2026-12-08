@@ -166,6 +166,12 @@ public class AvisosService
             int clienteId = usuario.ClienteId ?? 0;
             consulta = consulta.Where(a => a.ClienteId == clienteId);
         }
+        if (usuario.ClienteFinalId.HasValue)
+        {
+            // Usuário de cliente final de BPO: só os avisos das empresas dele (os da rede ficam com o BPO)
+            List<int> empresas = await EmpresasDoClienteFinalAsync(usuario.ClienteFinalId.Value, cancelamento);
+            consulta = consulta.Where(a => a.EmpresaId != null && empresas.Contains(a.EmpresaId.Value));
+        }
         return await consulta
             .OrderByDescending(a => a.CriadoEm)
             .ThenByDescending(a => a.Id)
@@ -238,6 +244,7 @@ public class AvisosService
         dto.Mensagem = aviso.Mensagem;
         dto.Link = aviso.Link;
         dto.ClienteId = aviso.ClienteId;
+        dto.EmpresaId = aviso.EmpresaId;
         if (aviso.Cliente != null)
         {
             dto.ClienteNome = aviso.Cliente.Nome;
@@ -247,11 +254,26 @@ public class AvisosService
         return dto;
     }
 
+    private Task<List<int>> EmpresasDoClienteFinalAsync(int clienteFinalId, CancellationToken cancelamento)
+    {
+        return _clientes.ConsultarSomenteLeitura()
+            .SelectMany(c => c.Empresas)
+            .Where(e => e.ClienteFinalId == clienteFinalId)
+            .Select(e => e.Id)
+            .ToListAsync(cancelamento);
+    }
+
     private static List<Aviso> VisiveisPara(Usuario usuario, List<Aviso> avisos)
     {
         if (usuario.Perfil == PerfilUsuario.Admin)
         {
             return avisos;
+        }
+        if (usuario.ClienteFinalId.HasValue)
+        {
+            // O e-mail de avisos é operacional (nota sem lançar, Bling, caixa de e-mail): vai para o BPO,
+            // que resolve. O usuário de cliente final vê os avisos das empresas dele no sininho
+            return new List<Aviso>();
         }
         if (usuario.ClienteId == null || usuario.Cliente == null || !usuario.Cliente.Ativo)
         {

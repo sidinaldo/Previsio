@@ -35,4 +35,12 @@ public class ResumoPainel
     public List<TotalEmpresa> Empresas { get; set; } = new List<TotalEmpresa>();
     // As notas pendentes mais urgentes (até CalculadoraPainel.MaximoNotasParaResolver)
     public List<NotaParaResolver> NotasParaResolver { get; set; } = new List<NotaParaResolver>();
+
+    // Modo BPO sem filtro: só os totais de cada cliente final (os campos acima ficam vazios, para
+    // nunca misturar clientes). Com filtro, ou rede comum, é o painel de sempre e isto fica vazio
+    public bool PorClienteFinal { get; set; }
+    public List<TotalClienteFinal> ClientesFinais { get; set; } = new List<TotalClienteFinal>();
+    // Com filtro: de qual cliente final é o painel
+    public int? ClienteFinalId { get; set; }
+    public string? ClienteFinalNome { get; set; }
 }

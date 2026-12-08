@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Previsio.Aplicacao.Bpo;
+using Previsio.Api.Autenticacao;
 using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Notas;
 using Previsio.Aplicacao.Dtos;
@@ -13,38 +15,53 @@ public class NotasController : PrevisioControllerBase
     public const string SituacaoPendentes = NotasService.SituacaoPendentes;
 
     private readonly NotasService _notas;
+    private readonly EscopoClienteFinalService _escopo;
 
-    public NotasController(NotasService notas)
+    public NotasController(NotasService notas, EscopoClienteFinalService escopo)
     {
         _notas = notas;
+        _escopo = escopo;
     }
 
     /// <summary>
     /// Notas que chegaram no e-mail e ainda não viraram conta a pagar no Bling.
     /// </summary>
     [HttpGet("api/clientes/{clienteId:int}/notas/pendentes")]
-    public async Task<ActionResult<List<NotaDto>>> NotasPendentes(int clienteId, [FromQuery] int? empresaId, CancellationToken cancelamento)
+    [PermiteClienteFinal]
+    public async Task<ActionResult<List<NotaDto>>> NotasPendentes(
+        int clienteId, [FromQuery] int? empresaId, [FromQuery] int? clienteFinalId, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
 
-        return await _notas.ListarPendentesAsync(clienteId, empresaId, cancelamento);
+        return await _notas.ListarPendentesAsync(clienteId, empresaId, escopo.Valor, cancelamento);
     }
 
     /// <summary>
     /// Quantidade de notas pendentes, para o número do menu lateral.
     /// </summary>
     [HttpGet("api/clientes/{clienteId:int}/notas/pendentes/total")]
-    public async Task<ActionResult<int>> TotalPendentes(int clienteId, CancellationToken cancelamento)
+    [PermiteClienteFinal]
+    public async Task<ActionResult<int>> TotalPendentes(int clienteId, [FromQuery] int? clienteFinalId, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
 
-        return await _notas.ContarPendentesAsync(clienteId, cancelamento);
+        return await _notas.ContarPendentesAsync(clienteId, escopo.Valor, cancelamento);
     }
 
     /// <summary>
@@ -54,6 +71,7 @@ public class NotasController : PrevisioControllerBase
     /// empresa ou CNPJ; "ordem" é a coluna, com "-" na frente para decrescente.
     /// </summary>
     [HttpGet("api/clientes/{clienteId:int}/notas")]
+    [PermiteClienteFinal]
     public async Task<ActionResult<PaginaNotasDto>> Listar(
         int clienteId,
         [FromQuery] int? empresaId,
@@ -64,14 +82,21 @@ public class NotasController : PrevisioControllerBase
         [FromQuery] string? ordem,
         [FromQuery] int pagina,
         [FromQuery] int? tamanho,
+        [FromQuery] int? clienteFinalId,
         CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return Forbid();
         }
+        Resultado<int?> escopo = await _escopo.ResolverAsync(User, clienteId, clienteFinalId, cancelamento);
+        if (!escopo.Sucesso)
+        {
+            return Erro(escopo);
+        }
 
-        return Responder(await _notas.ListarAsync(clienteId, empresaId, situacao, de, ate, busca, ordem, pagina, tamanho, cancelamento));
+        return Responder(await _notas.ListarAsync(
+            clienteId, empresaId, situacao, de, ate, busca, ordem, pagina, tamanho, escopo.Valor, cancelamento));
     }
 
     /// <summary>

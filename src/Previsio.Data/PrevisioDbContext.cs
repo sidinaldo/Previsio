@@ -11,6 +11,7 @@ public class PrevisioDbContext : DbContext
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<Empresa> Empresas => Set<Empresa>();
+    public DbSet<ClienteFinal> ClientesFinais => Set<ClienteFinal>();
     public DbSet<NotaFiscal> NotasFiscais => Set<NotaFiscal>();
     public DbSet<ParcelaNota> ParcelasNota => Set<ParcelaNota>();
     public DbSet<ContaPagarSincronizada> ContasPagar => Set<ContaPagarSincronizada>();
@@ -63,6 +64,24 @@ public class PrevisioDbContext : DbContext
             entidade.HasOne(e => e.Cliente)
                 .WithMany(c => c.Empresas)
                 .HasForeignKey(e => e.ClienteId);
+
+            // Cliente final não é apagado (só desativado): o vínculo nunca fica órfão
+            entidade.HasOne(e => e.ClienteFinal)
+                .WithMany(f => f.Empresas)
+                .HasForeignKey(e => e.ClienteFinalId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ClienteFinal>(entidade =>
+        {
+            entidade.ToTable("clientes_finais");
+            entidade.Property(f => f.Nome).HasMaxLength(200).IsRequired();
+            entidade.Property(f => f.DestinoAlertas).HasConversion<int>();
+            entidade.HasIndex(f => new { f.ClienteId, f.Nome }).IsUnique();
+
+            entidade.HasOne(f => f.Cliente)
+                .WithMany(c => c.ClientesFinais)
+                .HasForeignKey(f => f.ClienteId);
         });
 
         modelBuilder.Entity<NotaSoPdf>(entidade =>
@@ -258,6 +277,11 @@ public class PrevisioDbContext : DbContext
             entidade.HasOne(u => u.Cliente)
                 .WithMany()
                 .HasForeignKey(u => u.ClienteId);
+
+            entidade.HasOne(u => u.ClienteFinal)
+                .WithMany()
+                .HasForeignKey(u => u.ClienteFinalId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<FalhaProcessamento>(entidade =>

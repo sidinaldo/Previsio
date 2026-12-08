@@ -15,7 +15,7 @@ public class NotasControllerTests
 
     private NotasController CriarController(ControllerContext usuario)
     {
-        var controller = new NotasController(ServicosDeTeste.Notas(_db, new FilaDeJobsDeTeste()));
+        var controller = new NotasController(ServicosDeTeste.Notas(_db, new FilaDeJobsDeTeste()), ServicosDeTeste.EscopoClienteFinal(_db));
         controller.ControllerContext = usuario;
         return controller;
     }
@@ -58,7 +58,7 @@ public class NotasControllerTests
         NotasController controller, int clienteId, int? empresaId, string? situacao, DateTime? de, DateTime? ate, int pagina,
         int? tamanho = null)
     {
-        return controller.Listar(clienteId, empresaId, situacao, de, ate, null, null, pagina, tamanho, CancellationToken.None);
+        return controller.Listar(clienteId, empresaId, situacao, de, ate, null, null, pagina, tamanho, null, CancellationToken.None);
     }
 
     [Fact]
@@ -201,8 +201,8 @@ public class NotasControllerTests
         _db.NotasFiscais.Add(Nota(beta, null, "4", StatusNota.Erro, DateTime.UtcNow));
         await _db.SaveChangesAsync();
 
-        ActionResult<int> total = await CriarController(UsuarioDeTeste.DoCliente(alfa)).TotalPendentes(alfa, CancellationToken.None);
-        ActionResult<int> deOutraRede = await CriarController(UsuarioDeTeste.DoCliente(beta)).TotalPendentes(alfa, CancellationToken.None);
+        ActionResult<int> total = await CriarController(UsuarioDeTeste.DoCliente(alfa)).TotalPendentes(alfa, null, CancellationToken.None);
+        ActionResult<int> deOutraRede = await CriarController(UsuarioDeTeste.DoCliente(beta)).TotalPendentes(alfa, null, CancellationToken.None);
 
         Assert.Equal(2, total.Value);
         Assert.IsType<ForbidResult>(deOutraRede.Result);

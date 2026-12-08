@@ -20,4 +20,6 @@ public class AlteracaoClienteDto
 
     // Desativar o cliente derruba na hora as sessões dos usuários dele
     public bool? Ativo { get; set; }
+    // Liga o modo BPO (só o admin). Para desligar, a rede não pode ter cliente final ativo
+    public bool? EhBpo { get; set; }
 }

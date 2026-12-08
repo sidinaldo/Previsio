@@ -35,6 +35,33 @@ public static class EmpresaMapeamento
         dto.SefazUltimaBuscaEm = empresa.SefazUltimaBuscaEm;
         dto.SefazSituacao = empresa.SefazSituacao;
         dto.Ativo = empresa.Ativo;
+        dto.ClienteFinalId = empresa.ClienteFinalId;
+        if (empresa.ClienteFinal != null)
+        {
+            dto.ClienteFinalNome = empresa.ClienteFinal.Nome;
+        }
+        return dto;
+    }
+
+    /// <summary>
+    /// Para o usuário de cliente final (só consulta): sem os dados de configuração do BPO
+    /// (caixa de e-mail, aplicativo do ERP e certificado).
+    /// </summary>
+    public static EmpresaDto ParaConsulta(Empresa empresa)
+    {
+        var dto = new EmpresaDto();
+        dto.Id = empresa.Id;
+        dto.Nome = empresa.Nome;
+        dto.Cnpj = empresa.Cnpj;
+        dto.ErpConectado = empresa.ErpConectado;
+        dto.ErpNome = NomeErp.De(empresa.Erp);
+        dto.UltimaSincronizacaoEm = empresa.UltimaSincronizacaoEm;
+        dto.Ativo = empresa.Ativo;
+        dto.ClienteFinalId = empresa.ClienteFinalId;
+        if (empresa.ClienteFinal != null)
+        {
+            dto.ClienteFinalNome = empresa.ClienteFinal.Nome;
+        }
         return dto;
     }
 }

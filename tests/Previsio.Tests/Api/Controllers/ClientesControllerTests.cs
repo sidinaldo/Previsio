@@ -17,7 +17,7 @@ public class ClientesControllerTests
 
     private ClientesController CriarController()
     {
-        var controller = new ClientesController(ServicosDeTeste.Clientes(_db, _protetor), ServicosDeTeste.Empresas(_db, _protetor), ServicosDeTeste.ContratosService(_db, TimeProvider.System));
+        var controller = new ClientesController(ServicosDeTeste.Clientes(_db, _protetor), ServicosDeTeste.Empresas(_db, _protetor), ServicosDeTeste.ContratosService(_db, TimeProvider.System), ServicosDeTeste.ClientesFinais(_db), ServicosDeTeste.EscopoClienteFinal(_db));
         controller.ControllerContext = UsuarioDeTeste.Admin();
         return controller;
     }

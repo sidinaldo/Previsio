@@ -170,25 +170,14 @@ public class ResumoSemanalService
             }
 
             List<Usuario> usuarios = await DestinatariosAsync(cliente.Id, cancelamento);
-            if (usuarios.Count > 0)
+            if (cliente.EhBpo)
+            {
+                await EnviarBpoAsync(cliente, usuarios, cancelamento);
+            }
+            else if (usuarios.Count > 0)
             {
                 ResumoSemanal resumo = await MontarAsync(cliente, cancelamento);
-                foreach (Usuario usuario in usuarios)
-                {
-                    try
-                    {
-                        await _email.EnviarAsync(ModeloEmailResumo.Montar(resumo, usuario, UrlFront()), cancelamento);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        throw;
-                    }
-                    catch (Exception erro)
-                    {
-                        // Um destinatário com problema não impede os outros
-                        _logger.LogError(erro, "Falha ao enviar o resumo semanal ao usuário {UsuarioId}", usuario.Id);
-                    }
-                }
+                await EnviarParaAsync(resumo, usuarios, cancelamento);
             }
             cliente.ResumoSemanalEnviadoEm = agoraUtc;
         }
@@ -196,19 +185,84 @@ public class ResumoSemanalService
     }
 
     /// <summary>
+    /// Rede BPO: um resumo por cliente final, só com os dados dele, para quem o BPO escolheu.
+    /// O das empresas sem cliente final vai só para o BPO. Nenhum resumo junta dois clientes finais.
+    /// </summary>
+    private async Task EnviarBpoAsync(Cliente cliente, List<Usuario> usuarios, CancellationToken cancelamento)
+    {
+        int clienteId = cliente.Id;
+        List<ClienteFinal> finais = await _clientes.ConsultarSomenteLeitura()
+            .Where(c => c.Id == clienteId)
+            .SelectMany(c => c.ClientesFinais)
+            .Where(f => f.Ativo)
+            .OrderBy(f => f.Nome)
+            .ToListAsync(cancelamento);
+        foreach (ClienteFinal clienteFinal in finais)
+        {
+            List<Usuario> destinatarios = Bpo.DestinatariosBpo.Do(clienteFinal, usuarios);
+            if (destinatarios.Count == 0)
+            {
+                continue;
+            }
+            ResumoSemanal resumo = await MontarAsync(cliente, clienteFinal.Id, clienteFinal.Nome, cancelamento);
+            await EnviarParaAsync(resumo, destinatarios, cancelamento);
+        }
+
+        List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null).ToList();
+        int semVinculo = await _empresas.ConsultarSomenteLeitura()
+            .CountAsync(e => e.ClienteId == clienteId && e.Ativo && e.ClienteFinalId == null, cancelamento);
+        if (doBpo.Count > 0 && semVinculo > 0)
+        {
+            ResumoSemanal resumo = await MontarAsync(cliente, Bpo.FiltroClienteFinal.SemClienteFinal, cliente.Nome, cancelamento);
+            await EnviarParaAsync(resumo, doBpo, cancelamento);
+        }
+    }
+
+    private async Task EnviarParaAsync(ResumoSemanal resumo, List<Usuario> usuarios, CancellationToken cancelamento)
+    {
+        foreach (Usuario usuario in usuarios)
+        {
+            try
+            {
+                await _email.EnviarAsync(ModeloEmailResumo.Montar(resumo, usuario, UrlFront()), cancelamento);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception erro)
+            {
+                // Um destinatário com problema não impede os outros
+                _logger.LogError(erro, "Falha ao enviar o resumo semanal ao usuário {UsuarioId}", usuario.Id);
+            }
+        }
+    }
+
+    /// <summary>
     /// Calcula os números do resumo de uma rede (vencimentos em aberto no Bling, notas e avisos).
     /// </summary>
-    public async Task<ResumoSemanal> MontarAsync(Cliente cliente, CancellationToken cancelamento)
+    public Task<ResumoSemanal> MontarAsync(Cliente cliente, CancellationToken cancelamento)
+    {
+        return MontarAsync(cliente, null, null, cancelamento);
+    }
+
+    /// <summary>
+    /// Como acima, só das empresas de um cliente final do BPO (0 = as sem cliente final):
+    /// vencimentos, notas e avisos só dessas empresas. "nome" vai no lugar do nome da rede.
+    /// </summary>
+    public async Task<ResumoSemanal> MontarAsync(Cliente cliente, int? clienteFinalId, string? nome, CancellationToken cancelamento)
     {
         DateTime agoraUtc = _relogio.GetUtcNow().UtcDateTime;
         DateTime hoje = TimeZoneInfo.ConvertTimeFromUtc(agoraUtc, RelogioBrasil.Fuso).Date;
 
         var resumo = new ResumoSemanal();
-        resumo.ClienteNome = cliente.Nome;
+        resumo.ClienteNome = nome ?? cliente.Nome;
+        resumo.ClienteFinalId = clienteFinalId;
         resumo.Hoje = hoje;
 
-        var empresas = await _empresas.ConsultarSomenteLeitura()
-            .Where(e => e.ClienteId == cliente.Id && e.Ativo)
+        IQueryable<Empresa> consultaEmpresas = _empresas.ConsultarSomenteLeitura()
+            .Where(e => e.ClienteId == cliente.Id && e.Ativo);
+        var empresas = await Bpo.FiltroClienteFinal.Empresas(consultaEmpresas, clienteFinalId)
             .Select(e => new { e.Id, e.Nome })
             .ToListAsync(cancelamento);
         List<int> idsEmpresas = empresas.Select(e => e.Id).ToList();
@@ -256,8 +310,9 @@ public class ResumoSemanalService
         resumo.Diario = cliente.ResumoSemanalDia == TodoDiaUtil;
         DateTime notasDesdeUtc = InicioDasNotas(cliente, agoraUtc);
         resumo.NotasDesde = TimeZoneInfo.ConvertTimeFromUtc(notasDesdeUtc, RelogioBrasil.Fuso);
-        List<NotaFiscal> notas = await _notas.ConsultarSomenteLeitura()
-            .Where(n => n.ClienteId == cliente.Id && n.RecebidaEm >= notasDesdeUtc && n.RecebidaEm < agoraUtc)
+        IQueryable<NotaFiscal> consultaNotas = _notas.ConsultarSomenteLeitura()
+            .Where(n => n.ClienteId == cliente.Id && n.RecebidaEm >= notasDesdeUtc && n.RecebidaEm < agoraUtc);
+        List<NotaFiscal> notas = await Bpo.FiltroClienteFinal.Notas(consultaNotas, clienteFinalId)
             .ToListAsync(cancelamento);
         resumo.NotasRecebidas = notas.Count;
         resumo.ValorNotasRecebidas = notas.Sum(n => n.ValorTotal);
@@ -265,8 +320,14 @@ public class ResumoSemanalService
         resumo.NotasComProblema = notas.Count(n => StatusComProblema.Todos.Contains(n.Status));
 
         await _avisos.AtualizarAsync(cliente.Id, cancelamento);
-        resumo.Problemas = await _registrosAviso.ConsultarSomenteLeitura()
-            .Where(a => a.ClienteId == cliente.Id && a.ResolvidoEm == null)
+        IQueryable<Aviso> consultaAvisos = _registrosAviso.ConsultarSomenteLeitura()
+            .Where(a => a.ClienteId == cliente.Id && a.ResolvidoEm == null);
+        if (clienteFinalId.HasValue)
+        {
+            // Só os avisos das empresas do recorte (os da rede, como a caixa de e-mail, ficam no resumo do BPO)
+            consultaAvisos = consultaAvisos.Where(a => a.EmpresaId != null && idsEmpresas.Contains(a.EmpresaId.Value));
+        }
+        resumo.Problemas = await consultaAvisos
             .OrderByDescending(a => a.CriadoEm)
             .ThenByDescending(a => a.Id)
             .ToListAsync(cancelamento);

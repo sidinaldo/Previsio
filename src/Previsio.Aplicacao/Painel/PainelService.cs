@@ -67,15 +67,25 @@ public class PainelService
     /// <summary>
     /// Visão consolidada: total dos próximos N dias, por semana e por empresa.
     /// </summary>
-    public async Task<ResumoPainel> ResumoAsync(int clienteId, int dias, CancellationToken cancelamento)
+    public Task<ResumoPainel> ResumoAsync(int clienteId, int dias, CancellationToken cancelamento)
+    {
+        return ResumoAsync(clienteId, dias, null, cancelamento);
+    }
+
+    /// <summary>
+    /// Como acima, só com as empresas de um cliente final do BPO (0 = as sem cliente final).
+    /// Nulo = todas as empresas da rede (o painel de sempre).
+    /// </summary>
+    public async Task<ResumoPainel> ResumoAsync(int clienteId, int dias, int? clienteFinalId, CancellationToken cancelamento)
     {
         dias = NormalizarDias(dias);
 
         DateTime hoje = RelogioBrasil.Hoje();
         DateTime fim = hoje.AddDays(dias);
 
-        List<Empresa> empresas = await _empresas.ConsultarSomenteLeitura()
-            .Where(e => e.ClienteId == clienteId && e.Ativo)
+        IQueryable<Empresa> consultaEmpresas = _empresas.ConsultarSomenteLeitura()
+            .Where(e => e.ClienteId == clienteId && e.Ativo);
+        List<Empresa> empresas = await Bpo.FiltroClienteFinal.Empresas(consultaEmpresas, clienteFinalId)
             .OrderBy(e => e.Nome)
             .ToListAsync(cancelamento);
 
@@ -85,9 +95,10 @@ public class PainelService
             .Where(c => idsEmpresas.Contains(c.EmpresaId) && c.Vencimento >= hoje && c.Vencimento <= fim)
             .ToListAsync(cancelamento);
 
-        List<NotaFiscal> pendentes = await _notas.ConsultarSomenteLeitura()
+        IQueryable<NotaFiscal> consultaPendentes = _notas.ConsultarSomenteLeitura()
             .Include(n => n.Parcelas)
-            .Where(n => n.ClienteId == clienteId && StatusPendentes.Todos.Contains(n.Status))
+            .Where(n => n.ClienteId == clienteId && StatusPendentes.Todos.Contains(n.Status));
+        List<NotaFiscal> pendentes = await Bpo.FiltroClienteFinal.Notas(consultaPendentes, clienteFinalId)
             .ToListAsync(cancelamento);
 
         ResumoPainel resumo = _calculadora.Calcular(hoje, dias, empresas, contas, pendentes);
@@ -137,7 +148,71 @@ public class PainelService
                 .ToListAsync(cancelamento);
             _calculadora.AplicarEntradas(resumo, receber);
         }
+        resumo.ClienteFinalId = clienteFinalId;
         return resumo;
+    }
+
+    /// <summary>
+    /// Painel do BPO sem filtro: um total por cliente final, nunca somado com o de outro. Entram os
+    /// clientes finais ativos e os desativados que ainda têm empresa ativa; por último, "Sem cliente
+    /// final", quando há empresa ativa do BPO sem vínculo.
+    /// </summary>
+    public async Task<ResumoPainel> ResumoPorClienteFinalAsync(int clienteId, int dias, CancellationToken cancelamento)
+    {
+        dias = NormalizarDias(dias);
+        DateTime hoje = RelogioBrasil.Hoje();
+
+        var clientesFinais = await _clientes.ConsultarSomenteLeitura()
+            .Where(c => c.Id == clienteId)
+            .SelectMany(c => c.ClientesFinais)
+            .OrderBy(f => f.Nome)
+            .Select(f => new { f.Id, f.Nome, f.Ativo })
+            .ToListAsync(cancelamento);
+        var empresas = await _empresas.ConsultarSomenteLeitura()
+            .Where(e => e.ClienteId == clienteId && e.Ativo)
+            .Select(e => new { e.Id, e.ClienteFinalId })
+            .ToListAsync(cancelamento);
+
+        var resposta = new ResumoPainel();
+        resposta.Inicio = hoje;
+        resposta.Fim = hoje.AddDays(dias);
+        resposta.PorClienteFinal = true;
+        foreach (var clienteFinal in clientesFinais)
+        {
+            int quantidade = empresas.Count(e => e.ClienteFinalId == clienteFinal.Id);
+            if (!clienteFinal.Ativo && quantidade == 0)
+            {
+                continue;
+            }
+            ResumoPainel dele = await ResumoAsync(clienteId, dias, clienteFinal.Id, cancelamento);
+            resposta.ClientesFinais.Add(Total(clienteFinal.Id, clienteFinal.Nome, clienteFinal.Ativo, quantidade, dele));
+        }
+        int semVinculo = empresas.Count(e => e.ClienteFinalId == null);
+        if (semVinculo > 0)
+        {
+            ResumoPainel doBpo = await ResumoAsync(clienteId, dias, Bpo.FiltroClienteFinal.SemClienteFinal, cancelamento);
+            resposta.ClientesFinais.Add(Total(Bpo.FiltroClienteFinal.SemClienteFinal, Bpo.ClientesFinaisService.NomeSemClienteFinal,
+                true, semVinculo, doBpo));
+        }
+        return resposta;
+    }
+
+    private static TotalClienteFinal Total(int id, string nome, bool ativo, int quantidadeEmpresas, ResumoPainel resumo)
+    {
+        var total = new TotalClienteFinal();
+        total.ClienteFinalId = id;
+        total.Nome = nome;
+        total.Ativo = ativo;
+        total.QuantidadeEmpresas = quantidadeEmpresas;
+        total.TotalPeriodo = resumo.TotalPeriodo;
+        total.QuantidadeContas = resumo.QuantidadeContas;
+        total.TotalSemanaAtual = resumo.TotalSemanaAtual;
+        total.TotalVencidas = resumo.TotalVencidas;
+        total.QuantidadeVencidas = resumo.QuantidadeVencidas;
+        total.NotasPendentes = resumo.NotasPendentes;
+        total.ValorNotasPendentes = resumo.ValorNotasPendentes;
+        total.TotalPrecisaPagar = resumo.TotalPrecisaPagar;
+        return total;
     }
 
     /// <summary>

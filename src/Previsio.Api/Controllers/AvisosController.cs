@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Previsio.Api.Autenticacao;
 using Previsio.Aplicacao.Avisos;
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.Autenticacao;
@@ -9,6 +10,7 @@ namespace Previsio.Api.Controllers;
 /// Sininho: o que precisa de ação nas redes que o usuário enxerga.
 /// </summary>
 [ApiController]
+[PermiteClienteFinal]
 [Route("api/avisos")]
 public class AvisosController : PrevisioControllerBase
 {

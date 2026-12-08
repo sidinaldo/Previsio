@@ -38,11 +38,13 @@ public static class ValidacaoTokenUsuario
             {
                 u.Ativo,
                 u.CarimboSeguranca,
-                ClienteAtivo = u.Cliente == null || u.Cliente.Ativo
+                ClienteAtivo = u.Cliente == null || u.Cliente.Ativo,
+                // Usuário de cliente final: o cliente final precisa estar ativo
+                ClienteFinalAtivo = u.ClienteFinal == null || u.ClienteFinal.Ativo
             })
             .FirstOrDefaultAsync(contexto.HttpContext.RequestAborted);
 
-        if (situacao == null || !situacao.Ativo || !situacao.ClienteAtivo || situacao.CarimboSeguranca != carimbo)
+        if (situacao == null || !situacao.Ativo || !situacao.ClienteAtivo || !situacao.ClienteFinalAtivo || situacao.CarimboSeguranca != carimbo)
         {
             contexto.Fail("Usuário inativo ou token revogado.");
         }

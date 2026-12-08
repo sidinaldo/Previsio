@@ -147,6 +147,8 @@ public class ContasPagarService
     {
         IQueryable<ContaPagarSincronizada> consulta = _contasPagar.ConsultarSomenteLeitura()
             .Where(c => c.Empresa!.ClienteId == clienteId && c.Empresa.Ativo);
+        // Rede BPO: só as empresas do cliente final (sempre junto do filtro da rede acima)
+        consulta = Bpo.FiltroClienteFinal.ContasPagar(consulta, filtro.ClienteFinalId);
 
         if (filtro.EmpresaId.HasValue)
         {
