@@ -26,6 +26,7 @@ public class PrevisioDbContext : DbContext
     public DbSet<NotaSoPdf> NotasSoPdf => Set<NotaSoPdf>();
     public DbSet<FornecedorErp> FornecedoresErp => Set<FornecedorErp>();
     public DbSet<EmailIgnorado> EmailsIgnorados => Set<EmailIgnorado>();
+    public DbSet<EnvioWhatsApp> EnviosWhatsApp => Set<EnvioWhatsApp>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,6 +41,7 @@ public class PrevisioDbContext : DbContext
             entidade.Property(c => c.ErpClientId).HasMaxLength(200);
             entidade.Property(c => c.CategoriaPadrao).HasMaxLength(200);
             entidade.Property(c => c.FormaPagamentoPadrao).HasMaxLength(200);
+            entidade.Property(c => c.WhatsAppAntecedenciaDias).HasDefaultValue(1);
         });
 
         modelBuilder.Entity<Empresa>(entidade =>
@@ -222,6 +224,20 @@ public class PrevisioDbContext : DbContext
                 .HasForeignKey(c => c.EmpresaId);
         });
 
+        modelBuilder.Entity<EnvioWhatsApp>(entidade =>
+        {
+            entidade.ToTable("envios_whatsapp");
+            entidade.Property(e => e.Dia).HasColumnType("date");
+            entidade.Property(e => e.Tipo).HasConversion<int>();
+            entidade.Property(e => e.Situacao).HasConversion<int>();
+            entidade.Property(e => e.Erro).HasMaxLength(500);
+            // Uma mensagem por usuário, tipo e dia
+            entidade.HasIndex(e => new { e.UsuarioId, e.Tipo, e.Dia }).IsUnique();
+            entidade.HasIndex(e => new { e.ClienteId, e.Dia });
+            entidade.HasOne<Usuario>().WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            entidade.HasOne<Cliente>().WithMany().HasForeignKey(e => e.ClienteId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<EmailIgnorado>(entidade =>
         {
             entidade.ToTable("emails_ignorados");
@@ -269,6 +285,7 @@ public class PrevisioDbContext : DbContext
             entidade.Property(u => u.CarimboSeguranca).HasMaxLength(64).IsRequired();
             entidade.Property(u => u.Perfil).HasConversion<int>();
             entidade.Property(u => u.RedefinicaoSenhaHash).HasMaxLength(64);
+            entidade.Property(u => u.WhatsAppTelefone).HasMaxLength(13);
 
             // O e-mail é o login: gravado sempre em minúsculas
             entidade.HasIndex(u => u.Email).IsUnique();

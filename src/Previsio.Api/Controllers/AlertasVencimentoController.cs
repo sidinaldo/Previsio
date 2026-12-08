@@ -15,10 +15,12 @@ namespace Previsio.Api.Controllers;
 public class AlertasVencimentoController : PrevisioControllerBase
 {
     private readonly AlertaVencimentosService _alertas;
+    private readonly AlertaWhatsAppService _whatsapp;
 
-    public AlertasVencimentoController(AlertaVencimentosService alertas)
+    public AlertasVencimentoController(AlertaVencimentosService alertas, AlertaWhatsAppService whatsapp)
     {
         _alertas = alertas;
+        _whatsapp = whatsapp;
     }
 
     [HttpGet]
@@ -57,6 +59,26 @@ public class AlertasVencimentoController : PrevisioControllerBase
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
         Resultado resultado = await _alertas.EnviarTesteAsync(clienteId, usuarioId.Value, cancelamento);
+        return Responder(resultado, () => NoContent());
+    }
+
+    /// <summary>
+    /// Manda o alerta de hoje por WhatsApp agora, só para quem clicou (com o WhatsApp dele cadastrado e
+    /// autorizado). Não conta como o envio do dia.
+    /// </summary>
+    [HttpPost("whatsapp/teste")]
+    public async Task<IActionResult> EnviarTesteWhatsApp(int clienteId, CancellationToken cancelamento)
+    {
+        int? usuarioId = User.UsuarioId();
+        if (!usuarioId.HasValue)
+        {
+            return Unauthorized();
+        }
+        if (!User.PodeAcessarCliente(clienteId))
+        {
+            return NotFound(ClientesService.MensagemNaoEncontrado);
+        }
+        Resultado resultado = await _whatsapp.EnviarTesteAsync(clienteId, usuarioId.Value, cancelamento);
         return Responder(resultado, () => NoContent());
     }
 }

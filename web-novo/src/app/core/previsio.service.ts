@@ -14,6 +14,7 @@ import {
   Cliente,
   EmailIgnorado,
   Empresa,
+  MeuWhatsApp,
   FiltroContas,
   FiltroFalhas,
   FiltroNotas,
@@ -273,6 +274,20 @@ export class PrevisioService {
   /** Manda o aviso de vencimentos de hoje agora, só para o usuário logado. Não conta como o envio do dia. */
   enviarAlertaVencimentosTeste(clienteId: number): Observable<void> {
     return this.http.post<void>(`${this.api}/clientes/${clienteId}/alertas-vencimento/teste`, {});
+  }
+
+  /** O alerta de hoje por WhatsApp, só para quem clicou (com o WhatsApp dele cadastrado e autorizado). */
+  enviarAlertaWhatsAppTeste(clienteId: number): Observable<void> {
+    return this.http.post<void>(`${this.api}/clientes/${clienteId}/alertas-vencimento/whatsapp/teste`, {});
+  }
+
+  /** O WhatsApp do usuário logado (número e consentimento). */
+  obterMeuWhatsApp(): Observable<MeuWhatsApp> {
+    return this.http.get<MeuWhatsApp>(`${this.api}/auth/whatsapp`);
+  }
+
+  alterarMeuWhatsApp(dados: MeuWhatsApp): Observable<MeuWhatsApp> {
+    return this.http.put<MeuWhatsApp>(`${this.api}/auth/whatsapp`, dados);
   }
 
   /** Notas que chegaram por e-mail só em PDF e ainda precisam do XML. */

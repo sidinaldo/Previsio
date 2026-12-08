@@ -5,6 +5,7 @@ using Previsio.Infra.Email;
 using Previsio.Infra.Sefaz;
 using Previsio.Infra.Jobs;
 using Previsio.Infra.Seguranca;
+using Previsio.Infra.WhatsApp;
 
 namespace Previsio.Infra;
 
@@ -26,6 +27,19 @@ public static class RegistroInfra
         servicos.AddSingleton<ILeitorImap, LeitorImapMailKit>();
         servicos.Configure<SmtpOptions>(configuracao.GetSection(SmtpOptions.Secao));
         servicos.AddSingleton<IEnvioEmail, EnvioEmailSmtp>();
+
+        // WhatsApp: Evolution API (a mesma da Nexora). Sem as variáveis de ambiente, fica desligado
+        servicos.Configure<WhatsAppOptions>(configuracao.GetSection(WhatsAppOptions.Secao));
+        servicos.AddHttpClient<IEnvioWhatsApp, EnvioWhatsAppEvolution>((provedor, http) =>
+        {
+            WhatsAppOptions opcoes = provedor.GetRequiredService<Microsoft.Extensions.Options.IOptions<WhatsAppOptions>>().Value;
+            if (opcoes.Completo)
+            {
+                http.BaseAddress = new Uri(opcoes.BaseUrl.TrimEnd('/') + "/");
+                http.DefaultRequestHeaders.Add("apikey", opcoes.ApiKey);
+            }
+            http.Timeout = TimeSpan.FromSeconds(Math.Clamp(opcoes.TimeoutSegundos, 5, 120));
+        });
 
         // SEFAZ: consulta por chave e ciência da operação
         servicos.Configure<SefazOptions>(configuracao.GetSection(SefazOptions.Secao));

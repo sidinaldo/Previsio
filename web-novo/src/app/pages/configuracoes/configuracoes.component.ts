@@ -8,6 +8,7 @@ import { CategoriasComponent } from '../../shared/categorias/categorias.componen
 import { ConferenciaBlingComponent } from '../../shared/conferencia-bling/conferencia-bling.component';
 import { FluxoCaixaComponent } from '../../shared/fluxo-caixa/fluxo-caixa.component';
 import { FormasPagamentoComponent } from '../../shared/formas-pagamento/formas-pagamento.component';
+import { MeuWhatsAppComponent } from '../../shared/meu-whatsapp/meu-whatsapp.component';
 import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-semanal.component';
 import { ClientesFinaisComponent } from '../../shared/clientes-finais/clientes-finais.component';
 import { BpoService } from '../../core/bpo.service';
@@ -15,12 +16,13 @@ import { BpoService } from '../../core/bpo.service';
 /**
  * Configurações da rede escolhida no topo: conferência com o Bling, fluxo de caixa, categorias,
  * formas de pagamento, avisos de vencimento e resumo por e-mail. Cada seção salva sozinha.
+ * No fim, "Meu WhatsApp", que é de quem está logado.
  */
 @Component({
   selector: 'app-configuracoes',
   imports: [
     ConferenciaBlingComponent, FluxoCaixaComponent, CategoriasComponent, FormasPagamentoComponent, AlertasVencimentoComponent,
-    ResumoSemanalComponent, ClientesFinaisComponent
+    ResumoSemanalComponent, ClientesFinaisComponent, MeuWhatsAppComponent
   ],
   template: `
     <div class="main-content">
@@ -45,6 +47,8 @@ import { BpoService } from '../../core/bpo.service';
           } @else {
             <div class="card"><div class="card-body"><p class="pv-formulario__ajuda">Escolha um cliente no topo da tela.</p></div></div>
           }
+          <!-- Do usuário logado, não da rede: o número e o consentimento são de cada pessoa -->
+          <app-meu-whatsapp />
         </div>
       </div>
     </div>

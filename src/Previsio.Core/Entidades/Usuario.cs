@@ -34,6 +34,12 @@ public class Usuario
     // Quando abriu o sininho pela última vez: avisos criados depois disso contam como novos
     public DateTime? AvisosVistosEm { get; set; }
 
+    // WhatsApp para os alertas: número (55 + DDD + número, só dígitos) e o consentimento do próprio
+    // usuário. Sem os dois, ele não recebe nada por WhatsApp (o e-mail segue igual).
+    public string? WhatsAppTelefone { get; set; }
+    public bool WhatsAppOptIn { get; set; }
+    public DateTime? WhatsAppOptInEm { get; set; }
+
     public bool Ativo { get; set; } = true;
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
     public DateTime? UltimoAcessoEm { get; set; }

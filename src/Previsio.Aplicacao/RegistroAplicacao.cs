@@ -28,6 +28,7 @@ using Previsio.Core.Painel;
 using Previsio.Aplicacao.Categorias;
 using Previsio.Aplicacao.FormasPagamento;
 using Previsio.Aplicacao.Relatorios;
+using Previsio.Aplicacao.WhatsApp;
 
 namespace Previsio.Aplicacao;
 
@@ -99,6 +100,9 @@ public static class RegistroAplicacao
         servicos.AddScoped<AvisosService>();
         servicos.AddScoped<ResumoSemanalService>();
         servicos.AddScoped<AlertaVencimentosService>();
+        servicos.AddScoped<AlertaWhatsAppService>();
+        servicos.AddScoped<EnvioWhatsAppService>();
+        servicos.AddScoped<MeuWhatsAppService>();
         servicos.AddScoped<TesteEmailService>();
         servicos.AddScoped<ContratosService>();
         servicos.AddScoped<AvisosTesteService>();

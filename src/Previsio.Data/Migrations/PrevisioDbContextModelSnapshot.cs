@@ -247,6 +247,17 @@ namespace Previsio.Data.Migrations
                     b.Property<DateTime?>("TesteTerminaEm")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("WhatsAppAlertaAtivo")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("WhatsAppAntecedenciaDias")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<bool>("WhatsAppResumoAtivo")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("clientes", (string)null);
@@ -605,6 +616,49 @@ namespace Previsio.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("empresas", (string)null);
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.EnvioWhatsApp", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Dia")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Erro")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Situacao")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UltimaTentativaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId", "Dia");
+
+                    b.HasIndex("UsuarioId", "Tipo", "Dia")
+                        .IsUnique();
+
+                    b.ToTable("envios_whatsapp", (string)null);
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.FalhaProcessamento", b =>
@@ -1142,6 +1196,16 @@ namespace Previsio.Data.Migrations
                     b.Property<DateTime?>("UltimoAcessoEm")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("WhatsAppOptIn")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("WhatsAppOptInEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WhatsAppTelefone")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ClienteFinalId");
@@ -1245,6 +1309,21 @@ namespace Previsio.Data.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("ClienteFinal");
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.EnvioWhatsApp", b =>
+                {
+                    b.HasOne("Previsio.Core.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Previsio.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.FalhaProcessamento", b =>

@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { mensagemDaApi } from '../../core/mensagem-erro';
-import { ResumoSemanal } from '../../core/previsio.models';
+import { AlteracaoResumoSemanal, ResumoSemanal } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
 import { CarregandoDirective } from '../carregando.directive';
 
@@ -49,7 +49,7 @@ export const TODO_DIA_UTIL = 7;
               <div class="pv-resumo__campo">
                 <label class="pv-rotulo" for="resumo-dia">Dia</label>
                 <span class="pv-campo-grupo bmd-form-group">
-                  <select id="resumo-dia" class="pv-campo" name="dia" [(ngModel)]="dia" [disabled]="!ativo()">
+                  <select id="resumo-dia" class="pv-campo" name="dia" [(ngModel)]="dia" [disabled]="!ativo() && !whatsAppAtivo()">
                     <option [ngValue]="todoDiaUtil">Todo dia útil (seg a sex)</option>
                     @for (nome of dias; track $index) {
                       <option [ngValue]="$index">{{ nome }}</option>
@@ -60,7 +60,7 @@ export const TODO_DIA_UTIL = 7;
               <div class="pv-resumo__campo">
                 <label class="pv-rotulo" for="resumo-hora">Hora</label>
                 <span class="pv-campo-grupo bmd-form-group">
-                  <select id="resumo-hora" class="pv-campo" name="hora" [(ngModel)]="hora" [disabled]="!ativo()">
+                  <select id="resumo-hora" class="pv-campo" name="hora" [(ngModel)]="hora" [disabled]="!ativo() && !whatsAppAtivo()">
                     @for (h of horas; track h) {
                       <option [ngValue]="h">{{ rotuloHora(h) }}</option>
                     }
@@ -80,6 +80,19 @@ export const TODO_DIA_UTIL = 7;
                 Último envio em {{ atual.ultimoEnvioEm | date:'dd/MM/yyyy HH:mm' }}.
               }
             </p>
+            @if (atual.whatsAppDisponivel) {
+              <div class="form-check">
+                <label class="form-check-label">
+                  <input id="resumo-whatsapp" class="form-check-input" type="checkbox" name="whatsAppAtivo" [(ngModel)]="whatsAppAtivo">
+                  Enviar o mesmo resumo pelo WhatsApp
+                  <span class="form-check-sign"><span class="check"></span></span>
+                </label>
+              </div>
+              <p class="pv-formulario__ajuda">
+                No mesmo dia e hora, só na hora marcada. Vai para quem cadastrou o próprio WhatsApp e autorizou em Configurações
+                ({{ atual.whatsAppDestinatarios ?? 0 }} {{ atual.whatsAppDestinatarios === 1 ? 'pessoa' : 'pessoas' }} agora).
+              </p>
+            }
           </div>
           <div class="pv-formulario__acoes">
             <button type="button" class="btn btn-secundario" [pvCarregando]="acao() === 'teste'" [disabled]="acao() !== null"
@@ -111,6 +124,7 @@ export class ResumoSemanalComponent {
   readonly ativo = signal(true);
   readonly dia = signal(1);
   readonly hora = signal(7);
+  readonly whatsAppAtivo = signal(false);
   readonly acao = signal<'salvar' | 'teste' | null>(null);
   readonly mensagem = signal('');
   readonly erro = signal('');
@@ -138,11 +152,15 @@ export class ResumoSemanalComponent {
   salvar(): void {
     this.limparMensagens();
     this.acao.set('salvar');
-    this.api.alterarResumoSemanal(this.clienteId(), { ativo: this.ativo(), dia: this.dia(), hora: this.hora() }).subscribe({
+    const dados: AlteracaoResumoSemanal = { ativo: this.ativo(), dia: this.dia(), hora: this.hora() };
+    if (this.resumo()?.whatsAppDisponivel) {
+      dados.whatsAppAtivo = this.whatsAppAtivo();
+    }
+    this.api.alterarResumoSemanal(this.clienteId(), dados).subscribe({
       next: resumo => {
         this.preencher(resumo);
         this.acao.set(null);
-        if (resumo.ativo) {
+        if (resumo.ativo || resumo.whatsAppAtivo) {
           this.mensagem.set('Resumo salvo: ' + this.quando(resumo.dia) + ', às ' + this.rotuloHora(resumo.hora) + '.');
         } else {
           this.mensagem.set('Resumo por e-mail desligado.');
@@ -184,6 +202,7 @@ export class ResumoSemanalComponent {
     this.ativo.set(resumo.ativo);
     this.dia.set(resumo.dia);
     this.hora.set(resumo.hora);
+    this.whatsAppAtivo.set(resumo.whatsAppAtivo === true);
   }
 
   private limparMensagens(): void {

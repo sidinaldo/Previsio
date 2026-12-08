@@ -721,12 +721,17 @@ export interface ResumoSemanal {
   ultimoEnvioEm: string | null;
   // Usuários ativos da rede que recebem
   destinatarios: number;
+  /** O mesmo resumo por WhatsApp, no mesmo dia e hora. */
+  whatsAppAtivo?: boolean;
+  whatsAppDisponivel?: boolean;
+  whatsAppDestinatarios?: number;
 }
 
 export interface AlteracaoResumoSemanal {
   ativo: boolean;
   dia: number;
   hora: number;
+  whatsAppAtivo?: boolean;
 }
 
 // ---------- Saúde das integrações (admin) ----------
@@ -840,6 +845,21 @@ export interface AlertasVencimento {
   avisoVencidasDias: number;
   alertaDiarioAtivo: boolean;
   alertaDiarioHora: number;
+  /** WhatsApp: canal a mais, na mesma hora, com antecedência de 1, 3 ou 7 dias. */
+  whatsAppAtivo?: boolean;
+  whatsAppAntecedenciaDias?: number;
+  /** Só leitura: o servidor tem o WhatsApp configurado e quantos usuários da rede autorizaram. */
+  whatsAppDisponivel?: boolean;
+  whatsAppDestinatarios?: number;
+}
+
+/** O WhatsApp do usuário logado: número e consentimento para receber os alertas. */
+export interface MeuWhatsApp {
+  telefone: string | null;
+  optIn: boolean;
+  optInEm?: string | null;
+  /** Administradores não recebem os alertas da rede (só o teste). */
+  recebeAlertasDaRede?: boolean;
 }
 
 /** Conferência com o Bling da rede: evita lançar de novo a nota lançada à mão e fecha as pendentes encontradas lá. */
