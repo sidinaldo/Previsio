@@ -8,4 +8,6 @@ public class AlteracaoResumoSemanalDto
     public bool Ativo { get; set; }
     public int Dia { get; set; }
     public int Hora { get; set; }
+    // O mesmo resumo também por WhatsApp, no mesmo dia e hora; vazio mantém o que está gravado
+    public bool? WhatsAppAtivo { get; set; }
 }

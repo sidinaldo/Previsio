@@ -13,6 +13,8 @@ using Previsio.Aplicacao.Clientes;
 using Previsio.Aplicacao.Resumos;
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.FormasPagamento;
+using Previsio.Aplicacao.WhatsApp;
+using Previsio.Core.WhatsApp;
 
 namespace Previsio.Aplicacao.Vencimentos;
 
@@ -38,6 +40,7 @@ public class AlertaVencimentosService
     private readonly AlertaVencimentosOptions _opcoes;
     private readonly IRepositorio<FormaPagamento> _formas;
     private readonly FormasPagamentoOptions _opcoesFormas;
+    private readonly IEnvioWhatsApp _whatsapp;
 
     public AlertaVencimentosService(
         IRepositorio<Cliente> clientes,
@@ -50,8 +53,10 @@ public class AlertaVencimentosService
         ILogger<AlertaVencimentosService> logger,
         IOptions<AlertaVencimentosOptions> opcoes,
         IRepositorio<FormaPagamento> formas,
-        IOptions<FormasPagamentoOptions> opcoesFormas)
+        IOptions<FormasPagamentoOptions> opcoesFormas,
+        IEnvioWhatsApp whatsapp)
     {
+        _whatsapp = whatsapp;
         _formas = formas;
         _opcoesFormas = opcoesFormas.Value;
         _opcoes = opcoes.Value;
@@ -72,7 +77,7 @@ public class AlertaVencimentosService
         {
             return Resultado<AlertasVencimentoDto>.NaoEncontrado(ClientesService.MensagemNaoEncontrado);
         }
-        return Resultado<AlertasVencimentoDto>.Ok(ParaDto(cliente));
+        return Resultado<AlertasVencimentoDto>.Ok(await ParaDtoAsync(cliente, cancelamento));
     }
 
     public async Task<Resultado<AlertasVencimentoDto>> AlterarAsync(int clienteId, AlertasVencimentoDto dados, CancellationToken cancelamento)
@@ -85,6 +90,10 @@ public class AlertaVencimentosService
         {
             return Resultado<AlertasVencimentoDto>.Invalido("Escolha uma hora entre 0 e 23.");
         }
+        if (dados.WhatsAppAntecedenciaDias.HasValue && !AntecedenciaWhatsApp.Valida(dados.WhatsAppAntecedenciaDias.Value))
+        {
+            return Resultado<AlertasVencimentoDto>.Invalido(AntecedenciaWhatsApp.MensagemInvalida);
+        }
         Cliente? cliente = await _clientes.Consultar().FirstOrDefaultAsync(c => c.Id == clienteId, cancelamento);
         if (cliente == null)
         {
@@ -93,8 +102,16 @@ public class AlertaVencimentosService
         cliente.AvisoVencidasDias = dados.AvisoVencidasDias;
         cliente.AlertaVencimentosAtivo = dados.AlertaDiarioAtivo;
         cliente.AlertaVencimentosHora = dados.AlertaDiarioHora;
+        if (dados.WhatsAppAtivo.HasValue)
+        {
+            cliente.WhatsAppAlertaAtivo = dados.WhatsAppAtivo.Value;
+        }
+        if (dados.WhatsAppAntecedenciaDias.HasValue)
+        {
+            cliente.WhatsAppAntecedenciaDias = dados.WhatsAppAntecedenciaDias.Value;
+        }
         await _clientes.SalvarAsync(cancelamento);
-        return Resultado<AlertasVencimentoDto>.Ok(ParaDto(cliente));
+        return Resultado<AlertasVencimentoDto>.Ok(await ParaDtoAsync(cliente, cancelamento));
     }
 
     public const string MensagemNadaParaAvisar =
@@ -473,12 +490,16 @@ public class AlertaVencimentosService
         return quantidade + " " + plural;
     }
 
-    private static AlertasVencimentoDto ParaDto(Cliente cliente)
+    private async Task<AlertasVencimentoDto> ParaDtoAsync(Cliente cliente, CancellationToken cancelamento)
     {
         var dto = new AlertasVencimentoDto();
         dto.AvisoVencidasDias = cliente.AvisoVencidasDias;
         dto.AlertaDiarioAtivo = cliente.AlertaVencimentosAtivo;
         dto.AlertaDiarioHora = cliente.AlertaVencimentosHora;
+        dto.WhatsAppAtivo = cliente.WhatsAppAlertaAtivo;
+        dto.WhatsAppAntecedenciaDias = cliente.WhatsAppAntecedenciaDias;
+        dto.WhatsAppDisponivel = _whatsapp.Configurado;
+        dto.WhatsAppDestinatarios = await DestinatariosWhatsApp.Da(_usuarios.ConsultarSomenteLeitura(), cliente.Id).CountAsync(cancelamento);
         return dto;
     }
 }

@@ -42,6 +42,13 @@ public class Cliente : ICaixaEmail
     public int AlertaVencimentosHora { get; set; } = 7;
     public DateTime? AlertaVencimentosEnviadoEm { get; set; }
 
+    // WhatsApp: canal a mais, com liga/desliga próprio. O alerta usa a mesma hora do e-mail
+    // (AlertaVencimentosHora) e vai também "Antecedência" dias antes (1, 3 ou 7);
+    // o resumo usa o dia e a hora do resumo semanal. Desligados por padrão.
+    public bool WhatsAppAlertaAtivo { get; set; }
+    public int WhatsAppAntecedenciaDias { get; set; } = 1;
+    public bool WhatsAppResumoAtivo { get; set; }
+
     // Conferência com o ERP: antes de lançar, procura a conta já lançada à mão (mesmo fornecedor,
     // vencimento e valor, com as tolerâncias); e fecha sozinhas as notas pendentes encontradas lá.
     public bool ConferirErpAntesDeLancar { get; set; } = true;

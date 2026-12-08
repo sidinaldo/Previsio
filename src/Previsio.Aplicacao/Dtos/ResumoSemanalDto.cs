@@ -10,4 +10,8 @@ public class ResumoSemanalDto
     public int Hora { get; set; }
     public DateTime? UltimoEnvioEm { get; set; }
     public int Destinatarios { get; set; }
+    public bool WhatsAppAtivo { get; set; }
+    // Só leitura: o servidor tem o provedor configurado e quantos usuários da rede autorizaram
+    public bool WhatsAppDisponivel { get; set; }
+    public int WhatsAppDestinatarios { get; set; }
 }
