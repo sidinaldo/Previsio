@@ -79,6 +79,19 @@
                 </select>
               </div>
             }
+            @if (mostrarClienteFinal()) {
+              <div class="form-group pv-formulario__campo">
+                <label for="usuario-cliente-final" class="bmd-label-floating">Cliente final</label>
+                <select id="usuario-cliente-final" class="form-control" name="clienteFinalId" [(ngModel)]="clienteFinalId">
+                  <option [ngValue]="null">Usuário do BPO (vê todos)</option>
+                  @for (clienteFinal of bpo.clientesFinais(); track clienteFinal.id) {
+                    @if (clienteFinal.ativo || clienteFinal.id === clienteFinalId()) {
+                      <option [ngValue]="clienteFinal.id">{{ clienteFinal.nome }} (só consulta)</option>
+                    }
+                  }
+                </select>
+              </div>
+            }
             <div class="form-group pv-formulario__campo">
               <label for="usuario-senha" class="bmd-label-floating">
                 @if (editando()) {
@@ -149,7 +162,12 @@
                     }
                   </td>
                   <td>{{ usuario.email }}</td>
-                  <td>{{ rotuloPerfil(usuario.perfil) }}</td>
+                  <td>
+                    {{ rotuloPerfil(usuario.perfil) }}
+                    @if (usuario.clienteFinalNome) {
+                      <span class="pv-tabela__auxiliar">Cliente final: {{ usuario.clienteFinalNome }}</span>
+                    }
+                  </td>
                   @if (ehAdmin()) {
                     <td>{{ nomeDoCliente(usuario) }}</td>
                   }

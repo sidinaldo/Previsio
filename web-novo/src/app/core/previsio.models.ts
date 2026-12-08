@@ -46,6 +46,12 @@ export interface ResumoPainel {
   empresas: TotalEmpresa[];
   /** As notas pendentes que vencem primeiro (até 5); as demais ficam em Notas pendentes. */
   notasParaResolver?: NotaParaResolver[];
+  /** Modo BPO sem filtro: só os totais de cada cliente final (os campos acima vêm vazios). */
+  porClienteFinal?: boolean;
+  clientesFinais?: TotalClienteFinal[];
+  /** Com filtro: de qual cliente final é o painel. */
+  clienteFinalId?: number | null;
+  clienteFinalNome?: string | null;
   /** Saídas do período por categoria do Bling: as 6 maiores, Outras, Sem categoria e A conferir. */
   categorias?: TotalCategoria[];
   /** Saídas em aberto do período por grupo de forma de pagamento: primeiro o que precisa pagar. */
@@ -155,6 +161,9 @@ export interface Empresa {
   sefazSituacao?: string | null;
   uf?: string | null;
   ativo: boolean;
+  /** Rede BPO: o cliente final dono do CNPJ (nulo = do próprio BPO). */
+  clienteFinalId?: number | null;
+  clienteFinalNome?: string | null;
 }
 
 export type OrigemAplicativoErp = 'Empresa' | 'Rede' | 'Padrao';
@@ -212,6 +221,9 @@ export interface Cliente {
   testeUltimoDia?: string | null;
   diasRestantesTeste?: number | null;
   ativo: boolean;
+  /** Modo BPO: a rede atende clientes finais. O uso vem só na lista do admin. */
+  ehBpo?: boolean;
+  usoBpo?: UsoBpo | null;
 }
 
 export type SituacaoContrato = 'Contratado' | 'EmTeste' | 'TesteEncerrado';
@@ -219,6 +231,8 @@ export type SituacaoContrato = 'Contratado' | 'EmTeste' | 'TesteEncerrado';
 /** PUT /api/clientes/{id}: só os campos enviados mudam; a senha só troca se vier preenchida. */
 export interface AlteracaoCliente {
   nome?: string;
+  /** Liga ou desliga o modo BPO (só o admin). */
+  ehBpo?: boolean;
   imapHost?: string;
   imapPorta?: number;
   imapSsl?: boolean;
@@ -275,6 +289,13 @@ export interface Usuario {
   ultimoAcessoEm: string | null;
   /** Só no login e em /auth/eu: nome do ERP da rede nos textos do painel; nulo para o admin. */
   erpNome?: string | null;
+  /** Usuário de um cliente final de BPO: só consulta as empresas desse cliente final. */
+  clienteFinalId?: number | null;
+  clienteFinalNome?: string | null;
+  /** Só no login e em /auth/eu: a rede do usuário está no modo BPO. */
+  redeBpo?: boolean;
+  /** Só consulta (painel, dossiê, contas, notas): sem cadastro nem configuração. */
+  somenteConsulta?: boolean;
 }
 
 export const PERFIL_CLIENTE = 'Cliente';
@@ -299,6 +320,8 @@ export interface NovoUsuario {
   senha: string;
   perfil: string;
   clienteId: number | null;
+  /** Rede BPO: usuário de um cliente final (perfil Cliente, só consulta). Vazio = do BPO. */
+  clienteFinalId?: number | null;
 }
 
 /** PUT /api/usuarios/{id}: só os campos enviados mudam. */
@@ -309,6 +332,8 @@ export interface AlteracaoUsuario {
   perfil?: string;
   ativo?: boolean;
   novaSenha?: string;
+  /** Rede BPO: muda o cliente final; 0 = passa a ser usuário do BPO. */
+  clienteFinalId?: number;
 }
 
 export interface RespostaLogin {
@@ -831,6 +856,9 @@ export interface ConferenciaBling {
 /** Dossiê financeiro (tela Relatórios): projeção de caixa, auditoria dos lançamentos e comparativo. */
 export interface Dossie {
   redeNome: string;
+  /** Rede BPO: o dossiê é só deste cliente final. */
+  clienteFinalId?: number | null;
+  clienteFinalNome?: string | null;
   empresas: { nome: string; cnpj: string }[];
   geradoEm: string;
   dias: number;
@@ -925,4 +953,60 @@ export interface ItemRanking {
   quantidade: number;
   percentual: number;
   tipo: string;
+}
+
+// Modo BPO
+
+export type DestinoAlertasBpo = 'Bpo' | 'ClienteFinal' | 'Ambos';
+
+/** Para quem vão o alerta de vencimentos e o resumo de um cliente final. */
+export const DESCRICAO_DESTINO_ALERTAS: Record<DestinoAlertasBpo, string> = {
+  Bpo: 'Só para o BPO',
+  ClienteFinal: 'Só para o cliente final',
+  Ambos: 'Para os dois'
+};
+
+/** Cliente final de um BPO: os CNPJs e usuários dele, e para quem vão os alertas. */
+export interface ClienteFinal {
+  id: number;
+  nome: string;
+  destinoAlertas: DestinoAlertasBpo;
+  ativo: boolean;
+  quantidadeEmpresas: number;
+  quantidadeUsuarios: number;
+}
+
+export interface NovoClienteFinal {
+  nome: string;
+  destinoAlertas?: DestinoAlertasBpo;
+}
+
+export interface AlteracaoClienteFinal {
+  nome?: string;
+  destinoAlertas?: DestinoAlertasBpo;
+  ativo?: boolean;
+}
+
+/** Base da cobrança do BPO. */
+export interface UsoBpo {
+  clientesFinaisAtivos: number;
+  cnpjsDeClientesFinais: number;
+  cnpjsSemClienteFinal: number;
+  cnpjsAtivos: number;
+}
+
+/** Painel do BPO sem filtro: os números de um cliente final (0 = sem cliente final). */
+export interface TotalClienteFinal {
+  clienteFinalId: number;
+  nome: string;
+  ativo: boolean;
+  quantidadeEmpresas: number;
+  totalPeriodo: number;
+  quantidadeContas: number;
+  totalSemanaAtual: number;
+  totalVencidas: number;
+  quantidadeVencidas: number;
+  notasPendentes: number;
+  valorNotasPendentes: number;
+  totalPrecisaPagar: number;
 }

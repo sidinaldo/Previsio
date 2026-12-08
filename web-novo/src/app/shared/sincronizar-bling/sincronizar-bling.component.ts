@@ -6,6 +6,7 @@ import { aguardarFimDoJob } from '../../core/aguardar-job';
 import { mensagemDaApi } from '../../core/mensagem-erro';
 import { PrevisioService } from '../../core/previsio.service';
 import { ErpService } from '../../core/erp.service';
+import { SessaoService } from '../../core/sessao.service';
 
 /**
  * Botão "Sincronizar com o Bling" das telas Contas a pagar e Contas a receber: traz as contas
@@ -15,18 +16,22 @@ import { ErpService } from '../../core/erp.service';
 @Component({
   selector: 'app-sincronizar-bling',
   template: `
-    <button type="button" class="btn btn-secundario" (click)="sincronizar()" [disabled]="sincronizando()">
-      @if (sincronizando()) {
-        <span class="pv-spinner" aria-hidden="true"></span> Sincronizando...
-      } @else {
-        <i class="material-icons" aria-hidden="true">sync</i> Sincronizar com o {{ erp() }}
-      }
-    </button>
+    @if (!somenteConsulta()) {
+      <button type="button" class="btn btn-secundario" (click)="sincronizar()" [disabled]="sincronizando()">
+        @if (sincronizando()) {
+          <span class="pv-spinner" aria-hidden="true"></span> Sincronizando...
+        } @else {
+          <i class="material-icons" aria-hidden="true">sync</i> Sincronizar com o {{ erp() }}
+        }
+      </button>
+    }
   `
 })
 export class SincronizarBlingComponent {
   /** Nome do ERP da rede nos textos (vem da API). */
   protected readonly erp = inject(ErpService).nome;
+  /** Usuário de cliente final de BPO: só consulta, quem sincroniza é o BPO. */
+  protected readonly somenteConsulta = inject(SessaoService).somenteConsulta;
 
   private readonly api = inject(PrevisioService);
   private readonly destroyRef = inject(DestroyRef);

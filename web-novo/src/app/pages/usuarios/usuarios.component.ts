@@ -15,6 +15,7 @@ import { PaginacaoComponent } from '../../shared/paginacao/paginacao.component';
 import { BuscaComponent } from '../../shared/busca/busca.component';
 import { ColunaOrdenavelComponent } from '../../shared/coluna-ordenavel/coluna-ordenavel.component';
 import { Ordenacao, alternarOrdenacao, combinaComBusca, ordenarLista } from '../../core/ordenacao';
+import { BpoService } from '../../core/bpo.service';
 
 /**
  * Cadastro de usuários. O admin vê todos e escolhe o cliente; o gestor vê e cadastra só os da
@@ -72,6 +73,23 @@ export class UsuariosComponent {
   readonly senha = signal('');
   readonly perfil = signal(PERFIL_CLIENTE);
   readonly clienteId = signal<number | null>(null);
+  /** Rede BPO: o cliente final do usuário (nulo = usuário do BPO). */
+  readonly clienteFinalId = signal<number | null>(null);
+  /** Modo BPO: lista dos clientes finais da rede aberta (rede comum não vê o campo). */
+  protected readonly bpo = inject(BpoService);
+  /**
+   * O campo "Cliente final" aparece na rede BPO aberta, para o perfil Usuário (o usuário de cliente
+   * final só consulta). Para o admin, só quando o cadastro é na rede aberta no topo.
+   */
+  readonly mostrarClienteFinal = computed(() => {
+    if (!this.bpo.ativo() || this.perfil() !== PERFIL_CLIENTE) {
+      return false;
+    }
+    if (this.ehAdmin()) {
+      return this.clienteId() !== null && this.clienteId() === this.sessao.clienteId();
+    }
+    return true;
+  });
   readonly enviando = signal(false);
 
   // Usuário sendo alterado no formulário; null = cadastro de um novo
@@ -155,6 +173,9 @@ export class UsuariosComponent {
     }
 
     const dados: NovoUsuario = { nome: nome, email: email, senha: senha, perfil: perfil, clienteId: clienteId };
+    if (this.mostrarClienteFinal() && this.clienteFinalId() !== null) {
+      dados.clienteFinalId = this.clienteFinalId();
+    }
     this.limparAvisos();
     this.enviando.set(true);
     this.previsio.criarUsuario(dados).subscribe({
@@ -215,6 +236,7 @@ export class UsuariosComponent {
     this.senha.set('');
     this.perfil.set(usuario.perfil);
     this.clienteId.set(usuario.clienteId);
+    this.clienteFinalId.set(usuario.clienteFinalId ?? null);
     this.formularioAberto.set(true);
     this.focarFormulario();
   }
@@ -257,6 +279,15 @@ export class UsuariosComponent {
     }
     if (!this.perfilTravado() && this.perfil() !== usuario.perfil) {
       dados.perfil = this.perfil();
+    }
+    const clienteFinalAntes = usuario.clienteFinalId ?? null;
+    let clienteFinalDepois: number | null = null;
+    if (this.mostrarClienteFinal()) {
+      clienteFinalDepois = this.clienteFinalId();
+    }
+    if (clienteFinalDepois !== clienteFinalAntes) {
+      // 0 = passa a ser usuário do BPO
+      dados.clienteFinalId = clienteFinalDepois ?? 0;
     }
     let sucesso = 'Usuário alterado.';
     // Senha em branco mantém a atual
@@ -306,6 +337,7 @@ export class UsuariosComponent {
     this.senha.set('');
     this.perfil.set(PERFIL_CLIENTE);
     this.clienteId.set(null);
+    this.clienteFinalId.set(null);
   }
 
   private limparAvisos(): void {

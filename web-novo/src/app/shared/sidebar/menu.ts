@@ -11,6 +11,8 @@ export interface ItemMenu {
   somenteGestao?: boolean;
   // Mostra ao lado o número de notas pendentes
   contaPendentes?: boolean;
+  // Tela de consulta: a única que o usuário de cliente final de BPO vê
+  consulta?: boolean;
 }
 
 export interface GrupoMenu {
@@ -22,17 +24,17 @@ export const MENU: GrupoMenu[] = [
   {
     titulo: 'Financeiro',
     itens: [
-      { path: '/pages/painel', title: 'Painel', icone: 'dashboard' },
-      { path: '/pages/contas-pagar', title: 'Contas a pagar', icone: 'payments' },
-      { path: '/pages/contas-receber', title: 'Contas a receber', icone: 'savings' },
-      { path: '/pages/relatorios', title: 'Relatórios', icone: 'summarize' }
+      { path: '/pages/painel', title: 'Painel', icone: 'dashboard', consulta: true },
+      { path: '/pages/contas-pagar', title: 'Contas a pagar', icone: 'payments', consulta: true },
+      { path: '/pages/contas-receber', title: 'Contas a receber', icone: 'savings', consulta: true },
+      { path: '/pages/relatorios', title: 'Relatórios', icone: 'summarize', consulta: true }
     ]
   },
   {
     titulo: 'Notas',
     itens: [
-      { path: '/pages/notas-recebidas', title: 'Notas recebidas', icone: 'receipt_long' },
-      { path: '/pages/notas-pendentes', title: 'Notas pendentes', icone: 'pending_actions', contaPendentes: true }
+      { path: '/pages/notas-recebidas', title: 'Notas recebidas', icone: 'receipt_long', consulta: true },
+      { path: '/pages/notas-pendentes', title: 'Notas pendentes', icone: 'pending_actions', contaPendentes: true, consulta: true }
     ]
   },
   {
@@ -57,9 +59,12 @@ export const MENU: GrupoMenu[] = [
 
 /**
  * Grupos que o usuário pode ver: os itens somenteAdmin só para o admin, os somenteGestao
- * para o admin e o gestor da rede; um grupo sem nenhum item visível não aparece.
+ * para o admin e o gestor da rede; com somenteConsulta (usuário de cliente final de BPO, flag da
+ * API), só as telas de consulta. Um grupo sem nenhum item visível não aparece.
  */
-export function gruposVisiveis(grupos: GrupoMenu[] | undefined, ehAdmin: boolean, gereUsuarios: boolean): GrupoMenu[] {
+export function gruposVisiveis(
+  grupos: GrupoMenu[] | undefined, ehAdmin: boolean, gereUsuarios: boolean, somenteConsulta = false
+): GrupoMenu[] {
   if (!grupos) {
     return [];
   }
@@ -71,6 +76,9 @@ export function gruposVisiveis(grupos: GrupoMenu[] | undefined, ehAdmin: boolean
     }
     if (!gereUsuarios) {
       itens = itens.filter(item => !item.somenteGestao);
+    }
+    if (somenteConsulta) {
+      itens = itens.filter(item => item.consulta === true);
     }
     if (itens.length > 0) {
       visiveis.push({ titulo: grupo.titulo, itens: itens });

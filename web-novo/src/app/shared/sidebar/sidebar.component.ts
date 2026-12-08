@@ -31,7 +31,7 @@ export class SidebarComponent implements OnInit {
   private readonly totalPendentes = signal<number | null>(null);
 
   readonly usuario = this.sessao.usuario;
-  readonly grupos = computed(() => gruposVisiveis(MENU, this.sessao.ehAdmin(), this.sessao.gereUsuarios()));
+  readonly grupos = computed(() => gruposVisiveis(MENU, this.sessao.ehAdmin(), this.sessao.gereUsuarios(), this.sessao.somenteConsulta()));
   readonly contador = computed(() => textoContador(this.totalPendentes()));
 
   constructor() {

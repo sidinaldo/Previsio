@@ -49,7 +49,8 @@ export class ClientesService {
   atualizar(cliente: Cliente): void {
     const lista = this.lista().map(item => {
       if (item.id === cliente.id) {
-        return cliente;
+        // O uso do BPO só vem na lista: a resposta da alteração não traz
+        return { ...cliente, usoBpo: cliente.usoBpo ?? item.usoBpo };
       }
       return item;
     });

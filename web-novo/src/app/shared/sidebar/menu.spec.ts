@@ -34,6 +34,18 @@ describe('menu lateral', () => {
     expect(caminhos(visiveis)).toEqual(['/pages/painel']);
   });
 
+  it('usuário de cliente final de BPO (só consulta) vê só as telas de consulta', () => {
+    expect(caminhos(gruposVisiveis(MENU, false, false, true))).toEqual([
+      '/pages/painel', '/pages/contas-pagar', '/pages/contas-receber', '/pages/relatorios',
+      '/pages/notas-recebidas', '/pages/notas-pendentes'
+    ]);
+  });
+
+  it('sem a flag de consulta (rede comum e BPO) o menu continua igual', () => {
+    expect(caminhos(gruposVisiveis(MENU, false, false, false))).toEqual(caminhos(gruposVisiveis(MENU, false, false)));
+    expect(caminhos(gruposVisiveis(MENU, false, false))).toContain('/pages/configuracoes');
+  });
+
   it('lista vazia não quebra', () => {
     expect(gruposVisiveis(undefined, false, false)).toEqual([]);
   });

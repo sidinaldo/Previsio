@@ -77,7 +77,7 @@ export class ClienteDetalheComponent {
 
   readonly salvando = signal(false);
   // Qual botão disparou o salvamento, para o spinner aparecer só nele
-  readonly acao = signal<'salvar' | 'situacao' | null>(null);
+  readonly acao = signal<'salvar' | 'situacao' | 'bpo' | null>(null);
   readonly mensagem = signal('');
   readonly erro = signal('');
 
@@ -173,6 +173,22 @@ export class ClienteDetalheComponent {
       this.enviar({ ativo: false }, 'Cliente desativado. Os usuários dele não conseguem mais entrar.');
     } else {
       this.enviar({ ativo: true }, 'Cliente ativado.');
+    }
+  }
+
+  /** Uso do BPO (clientes finais e CNPJs ativos), que vem na lista de clientes do admin. */
+  readonly usoBpo = computed(() => this.clientes.lista().find(item => item.id === this.clienteId)?.usoBpo ?? null);
+
+  alternarBpo(): void {
+    const cliente = this.cliente();
+    if (cliente === null) {
+      return;
+    }
+    this.acao.set('bpo');
+    if (cliente.ehBpo) {
+      this.enviar({ ehBpo: false }, 'Modo BPO desligado.');
+    } else {
+      this.enviar({ ehBpo: true }, 'Modo BPO ligado. Cadastre os clientes finais em Configurações.');
     }
   }
 

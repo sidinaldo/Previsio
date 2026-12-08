@@ -144,6 +144,39 @@
 
       <app-contrato-cliente [cliente]="atual" (alterado)="aoAlterarContrato($event)" />
 
+      <section class="pv-secao">
+        <div class="pv-secao__cabecalho">
+          <h2 class="pv-card__titulo">Modo BPO</h2>
+          <p class="pv-card__descricao">
+            Para escritórios que atendem várias empresas: cada cliente final tem os próprios CNPJs e usuários, que só veem os dados dele.
+          </p>
+        </div>
+        <div class="card pv-secao__card">
+          <div class="card-body">
+            @if (atual.ehBpo) {
+              <p>
+                <span class="badge badge-info">BPO</span>
+                @if (usoBpo(); as uso) {
+                  {{ uso.clientesFinaisAtivos }} {{ uso.clientesFinaisAtivos === 1 ? 'cliente final ativo' : 'clientes finais ativos' }}
+                  · {{ uso.cnpjsDeClientesFinais }} {{ uso.cnpjsDeClientesFinais === 1 ? 'CNPJ' : 'CNPJs' }} deles
+                  · {{ uso.cnpjsSemClienteFinal }} sem cliente final
+                }
+              </p>
+              <p class="pv-formulario__ajuda">Os clientes finais são cadastrados em Configurações, com esta rede escolhida no topo.
+                Para desligar, desative antes os clientes finais.</p>
+            } @else {
+              <p class="pv-formulario__ajuda">Desligado: a rede funciona como hoje, com as lojas dela.</p>
+            }
+          </div>
+          <div class="pv-formulario__acoes">
+            <button type="button" class="btn btn-secundario" [pvCarregando]="salvando() && acao() === 'bpo'" [disabled]="salvando()"
+                    (click)="alternarBpo()">
+              {{ atual.ehBpo ? 'Desligar o modo BPO' : 'Ligar o modo BPO' }}
+            </button>
+          </div>
+        </div>
+      </section>
+
       <app-conferencia-bling [clienteId]="atual.id" />
       <app-fluxo-caixa [clienteId]="atual.id" />
       <app-categorias [clienteId]="atual.id" />

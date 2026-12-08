@@ -25,6 +25,7 @@
           <label class="pv-rotulo" for="dossie-ate">Até</label>
           <input id="dossie-ate" type="date" class="pv-campo pv-campo--texto" [value]="ate()" (change)="mudarAte($event)">
         </div>
+        <app-seletor-cliente-final />
         <button type="button" class="btn btn-secundario" [disabled]="carregando()" (click)="carregar()">
           <i class="material-icons" aria-hidden="true">refresh</i> Atualizar
         </button>
@@ -60,7 +61,12 @@
             </div>
           </div>
           <div class="pv-dossie__identificacao">
-            <strong>{{ d.redeNome }}</strong>
+            @if (d.clienteFinalNome) {
+              <strong>{{ d.clienteFinalNome }}</strong>
+              <span class="pv-dossie__bpo">{{ d.redeNome }}</span>
+            } @else {
+              <strong>{{ d.redeNome }}</strong>
+            }
             <span>
               @for (empresa of d.empresas; track empresa.cnpj; let ultima = $last) {
                 {{ empresa.nome }} ({{ cnpj(empresa.cnpj) }})@if (!ultima) {<span>, </span>}

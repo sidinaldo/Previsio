@@ -43,6 +43,15 @@ export class SessaoService {
   });
 
   /**
+   * Usuário de um cliente final de BPO: só consulta (a API decide e manda a flag no login).
+   * O menu esconde cadastro e configuração, e as telas escondem as ações.
+   */
+  readonly somenteConsulta = computed(() => this.usuario()?.somenteConsulta === true);
+
+  /** Nome do cliente final do usuário (só para o usuário de cliente final). */
+  readonly clienteFinalNome = computed(() => this.usuario()?.clienteFinalNome ?? null);
+
+  /**
    * Cliente cujos dados o painel mostra: o do próprio usuário ou,
    * para o admin, o escolhido na barra do topo.
    */

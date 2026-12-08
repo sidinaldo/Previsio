@@ -30,6 +30,17 @@ export const somenteGestao: CanActivateFn = () => {
   return inject(Router).createUrlTree(['/pages/painel']);
 };
 
+/**
+ * Telas de cadastro e configuração: o usuário de cliente final de BPO (só consulta, flag da API)
+ * volta ao painel. A API recusa essas rotas para ele de qualquer jeito (403).
+ */
+export const foraDaConsulta: CanActivateFn = () => {
+  if (!inject(SessaoService).somenteConsulta()) {
+    return true;
+  }
+  return inject(Router).createUrlTree(['/pages/painel']);
+};
+
 /** Tela de login: quem já entrou vai direto para o painel. */
 export const somenteSemLogin: CanActivateFn = () => {
   if (inject(SessaoService).estaLogado()) {

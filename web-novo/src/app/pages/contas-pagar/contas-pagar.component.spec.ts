@@ -38,7 +38,7 @@ async function montar(parametros: Record<string, string> = {}) {
     providers: [erpDeTeste(), 
       provideRouter([]),
       { provide: PrevisioService, useValue: api },
-      { provide: SessaoService, useValue: { clienteId: signal(2) } },
+      { provide: SessaoService, useValue: { clienteId: signal(2), somenteConsulta: signal(false) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(parametros) } } }
     ]
   });

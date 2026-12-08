@@ -186,6 +186,9 @@
             <thead>
               <tr>
                 <th pvColuna="nome" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">Empresa</th>
+                @if (bpo.ativo()) {
+                  <th>Cliente final</th>
+                }
                 <th pvColuna="cnpj" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">CNPJ</th>
                 <th pvColuna="email" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">E-mail</th>
                 <th pvColuna="bling" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">{{ erp() }}</th>
@@ -205,6 +208,23 @@
                       <span class="badge badge-info ml-1">Em edição</span>
                     }
                   </td>
+                  @if (bpo.ativo()) {
+                    <td>
+                      @if (sessao.gereUsuarios()) {
+                        <select class="pv-campo" [attr.aria-label]="'Cliente final de ' + empresa.nome"
+                                [ngModel]="empresa.clienteFinalId ?? null" (ngModelChange)="vincularClienteFinal(empresa, $event)">
+                          <option [ngValue]="null">Sem cliente final (do BPO)</option>
+                          @for (clienteFinal of bpo.clientesFinais(); track clienteFinal.id) {
+                            @if (clienteFinal.ativo || clienteFinal.id === empresa.clienteFinalId) {
+                              <option [ngValue]="clienteFinal.id">{{ clienteFinal.nome }}</option>
+                            }
+                          }
+                        </select>
+                      } @else {
+                        {{ empresa.clienteFinalNome ?? 'Sem cliente final' }}
+                      }
+                    </td>
+                  }
                   <td class="pv-numero">{{ formatarCnpj(empresa.cnpj) }}</td>
                   <td>
                     @if (empresa.emailProprio) {

@@ -179,7 +179,7 @@
                         <span class="pv-acoes-linha__pergunta" role="status">
                           <span class="pv-spinner" aria-hidden="true"></span> Enviando...
                         </span>
-                      } @else if (podeReprocessar(nota) || temFalhas(nota) || podeMarcarManual(nota)) {
+                      } @else if (!somenteConsulta() && (podeReprocessar(nota) || temFalhas(nota) || podeMarcarManual(nota))) {
                         <app-menu-acoes [rotulo]="'Mais ações para a NF ' + nota.numero">
                           @if (podeReprocessar(nota)) {
                             <button type="button" class="pv-acoes__item" (click)="reprocessar(nota)">

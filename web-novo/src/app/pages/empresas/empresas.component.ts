@@ -29,6 +29,7 @@ type AcaoConfirmada = 'desativar' | 'desconectar';
  */
 import { ProvedorEmailComponent } from '../../shared/provedor-email/provedor-email.component';
 import { ErpService } from '../../core/erp.service';
+import { BpoService } from '../../core/bpo.service';
 @Component({
   selector: 'app-empresas',
   imports: [FormsModule, RouterLink, DatePipe, MenuAcoesComponent, CarregandoDirective, PaginacaoComponent, BuscaComponent, ColunaOrdenavelComponent, ProvedorEmailComponent, CertificadoEmpresaComponent],
@@ -44,7 +45,9 @@ export class EmpresasComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   // Rodar os jobs na hora é só do admin (eles passam por todos os clientes)
-  private readonly sessao = inject(SessaoService);
+  protected readonly sessao = inject(SessaoService);
+  /** Modo BPO: a coluna do cliente final dono de cada CNPJ (rede comum não vê). */
+  protected readonly bpo = inject(BpoService);
   readonly clienteId = this.sessao.clienteId;
   readonly ehAdmin = this.sessao.ehAdmin;
 
@@ -163,6 +166,21 @@ export class EmpresasComponent {
       next: cliente => this.emailRede.set(cliente.imapUsuario),
       // Sem o e-mail da rede a coluna mostra só "Caixa da rede"
       error: () => this.emailRede.set('')
+    });
+  }
+
+  /** BPO: liga o CNPJ ao cliente final (nulo = volta para o BPO). */
+  vincularClienteFinal(empresa: Empresa, clienteFinalId: number | null): void {
+    this.erro.set('');
+    this.previsio.vincularClienteFinal(empresa.id, clienteFinalId).subscribe({
+      next: () => {
+        this.carregar();
+        this.bpo.carregar();
+      },
+      error: erro => {
+        this.erro.set(mensagemDaApi(erro, 'Não consegui ligar a empresa ao cliente final.'));
+        this.carregar();
+      }
     });
   }
 

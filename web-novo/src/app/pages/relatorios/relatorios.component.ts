@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { dataIso } from '../../core/filtro-contas';
@@ -10,6 +10,8 @@ import { PrevisioService } from '../../core/previsio.service';
 import { ExportarComponent } from '../../shared/exportar/exportar.component';
 import { SimboloComponent } from '../../shared/simbolo/simbolo.component';
 import { ErpService } from '../../core/erp.service';
+import { BpoService } from '../../core/bpo.service';
+import { SeletorClienteFinalComponent } from '../../shared/seletor-cliente-final/seletor-cliente-final.component';
 
 /** Uma semana desenhada no gráfico da projeção (coordenadas no viewBox). */
 interface BarraSemana {
@@ -37,7 +39,7 @@ const MARGEM_BAIXO = 26;
  */
 @Component({
   selector: 'app-relatorios',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, ExportarComponent, SimboloComponent],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, ExportarComponent, SimboloComponent, SeletorClienteFinalComponent],
   templateUrl: './relatorios.component.html'
 })
 export class RelatoriosComponent {
@@ -45,6 +47,7 @@ export class RelatoriosComponent {
   protected readonly erp = inject(ErpService).nome;
 
   private readonly api = inject(PrevisioService);
+  private readonly bpo = inject(BpoService);
 
   readonly horizontes = [30, 60, 90];
   readonly dias = signal(30);
@@ -55,7 +58,7 @@ export class RelatoriosComponent {
   readonly carregando = signal(false);
   readonly erro = signal('');
 
-  readonly exportar = () => this.api.exportarDossie(this.dias(), this.de(), this.ate());
+  readonly exportar = () => this.api.exportarDossie(this.dias(), this.de(), this.ate(), this.bpo.escolhido());
 
   readonly larguraGrafico = LARGURA_GRAFICO;
   readonly alturaGrafico = ALTURA_GRAFICO;
@@ -135,7 +138,11 @@ export class RelatoriosComponent {
   readonly maiorEmpresa = computed(() => Math.max(1, ...(this.dossie()?.comparativo.empresas ?? []).map(e => e.saidas)));
 
   constructor() {
-    this.carregar();
+    // Carrega de novo quando o BPO troca o cliente final (rede comum: uma vez só)
+    effect(() => {
+      this.bpo.escolhido();
+      untracked(() => this.carregar());
+    });
   }
 
   mudarDias(evento: Event): void {
@@ -158,7 +165,7 @@ export class RelatoriosComponent {
     }
     this.erro.set('');
     this.carregando.set(true);
-    this.api.obterDossie(this.dias(), this.de(), this.ate()).subscribe({
+    this.api.obterDossie(this.dias(), this.de(), this.ate(), this.bpo.escolhido()).subscribe({
       next: dossie => {
         this.dossie.set(dossie);
         this.carregando.set(false);

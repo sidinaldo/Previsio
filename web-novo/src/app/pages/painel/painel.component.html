@@ -6,11 +6,15 @@
         <h1 class="pv-pagina__titulo">Painel de pagamentos</h1>
         @if (resumo(); as r) {
           <p class="pv-pagina__subtitulo">
+            @if (r.clienteFinalNome) {
+              <strong>{{ r.clienteFinalNome }}</strong> ·
+            }
             Próximos {{ dias() }} dias · {{ r.inicio | date:'dd/MM' }} a {{ r.fim | date:'dd/MM' }}
           </p>
         }
       </div>
       <div class="pv-pagina__acoes">
+        <app-seletor-cliente-final />
         <!-- bmd-form-group: impede o Bootstrap Material Design de embrulhar o select -->
         <span class="pv-campo-grupo bmd-form-group">
           <select class="pv-campo" aria-label="Período" title="Período" [ngModel]="dias()"
@@ -35,14 +39,56 @@
 
     @if (resumo(); as r) {
 
-      @if (semDados()) {
+      @if (r.porClienteFinal) {
+        <!-- BPO sem filtro: um card por cliente final, nunca somados -->
+        @if ((r.clientesFinais ?? []).length === 0) {
+          <div class="card">
+            <div class="pv-vazio">
+              <span class="pv-vazio__icone" aria-hidden="true"><i class="material-icons">groups</i></span>
+              <p class="pv-vazio__titulo">Nenhum cliente final com empresa ativa.</p>
+              <p class="pv-vazio__texto">Cadastre os clientes finais em Configurações e ligue cada empresa ao dono dela.</p>
+            </div>
+          </div>
+        } @else {
+          <div class="pv-carteira">
+            @for (total of r.clientesFinais ?? []; track total.clienteFinalId) {
+              <div class="card pv-carteira__cliente">
+                <div class="pv-carteira__topo">
+                  <h2 class="pv-card__titulo">{{ total.nome }}</h2>
+                  @if (!total.ativo) {
+                    <span class="badge badge-default">Desativado</span>
+                  }
+                </div>
+                <p class="pv-card__descricao">{{ textoCnpjs(total.quantidadeEmpresas) }}</p>
+                <dl class="pv-carteira__numeros">
+                  <dt>A pagar em {{ dias() }} dias</dt>
+                  <dd>{{ total.totalPeriodo | currency:'BRL' }} <span class="pv-tabela__auxiliar">({{ total.quantidadeContas }})</span></dd>
+                  <dt>Esta semana</dt>
+                  <dd>{{ total.totalSemanaAtual | currency:'BRL' }}</dd>
+                  <dt>Vencidas</dt>
+                  <dd [class.pv-carteira__alerta]="total.quantidadeVencidas > 0">
+                    {{ total.totalVencidas | currency:'BRL' }} <span class="pv-tabela__auxiliar">({{ total.quantidadeVencidas }})</span>
+                  </dd>
+                  <dt>Notas pendentes</dt>
+                  <dd>{{ total.notasPendentes }}</dd>
+                </dl>
+                <button type="button" class="btn btn-secundario btn-sm" (click)="abrirClienteFinal(total.clienteFinalId)">
+                  <i class="material-icons" aria-hidden="true">open_in_new</i> Abrir o painel
+                </button>
+              </div>
+            }
+          </div>
+        }
+      } @else if (semDados()) {
         <!-- Tudo zerado: no lugar dos zeros, o que fazer para começar -->
         <div class="card">
           <div class="pv-vazio">
             <span class="pv-vazio__icone" aria-hidden="true"><i class="material-icons">event_available</i></span>
             <p class="pv-vazio__titulo">Nenhuma conta a pagar prevista.</p>
             <p class="pv-vazio__texto">Conecte o {{ erp() }} das empresas para começar.</p>
-            <a class="btn btn-info" routerLink="/pages/empresas">Ir para Empresas</a>
+            @if (!somenteConsulta()) {
+              <a class="btn btn-info" routerLink="/pages/empresas">Ir para Empresas</a>
+            }
           </div>
         </div>
       } @else {
@@ -355,7 +401,7 @@
                 }
               </ul>
             </div>
-            @if (mostrarConfigurarCategorias()) {
+            @if (mostrarConfigurarCategorias() && !somenteConsulta()) {
               <div class="pv-categorias-painel__acao">
                 <span>{{ percentualSemCategoria() }}% das saídas estão sem categoria no {{ erp() }}.</span>
                 <a class="btn btn-secundario btn-sm" routerLink="/pages/configuracoes" fragment="categorias">
@@ -417,7 +463,7 @@
                 }
               </ul>
             </div>
-            @if (percentualSemForma() > 0) {
+            @if (percentualSemForma() > 0 && !somenteConsulta()) {
               <div class="pv-categorias-painel__acao">
                 <span>{{ percentualSemForma() }}% das saídas estão sem forma de pagamento no {{ erp() }}.</span>
                 <a class="btn btn-secundario btn-sm" routerLink="/pages/configuracoes" fragment="formas-pagamento">
@@ -458,7 +504,11 @@
                 @for (empresa of empresasDaPagina(); track empresa.empresaId) {
                   <tr>
                     <td>
-                      <a [routerLink]="['/pages/empresas', empresa.empresaId]"><strong>{{ empresa.nome }}</strong></a>
+                      @if (somenteConsulta()) {
+                        <strong>{{ empresa.nome }}</strong>
+                      } @else {
+                        <a [routerLink]="['/pages/empresas', empresa.empresaId]"><strong>{{ empresa.nome }}</strong></a>
+                      }
                       <span class="pv-tabela__auxiliar">{{ formatarCnpj(empresa.cnpj) }}</span>
                     </td>
                     <td class="text-right">{{ empresa.quantidadeContas }}</td>

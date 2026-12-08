@@ -4261,3 +4261,81 @@ app-paginacao.pv-paginacao {
     padding: 3px 6px;
   }
 }
+
+// Modo BPO: escolha do cliente final e o painel do BPO com um card por cliente final
+.pv-seletor-cliente-final {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .pv-formulario__rotulo {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  select {
+    min-width: 220px;
+  }
+}
+
+.pv-carteira {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.pv-carteira__cliente {
+  padding: 16px 20px;
+  margin: 0;
+
+  .btn {
+    align-self: flex-start;
+    margin-top: 8px;
+  }
+}
+
+.pv-carteira__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pv-carteira__numeros {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  font-size: 14px;
+
+  dt {
+    font-weight: 400;
+    color: var(--pv-texto-auxiliar);
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 600;
+  }
+}
+
+.pv-carteira__alerta {
+  color: var(--pv-erro);
+}
+
+.pv-clientes-finais__novo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+
+.pv-clientes-finais__uso {
+  margin-bottom: 12px;
+}
+
+.pv-tabela__inativa td {
+  color: var(--pv-texto-auxiliar);
+}

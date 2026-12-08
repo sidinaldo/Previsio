@@ -148,6 +148,15 @@
                 <tr [class.pv-linha--editando]="estaEditando(cliente)">
                   <td>
                     <a [routerLink]="['/pages/clientes', cliente.id]"><strong>{{ cliente.nome }}</strong></a>
+                    @if (cliente.ehBpo) {
+                      <span class="badge badge-info ml-1">BPO</span>
+                      @if (cliente.usoBpo; as uso) {
+                        <span class="pv-tabela__auxiliar">
+                          {{ uso.clientesFinaisAtivos }} {{ uso.clientesFinaisAtivos === 1 ? 'cliente final' : 'clientes finais' }} ·
+                          {{ uso.cnpjsAtivos }} {{ uso.cnpjsAtivos === 1 ? 'CNPJ ativo' : 'CNPJs ativos' }}
+                        </span>
+                      }
+                    }
                     @if (estaEditando(cliente)) {
                       <span class="badge badge-info ml-1">Em edição</span>
                     }

@@ -24,7 +24,9 @@
       </div>
     }
 
-    <app-notas-so-pdf [empresaId]="empresaId()" />
+    @if (!somenteConsulta()) {
+      <app-notas-so-pdf [empresaId]="empresaId()" />
+    }
 
     <div class="card">
       <div class="pv-card__cabecalho">
@@ -107,21 +109,21 @@
                   </td>
                   <td class="text-right">
                     <div class="pv-acoes-linha">
-                      @if (podeReprocessar(nota)) {
+                      @if (podeReprocessar(nota) && !somenteConsulta()) {
                         <button type="button" class="pv-botao-icone" title="Tentar lançar novamente"
                                 aria-label="Tentar lançar novamente" (click)="reprocessar(nota)"
                                 [pvCarregando]="reprocessandoId() === nota.id" [disabled]="reprocessandoId() === nota.id">
                           <i class="material-icons" aria-hidden="true">replay</i>
                         </button>
                       }
-                      @if (podeMarcarManual(nota)) {
+                      @if (podeMarcarManual(nota) && !somenteConsulta()) {
                         <button type="button" class="pv-botao-icone" title="Já lancei no {{ erp() }}"
                                 [attr.aria-label]="'Marcar a NF ' + nota.numero + ' como lançada manualmente no ' + erp()"
                                 [attr.aria-expanded]="resolvendoId() === nota.id" (click)="abrirResolucao(nota)">
                           <i class="material-icons" aria-hidden="true">task_alt</i>
                         </button>
                       }
-                      @if (temFalhas(nota)) {
+                      @if (temFalhas(nota) && !somenteConsulta()) {
                         <app-menu-acoes [rotulo]="'Mais ações para a NF ' + nota.numero">
                           <a class="pv-acoes__item" [routerLink]="['/pages/falhas']" [queryParams]="{ notaId: nota.id }">
                             <i class="material-icons" aria-hidden="true">history</i> Ver as tentativas que falharam

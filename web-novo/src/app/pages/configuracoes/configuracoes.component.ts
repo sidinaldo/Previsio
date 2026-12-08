@@ -9,6 +9,8 @@ import { ConferenciaBlingComponent } from '../../shared/conferencia-bling/confer
 import { FluxoCaixaComponent } from '../../shared/fluxo-caixa/fluxo-caixa.component';
 import { FormasPagamentoComponent } from '../../shared/formas-pagamento/formas-pagamento.component';
 import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-semanal.component';
+import { ClientesFinaisComponent } from '../../shared/clientes-finais/clientes-finais.component';
+import { BpoService } from '../../core/bpo.service';
 
 /**
  * Configurações da rede escolhida no topo: conferência com o Bling, fluxo de caixa, categorias,
@@ -18,7 +20,7 @@ import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-seman
   selector: 'app-configuracoes',
   imports: [
     ConferenciaBlingComponent, FluxoCaixaComponent, CategoriasComponent, FormasPagamentoComponent, AlertasVencimentoComponent,
-    ResumoSemanalComponent
+    ResumoSemanalComponent, ClientesFinaisComponent
   ],
   template: `
     <div class="main-content">
@@ -31,6 +33,9 @@ import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-seman
             </div>
           </div>
           @if (sessao.clienteId(); as id) {
+            @if (bpo.ativo() && sessao.gereUsuarios()) {
+              <app-clientes-finais id="clientes-finais" />
+            }
             <app-conferencia-bling [clienteId]="id" />
             <app-fluxo-caixa [clienteId]="id" />
             <app-categorias id="categorias" [clienteId]="id" />
@@ -47,6 +52,7 @@ import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-seman
 })
 export class ConfiguracoesComponent {
   readonly sessao = inject(SessaoService);
+  readonly bpo = inject(BpoService);
   private readonly elemento = inject(ElementRef);
 
   constructor() {

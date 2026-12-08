@@ -40,7 +40,7 @@ describe('NotasRecebidasComponent', () => {
       providers: [erpDeTeste(), 
         provideRouter([]),
         { provide: PrevisioService, useValue: api },
-        { provide: SessaoService, useValue: { clienteId: signal(2), ehAdmin: signal(false) } },
+        { provide: SessaoService, useValue: { clienteId: signal(2), ehAdmin: signal(false), somenteConsulta: signal(false) } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } }
       ]
     });

@@ -39,6 +39,8 @@ export class NotasPendentesComponent {
 
   // Rodar a leitura de e-mails na hora é só do admin (o job passa por todos os clientes)
   readonly ehAdmin = inject(SessaoService).ehAdmin;
+  /** Usuário de cliente final de BPO: só consulta, sem as ações nem as notas só em PDF (o BPO resolve). */
+  readonly somenteConsulta = inject(SessaoService).somenteConsulta;
 
   readonly notas = signal<Nota[]>([]);
 

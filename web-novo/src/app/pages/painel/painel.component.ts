@@ -1,7 +1,7 @@
-import { Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe, SlicePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { PrevisioService } from '../../core/previsio.service';
 import { NotaParaResolver, ResumoPainel, TotalCategoria, TotalFormaPagamento, TotalSemana } from '../../core/previsio.models';
@@ -15,13 +15,16 @@ import { TAMANHO_PAGINA_PADRAO, paginar } from '../../core/paginacao';
 import { PaginacaoComponent } from '../../shared/paginacao/paginacao.component';
 import { ExportarComponent } from '../../shared/exportar/exportar.component';
 import { ErpService, comErp } from '../../core/erp.service';
+import { BpoService } from '../../core/bpo.service';
+import { SessaoService } from '../../core/sessao.service';
+import { SeletorClienteFinalComponent } from '../../shared/seletor-cliente-final/seletor-cliente-final.component';
 
 // Acima desta parte das saídas sem categoria (%), o painel mostra o atalho para configurar
 const LIMITE_SEM_CATEGORIA = 20;
 
 @Component({
   selector: 'app-painel',
-  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, SlicePipe, CarregandoDirective, PaginacaoComponent, ExportarComponent],
+  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, SlicePipe, CarregandoDirective, PaginacaoComponent, ExportarComponent, SeletorClienteFinalComponent],
   templateUrl: './painel.component.html'
 })
 export class PainelComponent {
@@ -30,6 +33,9 @@ export class PainelComponent {
 
   private readonly previsio = inject(PrevisioService);
   private readonly injector = inject(Injector);
+  private readonly bpo = inject(BpoService);
+  /** Usuário de cliente final de BPO: sem atalhos para cadastro e configuração. */
+  protected readonly somenteConsulta = inject(SessaoService).somenteConsulta;
 
   readonly resumo = signal<ResumoPainel | null>(null);
 
@@ -44,7 +50,7 @@ export class PainelComponent {
     return paginar(resumo.empresas, this.pagina(), this.tamanhoPagina());
   });
   readonly dias = signal(30);
-  readonly exportar = () => this.previsio.exportarContasPagar(this.dias());
+  readonly exportar = () => this.previsio.exportarContasPagar(this.dias(), undefined, this.bpo.escolhido());
   readonly carregando = signal(false);
   readonly erro = signal('');
 
@@ -199,14 +205,36 @@ export class PainelComponent {
   }
 
   constructor() {
-    this.carregar();
+    // Link do e-mail de alerta do BPO: já abre no cliente final
+    const pedido = inject(ActivatedRoute).snapshot.queryParamMap.get('clienteFinalId');
+    if (pedido !== null && pedido !== '' && !isNaN(Number(pedido))) {
+      this.bpo.escolher(Number(pedido));
+    }
+    // Carrega de novo quando o BPO troca o cliente final
+    effect(() => {
+      this.bpo.escolhido();
+      untracked(() => this.carregar());
+    });
+  }
+
+  /** BPO: abre o painel só daquele cliente final. */
+  abrirClienteFinal(clienteFinalId: number): void {
+    this.bpo.escolher(clienteFinalId);
+  }
+
+  /** "1 CNPJ" ou "3 CNPJs". */
+  textoCnpjs(quantidade: number): string {
+    if (quantidade === 1) {
+      return '1 CNPJ';
+    }
+    return quantidade + ' CNPJs';
   }
 
   carregar(): void {
     this.carregando.set(true);
     this.erro.set('');
 
-    this.previsio.obterPainel(this.dias()).subscribe({
+    this.previsio.obterPainel(this.dias(), this.bpo.escolhido()).subscribe({
       next: resumo => {
         this.resumo.set(resumo);
         this.carregando.set(false);

@@ -43,7 +43,11 @@ import {
   TesteEmail,
   TratamentoEmailIgnorado,
   Usuario,
-  VencimentoDia
+  VencimentoDia,
+  AlteracaoClienteFinal,
+  ClienteFinal,
+  NovoClienteFinal,
+  UsoBpo
 } from './previsio.models';
 import { SessaoService } from './sessao.service';
 import { parametrosDasContas } from './filtro-contas';
@@ -60,8 +64,9 @@ export class PrevisioService {
   private readonly sessao = inject(SessaoService);
   private readonly api = PREVISIO_CONFIG.apiUrl;
 
-  obterPainel(dias: number): Observable<ResumoPainel> {
-    const params = new HttpParams().set('dias', String(dias));
+  /** Rede BPO: clienteFinalId filtra o painel daquele cliente final (0 = sem cliente final). */
+  obterPainel(dias: number, clienteFinalId: number | null = null): Observable<ResumoPainel> {
+    const params = comClienteFinal(new HttpParams().set('dias', String(dias)), clienteFinalId);
     return this.doCliente(url => this.http.get<ResumoPainel>(`${url}/painel`, { params }));
   }
 
@@ -104,14 +109,14 @@ export class PrevisioService {
 
   /** Planilha das contas a pagar com os mesmos filtros e ordem da tela Contas a pagar. */
   /** Dossiê financeiro da rede atual: projeção de 30/60/90 dias e o período de/até (datas yyyy-MM-dd). */
-  obterDossie(dias: number, de: string, ate: string): Observable<Dossie> {
-    const params = new HttpParams().set('dias', dias).set('de', de).set('ate', ate);
+  obterDossie(dias: number, de: string, ate: string, clienteFinalId: number | null = null): Observable<Dossie> {
+    const params = comClienteFinal(new HttpParams().set('dias', dias).set('de', de).set('ate', ate), clienteFinalId);
     return this.doCliente(url => this.http.get<Dossie>(`${url}/dossie`, { params }));
   }
 
   /** Planilha do dossiê: uma aba por bloco e as contas a pagar do período. */
-  exportarDossie(dias: number, de: string, ate: string): Observable<HttpResponse<Blob>> {
-    const params = new HttpParams().set('dias', dias).set('de', de).set('ate', ate);
+  exportarDossie(dias: number, de: string, ate: string, clienteFinalId: number | null = null): Observable<HttpResponse<Blob>> {
+    const params = comClienteFinal(new HttpParams().set('dias', dias).set('de', de).set('ate', ate), clienteFinalId);
     return this.doCliente(url => this.http.get(`${url}/dossie/exportar`, { params, observe: 'response', responseType: 'blob' }));
   }
 
@@ -188,8 +193,8 @@ export class PrevisioService {
   }
 
   /** Planilha das contas a pagar em aberto no Bling dos próximos N dias (as do painel). */
-  exportarContasPagar(dias: number, empresaId?: number): Observable<HttpResponse<Blob>> {
-    let params = new HttpParams().set('dias', String(dias));
+  exportarContasPagar(dias: number, empresaId?: number, clienteFinalId: number | null = null): Observable<HttpResponse<Blob>> {
+    let params = comClienteFinal(new HttpParams().set('dias', String(dias)), clienteFinalId);
     if (empresaId) {
       params = params.set('empresaId', String(empresaId));
     }
@@ -390,6 +395,28 @@ export class PrevisioService {
     return this.http.put<Cliente>(`${this.api}/clientes/${clienteId}`, dados);
   }
 
+  // Modo BPO: clientes finais da rede exibida, vínculo das empresas e o uso (base da cobrança)
+
+  listarClientesFinais(): Observable<ClienteFinal[]> {
+    return this.doCliente(url => this.http.get<ClienteFinal[]>(`${url}/clientes-finais`));
+  }
+
+  criarClienteFinal(dados: NovoClienteFinal): Observable<ClienteFinal> {
+    return this.doCliente(url => this.http.post<ClienteFinal>(`${url}/clientes-finais`, dados));
+  }
+
+  alterarClienteFinal(clienteFinalId: number, dados: AlteracaoClienteFinal): Observable<ClienteFinal> {
+    return this.doCliente(url => this.http.put<ClienteFinal>(`${url}/clientes-finais/${clienteFinalId}`, dados));
+  }
+
+  obterUsoBpo(): Observable<UsoBpo> {
+    return this.doCliente(url => this.http.get<UsoBpo>(`${url}/bpo/uso`));
+  }
+
+  vincularClienteFinal(empresaId: number, clienteFinalId: number | null): Observable<Empresa> {
+    return this.http.put<Empresa>(`${this.api}/empresas/${empresaId}/cliente-final`, { clienteFinalId });
+  }
+
   /** Só admin. */
   listarClientes(): Observable<Cliente[]> {
     return this.http.get<Cliente[]>(`${this.api}/clientes`);
@@ -434,4 +461,12 @@ export class PrevisioService {
     }
     return chamada(`${this.api}/clientes/${clienteId}`);
   }
+}
+
+/** Acrescenta o filtro de cliente final do BPO (nulo = sem filtro). */
+function comClienteFinal(params: HttpParams, clienteFinalId: number | null): HttpParams {
+  if (clienteFinalId === null || clienteFinalId === undefined) {
+    return params;
+  }
+  return params.set('clienteFinalId', String(clienteFinalId));
 }

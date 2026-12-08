@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 
 import { AdminLayoutComponent } from '../layouts/admin/admin-layout.component';
 import { AuthLayoutComponent } from '../layouts/auth/auth-layout.component';
-import { exigirLogin, somenteAdmin, somenteGestao, somenteSemLogin } from '../core/autenticacao.guards';
+import { exigirLogin, foraDaConsulta, somenteAdmin, somenteGestao, somenteSemLogin } from '../core/autenticacao.guards';
 
 /**
  * Todas as telas ficam em /pages/...
@@ -39,10 +39,12 @@ export const PAGES_ROUTES: Routes = [
       },
       {
         path: 'falhas',
+        canActivate: [foraDaConsulta],
         loadComponent: () => import('./falhas/falhas.component').then(m => m.FalhasComponent)
       },
       {
         path: 'empresas',
+        canActivate: [foraDaConsulta],
         loadComponent: () => import('./empresas/empresas.component').then(m => m.EmpresasComponent)
       },
       {
@@ -51,10 +53,12 @@ export const PAGES_ROUTES: Routes = [
       },
       {
         path: 'configuracoes',
+        canActivate: [foraDaConsulta],
         loadComponent: () => import('./configuracoes/configuracoes.component').then(m => m.ConfiguracoesComponent)
       },
       {
         path: 'empresas/:id',
+        canActivate: [foraDaConsulta],
         loadComponent: () => import('./empresa-detalhe/empresa-detalhe.component').then(m => m.EmpresaDetalheComponent)
       },
       {
