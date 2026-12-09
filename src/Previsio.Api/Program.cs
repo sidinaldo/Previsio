@@ -37,6 +37,14 @@ string conexao = builder.Configuration.GetConnectionString("Previsio")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:Previsio no appsettings.");
 
 // Banco
+// Filtro global por rede (HasQueryFilter): o escopo de cada requisição vem do usuário do token
+// (admin vê todas; usuário de rede, só a dele); job e rota sem login não veem nada até declarar o escopo
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IEscopoDados>(servicos =>
+{
+    IHttpContextAccessor requisicao = servicos.GetRequiredService<IHttpContextAccessor>();
+    return new EscopoDados(() => requisicao.HttpContext?.User);
+});
 builder.Services.AddDbContext<PrevisioDbContext>(opcoes => opcoes.UseNpgsql(conexao));
 builder.Services.AddScoped(typeof(IRepositorio<>), typeof(Repositorio<>));
 
@@ -225,6 +233,9 @@ using (IServiceScope escopo = app.Services.CreateScope())
 {
     PrevisioDbContext db = escopo.ServiceProvider.GetRequiredService<PrevisioDbContext>();
     db.Database.Migrate();
+
+    // Sem usuário na subida: o admin inicial é procurado em modo sistema
+    using IDisposable sistema = escopo.ServiceProvider.GetRequiredService<IEscopoDados>().UsarSistema();
 
     // Primeiro administrador, a partir da seção AdminInicial (só se ainda não houver nenhum)
     await AdminInicial.GarantirAsync(

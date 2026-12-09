@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Cobranca;
 
 namespace Previsio.Api.Jobs;
@@ -9,16 +10,17 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class CobrancaJob
 {
-    private readonly CobrancaService _cobranca;
+    private readonly ExecutorPorRede _redes;
 
-    public CobrancaJob(CobrancaService cobranca)
+    public CobrancaJob(ExecutorPorRede redes)
     {
-        _cobranca = cobranca;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 300)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _cobranca.ReavaliarAsync(null, cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<CobrancaService>("cobranca", (s, c) => s.ReavaliarAsync(null, c), cancelamento);
     }
 }

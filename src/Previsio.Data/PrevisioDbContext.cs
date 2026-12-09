@@ -1,12 +1,60 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Previsio.Core.Abstracoes;
 using Previsio.Core.Entidades;
 
 namespace Previsio.Data;
 
 public class PrevisioDbContext : DbContext
 {
+    private readonly IEscopoDados? _escopo;
+
+    // Sem escopo (migrations, ferramentas de design e os testes antigos): sem filtro de rede.
+    // A API sempre usa o outro construtor, com o escopo da requisição ou do job.
     public PrevisioDbContext(DbContextOptions<PrevisioDbContext> options) : base(options)
     {
+    }
+
+    public PrevisioDbContext(DbContextOptions<PrevisioDbContext> options, IEscopoDados escopo) : base(options)
+    {
+        _escopo = escopo;
+    }
+
+    /// <summary>Filtro de rede desligado (admin, trecho de sistema declarado ou contexto sem escopo).</summary>
+    public bool FiltroDeRedeDesligado
+    {
+        get
+        {
+            if (_escopo == null)
+            {
+                return true;
+            }
+            return _escopo.VeTodasAsRedes;
+        }
+    }
+
+    /// <summary>A rede visível; 0 (nenhum id real) quando não há rede, e aí nada aparece.</summary>
+    public int RedeDoFiltro
+    {
+        get
+        {
+            if (_escopo == null)
+            {
+                return 0;
+            }
+            int? clienteId = _escopo.ClienteId;
+            if (clienteId.HasValue)
+            {
+                return clienteId.Value;
+            }
+            return 0;
+        }
+    }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        // Filtro de rede nos dois lados (a empresa e o que pende dela): o aviso do EF não se aplica
+        optionsBuilder.ConfigureWarnings(avisos => avisos.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
     }
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
@@ -34,6 +82,8 @@ public class PrevisioDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        AplicarFiltroDeRede(modelBuilder);
+
         modelBuilder.Entity<Cliente>(entidade =>
         {
             entidade.ToTable("clientes");
@@ -424,5 +474,39 @@ public class PrevisioDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(a => a.ClienteId);
         });
+    }
+
+    /// <summary>
+    /// Isolamento por rede em toda consulta (defesa em profundidade): cada entidade com ClienteId, ou com
+    /// EmpresaId (pela rede da empresa), só aparece para a rede do escopo. Plano e EventoGateway não
+    /// pertencem a uma rede e ficam fora. IgnoreQueryFilters não é usado no código: quem precisa ver mais
+    /// de uma rede declara IEscopoDados.UsarSistema.
+    /// </summary>
+    private void AplicarFiltroDeRede(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Cliente>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Id == RedeDoFiltro);
+
+        // Com ClienteId
+        modelBuilder.Entity<Empresa>().HasQueryFilter(e => FiltroDeRedeDesligado || e.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<ClienteFinal>().HasQueryFilter(f => FiltroDeRedeDesligado || f.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<Usuario>().HasQueryFilter(u => FiltroDeRedeDesligado || u.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<Assinatura>().HasQueryFilter(a => FiltroDeRedeDesligado || a.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<Fatura>().HasQueryFilter(f => FiltroDeRedeDesligado || f.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<NotaFiscal>().HasQueryFilter(n => FiltroDeRedeDesligado || n.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<NotaSoPdf>().HasQueryFilter(n => FiltroDeRedeDesligado || n.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<RegraCategoria>().HasQueryFilter(r => FiltroDeRedeDesligado || r.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<RegraFormaPagamento>().HasQueryFilter(r => FiltroDeRedeDesligado || r.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<FalhaProcessamento>().HasQueryFilter(f => FiltroDeRedeDesligado || f.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<Aviso>().HasQueryFilter(a => FiltroDeRedeDesligado || a.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<EmailIgnorado>().HasQueryFilter(e => FiltroDeRedeDesligado || e.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<EnvioWhatsApp>().HasQueryFilter(e => FiltroDeRedeDesligado || e.ClienteId == RedeDoFiltro);
+
+        // Só com EmpresaId (ou da nota): pela rede da empresa
+        modelBuilder.Entity<ContaPagarSincronizada>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Empresa!.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<ContaReceberSincronizada>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Empresa!.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<CategoriaFinanceira>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Empresa!.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<FormaPagamento>().HasQueryFilter(f => FiltroDeRedeDesligado || f.Empresa!.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<FornecedorErp>().HasQueryFilter(f => FiltroDeRedeDesligado || f.Empresa!.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<ParcelaNota>().HasQueryFilter(p => FiltroDeRedeDesligado || p.NotaFiscal!.ClienteId == RedeDoFiltro);
     }
 }

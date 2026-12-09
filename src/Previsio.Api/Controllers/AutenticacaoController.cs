@@ -1,3 +1,4 @@
+using Previsio.Core.Abstracoes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -25,13 +26,17 @@ public class AutenticacaoController : PrevisioControllerBase
     private readonly AutenticacaoService _autenticacao;
     private readonly RedefinicaoSenhaService _redefinicao;
     private readonly GeradorTokenJwt _gerador;
+    private readonly IEscopoDados? _escopo;
 
+    // "escopo": filtro de rede; as rotas sem login (login, esqueci e redefinir a senha) ainda não sabem
+    // a rede e leem o usuário em modo sistema
     public AutenticacaoController(
-        AutenticacaoService autenticacao, RedefinicaoSenhaService redefinicao, GeradorTokenJwt gerador)
+        AutenticacaoService autenticacao, RedefinicaoSenhaService redefinicao, GeradorTokenJwt gerador, IEscopoDados? escopo = null)
     {
         _autenticacao = autenticacao;
         _redefinicao = redefinicao;
         _gerador = gerador;
+        _escopo = escopo;
     }
 
     [HttpPost("login")]
@@ -39,6 +44,7 @@ public class AutenticacaoController : PrevisioControllerBase
     [EnableRateLimiting(LimitesRequisicao.Login)]
     public async Task<ActionResult<RespostaLoginDto>> Login(LoginDto dados, CancellationToken cancelamento)
     {
+        using IDisposable sistema = EscopoDadosOpcional.Sistema(_escopo);
         Usuario? usuario = await _autenticacao.AutenticarAsync(dados.Email, dados.Senha, cancelamento);
         if (usuario == null)
         {
@@ -94,6 +100,7 @@ public class AutenticacaoController : PrevisioControllerBase
     [EnableRateLimiting(LimitesRequisicao.Login)]
     public async Task<ActionResult<string>> EsqueciSenha(EsqueciSenhaDto dados, CancellationToken cancelamento)
     {
+        using IDisposable sistema = EscopoDadosOpcional.Sistema(_escopo);
         await _redefinicao.SolicitarAsync(dados.Email, cancelamento);
         return MensagemPedidoRedefinicao;
     }
@@ -106,6 +113,7 @@ public class AutenticacaoController : PrevisioControllerBase
     [EnableRateLimiting(LimitesRequisicao.Login)]
     public async Task<IActionResult> RedefinirSenha(RedefinirSenhaDto dados, CancellationToken cancelamento)
     {
+        using IDisposable sistema = EscopoDadosOpcional.Sistema(_escopo);
         return Responder(await _redefinicao.RedefinirAsync(dados.Token, dados.NovaSenha, cancelamento), () => NoContent());
     }
 

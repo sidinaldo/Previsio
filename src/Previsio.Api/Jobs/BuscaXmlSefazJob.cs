@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.NotasSoPdf;
 
 namespace Previsio.Api.Jobs;
@@ -8,17 +9,18 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class BuscaXmlSefazJob
 {
-    private readonly BuscaXmlSefazService _busca;
+    private readonly ExecutorPorRede _redes;
 
-    public BuscaXmlSefazJob(BuscaXmlSefazService busca)
+    public BuscaXmlSefazJob(ExecutorPorRede redes)
     {
-        _busca = busca;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 600)]
     [AutomaticRetry(Attempts = 0)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _busca.ProcessarPendentesAsync(cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<BuscaXmlSefazService>("busca-xml-sefaz", (s, c) => s.ProcessarPendentesAsync(c), cancelamento);
     }
 }

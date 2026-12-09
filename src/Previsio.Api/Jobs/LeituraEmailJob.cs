@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.LeituraEmail;
 
 namespace Previsio.Api.Jobs;
@@ -8,17 +9,18 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class LeituraEmailJob
 {
-    private readonly LeituraEmailService _leitura;
+    private readonly ExecutorPorRede _redes;
 
-    public LeituraEmailJob(LeituraEmailService leitura)
+    public LeituraEmailJob(ExecutorPorRede redes)
     {
-        _leitura = leitura;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 600)]
     [AutomaticRetry(Attempts = 0)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _leitura.LerTodasAsync(cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<LeituraEmailService>("leitura-email", (s, c) => s.LerTodasAsync(c), cancelamento);
     }
 }

@@ -1,3 +1,5 @@
+using Previsio.Core.Abstracoes;
+using Previsio.Aplicacao.Comum;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Previsio.Api.Autenticacao;
@@ -24,8 +26,12 @@ public class CobrancaController : PrevisioControllerBase
     private readonly IGatewayCobranca _gateway;
     private readonly ILogger<CobrancaController> _logger;
 
-    public CobrancaController(CobrancaService cobranca, IGatewayCobranca gateway, ILogger<CobrancaController> logger)
+    private readonly IEscopoDados? _escopo;
+
+    public CobrancaController(
+        CobrancaService cobranca, IGatewayCobranca gateway, ILogger<CobrancaController> logger, IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _cobranca = cobranca;
         _gateway = gateway;
         _logger = logger;
@@ -98,7 +104,12 @@ public class CobrancaController : PrevisioControllerBase
         {
             return BadRequest();
         }
-        int? rede = await _cobranca.AplicarEventoAsync(evento, cancelamento);
+        // Webhook sem login: a assinatura é achada pelo id do gateway, em modo sistema
+        int? rede;
+        using (EscopoDadosOpcional.Sistema(_escopo))
+        {
+            rede = await _cobranca.AplicarEventoAsync(evento, cancelamento);
+        }
         _logger.LogInformation("Webhook Asaas {Evento} ({Id}) aplicado à rede {ClienteId}", evento.Nome, evento.Id, rede);
         return Ok();
     }

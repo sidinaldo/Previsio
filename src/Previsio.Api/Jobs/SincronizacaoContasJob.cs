@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Sincronizacao;
 
 namespace Previsio.Api.Jobs;
@@ -8,18 +9,19 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class SincronizacaoContasJob
 {
-    private readonly SincronizacaoContasService _sincronizacao;
+    private readonly ExecutorPorRede _redes;
 
-    public SincronizacaoContasJob(SincronizacaoContasService sincronizacao)
+    public SincronizacaoContasJob(ExecutorPorRede redes)
     {
-        _sincronizacao = sincronizacao;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 900)]
     [AutomaticRetry(Attempts = 0)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _sincronizacao.ExecutarAsync(cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<SincronizacaoContasService>("sincronizacao", (s, c) => s.ExecutarAsync(c), cancelamento);
     }
 
     // Uma rede só (pedida pela tela). Mesmo nome de método: o Hangfire usa a mesma trava, então
@@ -28,6 +30,6 @@ public class SincronizacaoContasJob
     [AutomaticRetry(Attempts = 0)]
     public Task ExecutarAsync(int clienteId, CancellationToken cancelamento)
     {
-        return _sincronizacao.ExecutarRedeAsync(clienteId, cancelamento);
+        return _redes.NaRedeAsync<SincronizacaoContasService>(clienteId, (s, c) => s.ExecutarRedeAsync(clienteId, c), cancelamento);
     }
 }
