@@ -1,3 +1,4 @@
+using Previsio.Aplicacao.Cobranca;
 using Previsio.Aplicacao.Vencimentos;
 using Previsio.Aplicacao.BuscaSefaz;
 using System.Text;
@@ -68,6 +69,7 @@ builder.Services.Configure<RelatoriosOptions>(builder.Configuration.GetSection(R
 builder.Services.Configure<BuscaSefazOptions>(builder.Configuration.GetSection(BuscaSefazOptions.Secao));
 builder.Services.Configure<AlertaVencimentosOptions>(builder.Configuration.GetSection(AlertaVencimentosOptions.Secao));
 builder.Services.Configure<LeituraEmailOptions>(builder.Configuration.GetSection(LeituraEmailOptions.Secao));
+builder.Services.Configure<CobrancaOptions>(builder.Configuration.GetSection(CobrancaOptions.Secao));
 builder.Services.AddSingleton(new AmbienteAplicacao(builder.Environment.IsDevelopment()));
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -83,6 +85,7 @@ builder.Services.AddScoped<ResumoSemanalJob>();
 builder.Services.AddScoped<AvisosTesteJob>();
 builder.Services.AddScoped<AlertaVencimentosJob>();
 builder.Services.AddScoped<AlertaWhatsAppJob>();
+builder.Services.AddScoped<CobrancaJob>();
 
 // Autenticação: token JWT no header "Authorization: Bearer {token}"
 IConfigurationSection secaoJwt = builder.Configuration.GetSection(JwtOptions.Secao);
@@ -296,5 +299,9 @@ agenda.AddOrUpdate<AlertaWhatsAppJob>(
 // De hora em hora: o resumo semanal das redes cujo dia e hora chegaram (cada rede escolhe os seus)
 agenda.AddOrUpdate<ResumoSemanalJob>(
     "resumo-semanal", j => j.ExecutarAsync(CancellationToken.None), "2 * * * *", opcoesAgenda);
+// De hora em hora: bloqueia a rede inadimplente além da tolerância (ou cancelada com o mês pago encerrado)
+// e desbloqueia a que voltou a ficar em dia; o webhook já faz isso na hora, o job pega a virada do prazo
+agenda.AddOrUpdate<CobrancaJob>(
+    "cobranca", j => j.ExecutarAsync(CancellationToken.None), "17 * * * *", opcoesAgenda);
 
 app.Run();

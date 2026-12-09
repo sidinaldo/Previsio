@@ -87,6 +87,16 @@ export const PAGES_ROUTES: Routes = [
         loadComponent: () => import('./usuarios/usuarios.component').then(m => m.UsuariosComponent)
       },
       {
+        path: 'planos',
+        canActivate: [somenteAdmin],
+        loadComponent: () => import('./planos/planos.component').then(m => m.PlanosComponent)
+      },
+      {
+        path: 'meu-plano',
+        canActivate: [somenteGestao],
+        loadComponent: () => import('./meu-plano/meu-plano.component').then(m => m.MeuPlanoComponent)
+      },
+      {
         path: 'saude',
         canActivate: [somenteAdmin],
         loadComponent: () => import('./saude/saude.component').then(m => m.SaudeComponent)

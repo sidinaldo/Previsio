@@ -53,7 +53,7 @@ describe('menu lateral', () => {
   it('menu real do gestor: Usuários em Configuração, sem o grupo Administração', () => {
     const visiveis = gruposVisiveis(MENU, false, true);
     expect(visiveis.map(g => g.titulo)).toEqual(['Financeiro', 'Notas', 'Configuração']);
-    expect(visiveis[2].itens.map(i => i.path)).toEqual(['/pages/empresas', '/pages/usuarios', '/pages/configuracoes']);
+    expect(visiveis[2].itens.map(i => i.path)).toEqual(['/pages/empresas', '/pages/usuarios', '/pages/meu-plano', '/pages/configuracoes']);
   });
 
   it('menu real do usuário comum: Financeiro, Notas e Configuração, sem Usuários nem Falhas', () => {
@@ -74,7 +74,7 @@ describe('menu lateral', () => {
   it('menu real do admin termina com o grupo Administração', () => {
     const visiveis = gruposVisiveis(MENU, true, true);
     expect(visiveis.map(g => g.titulo)).toEqual(['Financeiro', 'Notas', 'Configuração', 'Administração']);
-    expect(visiveis[3].itens.map(i => i.path)).toEqual(['/pages/clientes', '/pages/saude', '/pages/falhas']);
+    expect(visiveis[3].itens.map(i => i.path)).toEqual(['/pages/clientes', '/pages/planos', '/pages/saude', '/pages/falhas']);
   });
 
   it('só Notas pendentes mostra o número', () => {

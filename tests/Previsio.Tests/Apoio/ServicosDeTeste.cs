@@ -567,4 +567,42 @@ public static class ServicosDeTeste
             new Repositorio<ContaReceberSincronizada>(db),
             new Repositorio<CategoriaFinanceira>(db));
     }
+
+    public static Previsio.Aplicacao.Cobranca.ResumoCobrancaRede ResumoCobranca(PrevisioDbContext db, Previsio.Aplicacao.Cobranca.CobrancaOptions? opcoes = null)
+    {
+        return new Previsio.Aplicacao.Cobranca.ResumoCobrancaRede(
+            new Repositorio<Plano>(db),
+            new Repositorio<Empresa>(db),
+            new Repositorio<Usuario>(db),
+            new Repositorio<ClienteFinal>(db),
+            Options.Create(opcoes ?? new Previsio.Aplicacao.Cobranca.CobrancaOptions()));
+    }
+
+    public static ClientesService ClientesComCobranca(PrevisioDbContext db, ProtetorSegredos protetor)
+    {
+        return new ClientesService(new Repositorio<Cliente>(db), new Repositorio<Empresa>(db), protetor, ResumoCobranca(db));
+    }
+
+    public static Previsio.Aplicacao.Cobranca.PlanosService Planos(PrevisioDbContext db)
+    {
+        return new Previsio.Aplicacao.Cobranca.PlanosService(new Repositorio<Plano>(db), new Repositorio<Cliente>(db));
+    }
+
+    public static Previsio.Aplicacao.Cobranca.CobrancaService Cobranca(
+        PrevisioDbContext db, IGatewayCobranca gateway, TimeProvider relogio, Previsio.Aplicacao.Cobranca.CobrancaOptions? opcoes = null)
+    {
+        return new Previsio.Aplicacao.Cobranca.CobrancaService(
+            new Repositorio<Cliente>(db),
+            new Repositorio<Plano>(db),
+            new Repositorio<Assinatura>(db),
+            new Repositorio<Fatura>(db),
+            new Repositorio<EventoGateway>(db),
+            new Repositorio<Empresa>(db),
+            new Repositorio<Usuario>(db),
+            new Repositorio<ClienteFinal>(db),
+            gateway,
+            Options.Create(opcoes ?? new Previsio.Aplicacao.Cobranca.CobrancaOptions()),
+            relogio,
+            NullLogger<Previsio.Aplicacao.Cobranca.CobrancaService>.Instance);
+    }
 }

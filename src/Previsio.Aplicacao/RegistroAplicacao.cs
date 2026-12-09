@@ -46,6 +46,10 @@ public static class RegistroAplicacao
 
         // Clientes, empresas, usuários e acesso
         servicos.AddScoped<ClientesService>();
+        // Planos, assinatura no gateway, faturas e bloqueio por cobrança
+        servicos.AddScoped<Cobranca.PlanosService>();
+        servicos.AddScoped<Cobranca.CobrancaService>();
+        servicos.AddScoped<Cobranca.ResumoCobrancaRede>();
         servicos.AddScoped<EmpresasService>();
         servicos.AddScoped<AcessoEmpresaService>();
         servicos.AddScoped<Bpo.EscopoClienteFinalService>();

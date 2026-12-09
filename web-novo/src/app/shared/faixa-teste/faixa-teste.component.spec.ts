@@ -24,7 +24,7 @@ async function montar(admin: boolean, cliente: Cliente) {
     providers: [erpDeTeste(), 
       provideRouter([]),
       { provide: PrevisioService, useValue: api },
-      { provide: SessaoService, useValue: { ehAdmin: signal(admin), clienteId: signal(7) } },
+      { provide: SessaoService, useValue: { ehAdmin: signal(admin), gereUsuarios: signal(true), clienteId: signal(7) } },
       { provide: ClientesService, useValue: { lista: signal([cliente]) } }
     ]
   });
@@ -63,5 +63,32 @@ describe('FaixaTesteComponent', () => {
     expect(seloContrato('EmTeste', 9)).toEqual({ texto: 'Teste · faltam 9 dias', classe: 'badge badge-info' });
     expect(seloContrato('TesteEncerrado', 0).classe).toBe('badge badge-danger');
     expect(seloContrato(undefined, null).texto).toBe('Contratado');
+  });
+
+  it('rede inadimplente vê que parou, até quando lê os dados e o link para as faturas', async () => {
+    const { tela } = await montar(false, rede({
+      contrato: 'Contratado', bloqueio: 'Inadimplente', bloqueadaDesde: '2026-12-19T12:00:00Z', somenteLeituraAte: '2027-01-18T12:00:00Z'
+    }));
+    const faixa = tela.querySelector('.pv-faixa-teste--encerrado')!;
+    expect(faixa.textContent).toContain('Pagamento em atraso');
+    expect(faixa.textContent).toContain('parou de ler as notas');
+    expect(faixa.textContent).toContain('consulta até 18/01/2027');
+    expect(faixa.querySelector('a')?.getAttribute('href')).toBe('/pages/meu-plano');
+  });
+
+  it('admin é avisado quando o prazo de leitura passou, sem nada ser apagado', async () => {
+    const { tela } = await montar(true, rede({
+      contrato: 'Contratado', bloqueio: 'Cancelada', somenteLeituraAte: '2026-10-01T12:00:00Z', exclusaoLiberada: true
+    }));
+    const faixa = tela.querySelector('.pv-faixa-teste--encerrado')!;
+    expect(faixa.textContent).toContain('Assinatura cancelada');
+    expect(faixa.textContent).toContain('exclusão manual está liberada');
+    expect(faixa.querySelector('a')?.textContent).toContain('Ver cobrança');
+  });
+
+  it('uso acima do limite do plano mostra o aviso que vem da API', async () => {
+    const { tela } = await montar(false, rede({ avisoLimite: 'A rede tem mais do que o plano Até 3 CNPJs permite (4 CNPJs para até 3).' }));
+    const faixa = tela.querySelector('.pv-faixa-teste--limite')!;
+    expect(faixa.textContent).toContain('4 CNPJs para até 3');
   });
 });

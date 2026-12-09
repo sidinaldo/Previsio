@@ -253,6 +253,17 @@ export interface Cliente {
   /** Modo BPO: a rede atende clientes finais. O uso vem só na lista do admin. */
   ehBpo?: boolean;
   usoBpo?: UsoBpo | null;
+  /** Plano da rede (nulo = sem plano, sem limites). */
+  planoId?: number | null;
+  planoNome?: string | null;
+  /** Por que a rede parou de ser processada: "TesteEncerrado", "Inadimplente" ou "Cancelada"; nulo = processando. */
+  bloqueio?: 'TesteEncerrado' | 'Inadimplente' | 'Cancelada' | null;
+  bloqueadaDesde?: string | null;
+  /** Até quando a leitura é garantida depois do bloqueio; depois só o admin é avisado. Nada é apagado. */
+  somenteLeituraAte?: string | null;
+  exclusaoLiberada?: boolean;
+  /** Uso acima do limite do plano (o que existe continua; novos cadastros são recusados). */
+  avisoLimite?: string | null;
 }
 
 export type SituacaoContrato = 'Contratado' | 'EmTeste' | 'TesteEncerrado';

@@ -75,6 +75,15 @@ services:
       Smtp__Remetente: ${SMTP_REMETENTE:-}
       Smtp__NomeRemetente: ${SMTP_NOME_REMETENTE:-Previsio}
 
+      # Cobrança (Asaas). VAZIO = cobrança desligada: o admin ainda escolhe o plano, sem assinatura.
+      # Produção: ASAAS_URL=https://api.asaas.com. O token é o mesmo do webhook no painel do Asaas,
+      # apontado para ${PREVISIO_URL}/api/cobranca/webhook/asaas
+      Asaas__BaseUrl: ${ASAAS_URL:-https://api-sandbox.asaas.com}
+      Asaas__ApiKey: ${ASAAS_API_KEY:-}
+      Asaas__WebhookToken: ${ASAAS_WEBHOOK_TOKEN:-}
+      Cobranca__DiasToleranciaInadimplencia: ${COBRANCA_DIAS_TOLERANCIA:-7}
+      Cobranca__DiasSomenteLeitura: ${COBRANCA_DIAS_SOMENTE_LEITURA:-30}
+
       # ⚠️ AS CHAVES QUE CIFRAM TOKENS, SENHAS E CERTIFICADOS. Se o volume sumir, todo Bling
       # precisa ser reconectado e toda senha de IMAP e certificado A1, recadastrados.
       DataProtection__PastaChaves: /app/chaves

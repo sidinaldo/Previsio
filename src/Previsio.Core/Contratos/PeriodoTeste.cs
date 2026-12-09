@@ -14,11 +14,14 @@ public static class PeriodoTeste
     public const int DiasAvisoFinal = 3;
 
     /// <summary>
-    /// Redes que os jobs processam: ativas e contratadas, ou em teste dentro do prazo. EF traduz para SQL.
+    /// Redes que os jobs processam: ativas, não bloqueadas pela cobrança (inadimplência além da
+    /// tolerância ou assinatura cancelada com o período pago encerrado) e contratadas, ou em teste
+    /// dentro do prazo. EF traduz para SQL.
     /// </summary>
     public static Expression<Func<Cliente, bool>> Processa(DateTime agoraUtc)
     {
         return c => c.Ativo
+            && c.CobrancaBloqueadaEm == null
             && (c.Contrato == SituacaoContrato.Contratado || (c.TesteTerminaEm != null && c.TesteTerminaEm > agoraUtc));
     }
 

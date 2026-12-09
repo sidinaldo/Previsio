@@ -42,6 +42,7 @@ export const MENU: GrupoMenu[] = [
     itens: [
       { path: '/pages/empresas', title: 'Empresas', icone: 'store' },
       { path: '/pages/usuarios', title: 'Usuários', icone: 'manage_accounts', somenteGestao: true },
+      { path: '/pages/meu-plano', title: 'Meu plano', icone: 'receipt', somenteGestao: true },
       { path: '/pages/configuracoes', title: 'Configurações', icone: 'tune' }
     ]
   },
@@ -50,6 +51,7 @@ export const MENU: GrupoMenu[] = [
     titulo: 'Administração',
     itens: [
       { path: '/pages/clientes', title: 'Clientes', icone: 'groups', somenteAdmin: true },
+      { path: '/pages/planos', title: 'Planos', icone: 'sell', somenteAdmin: true },
       { path: '/pages/saude', title: 'Saúde', icone: 'monitor_heart', somenteAdmin: true },
       // Fora do menu do cliente, mas a tela continua aberta: o histórico da nota e o aviso de caixa com erro levam até ela
       { path: '/pages/falhas', title: 'Falhas', icone: 'error_outline', somenteAdmin: true }

@@ -34,6 +34,13 @@ public static class ClienteMapeamento
         }
         dto.Ativo = cliente.Ativo;
         dto.EhBpo = cliente.EhBpo;
+        dto.PlanoId = cliente.PlanoId;
+        if (cliente.Plano != null)
+        {
+            dto.PlanoNome = cliente.Plano.Nome;
+        }
+        dto.Bloqueio = Core.Cobranca.BloqueioRede.Motivo(cliente, agoraUtc);
+        dto.BloqueadaDesde = Core.Cobranca.BloqueioRede.Desde(cliente, agoraUtc);
         return dto;
     }
 }
