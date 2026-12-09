@@ -1,3 +1,4 @@
+using Previsio.Core.Abstracoes;
 using Previsio.Aplicacao.WhatsApp;
 using Previsio.Aplicacao.Abstracoes.Erp;
 using Microsoft.AspNetCore.DataProtection;
@@ -477,7 +478,8 @@ public static class ServicosDeTeste
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger<AvisosTesteService> logger)
+        ILogger<AvisosTesteService> logger,
+        IEscopoDados? escopo = null)
     {
         return new AvisosTesteService(
             new Repositorio<Cliente>(db),
@@ -485,7 +487,8 @@ public static class ServicosDeTeste
             email,
             configuracao,
             relogio,
-            logger);
+            logger,
+            escopo);
     }
 
     public static ResumoSemanalService ResumoSemanalService(

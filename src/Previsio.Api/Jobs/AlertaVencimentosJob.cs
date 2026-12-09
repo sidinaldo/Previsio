@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Vencimentos;
 
 namespace Previsio.Api.Jobs;
@@ -8,16 +9,17 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class AlertaVencimentosJob
 {
-    private readonly AlertaVencimentosService _alertas;
+    private readonly ExecutorPorRede _redes;
 
-    public AlertaVencimentosJob(AlertaVencimentosService alertas)
+    public AlertaVencimentosJob(ExecutorPorRede redes)
     {
-        _alertas = alertas;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 600)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _alertas.EnviarDevidosAsync(cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<AlertaVencimentosService>("alerta-vencimentos", (s, c) => s.EnviarDevidosAsync(c), cancelamento);
     }
 }

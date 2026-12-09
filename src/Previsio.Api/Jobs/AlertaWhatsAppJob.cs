@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Vencimentos;
 
 namespace Previsio.Api.Jobs;
@@ -9,17 +10,18 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class AlertaWhatsAppJob
 {
-    private readonly AlertaWhatsAppService _alertas;
+    private readonly ExecutorPorRede _redes;
 
-    public AlertaWhatsAppJob(AlertaWhatsAppService alertas)
+    public AlertaWhatsAppJob(ExecutorPorRede redes)
     {
-        _alertas = alertas;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 600)]
     [AutomaticRetry(Attempts = 0)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _alertas.EnviarDevidosAsync(cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<AlertaWhatsAppService>("alerta-whatsapp", (s, c) => s.EnviarDevidosAsync(c), cancelamento);
     }
 }

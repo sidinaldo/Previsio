@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.BuscaSefaz;
 
 namespace Previsio.Api.Jobs;
@@ -9,17 +10,18 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class BuscaCompletaSefazJob
 {
-    private readonly BuscaCompletaSefazService _busca;
+    private readonly ExecutorPorRede _redes;
 
-    public BuscaCompletaSefazJob(BuscaCompletaSefazService busca)
+    public BuscaCompletaSefazJob(ExecutorPorRede redes)
     {
-        _busca = busca;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 1200)]
     [AutomaticRetry(Attempts = 0)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _busca.ExecutarAsync(cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<BuscaCompletaSefazService>("busca-completa-sefaz", (s, c) => s.ExecutarAsync(c), cancelamento);
     }
 }

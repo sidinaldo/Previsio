@@ -1,4 +1,5 @@
 using Hangfire;
+using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao.Resumos;
 
 namespace Previsio.Api.Jobs;
@@ -8,16 +9,17 @@ namespace Previsio.Api.Jobs;
 /// </summary>
 public class ResumoSemanalJob
 {
-    private readonly ResumoSemanalService _resumos;
+    private readonly ExecutorPorRede _redes;
 
-    public ResumoSemanalJob(ResumoSemanalService resumos)
+    public ResumoSemanalJob(ExecutorPorRede redes)
     {
-        _resumos = resumos;
+        _redes = redes;
     }
 
     [DisableConcurrentExecution(timeoutInSeconds: 600)]
     public Task ExecutarAsync(CancellationToken cancelamento)
     {
-        return _resumos.EnviarDevidosAsync(cancelamento);
+        // Uma rede por vez, cada uma no escopo dela (filtro global por rede)
+        return _redes.ParaCadaRedeAsync<ResumoSemanalService>("resumo-semanal", (s, c) => s.EnviarDevidosAsync(c), cancelamento);
     }
 }

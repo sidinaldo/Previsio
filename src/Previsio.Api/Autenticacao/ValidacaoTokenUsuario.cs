@@ -31,7 +31,10 @@ public static class ValidacaoTokenUsuario
         }
 
         IRepositorio<Usuario> usuarios = contexto.HttpContext.RequestServices.GetRequiredService<IRepositorio<Usuario>>();
+        IEscopoDados escopo = contexto.HttpContext.RequestServices.GetRequiredService<IEscopoDados>();
 
+        // O usuário ainda não está na requisição (é isto que o valida): lê em modo sistema, só a linha dele
+        using IDisposable sistema = escopo.UsarSistema();
         var situacao = await usuarios.ConsultarSomenteLeitura()
             .Where(u => u.Id == usuarioId.Value)
             .Select(u => new

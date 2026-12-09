@@ -1,3 +1,4 @@
+using Previsio.Core.Abstracoes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Previsio.Aplicacao.Comum;
@@ -14,8 +15,11 @@ public class BlingController : PrevisioControllerBase
     private readonly BlingConexaoService _conexao;
     private readonly IConfiguration _configuracao;
 
-    public BlingController(BlingConexaoService conexao, IConfiguration configuracao)
+    private readonly IEscopoDados? _escopo;
+
+    public BlingController(BlingConexaoService conexao, IConfiguration configuracao, IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _conexao = conexao;
         _configuracao = configuracao;
     }
@@ -52,7 +56,12 @@ public class BlingController : PrevisioControllerBase
         [FromQuery] string? code, [FromQuery] string? state, CancellationToken cancelamento)
     {
         string urlFront = _configuracao["Front:Url"] ?? "http://localhost:4200";
-        string retorno = await _conexao.ConcluirConexaoAsync(code, state, cancelamento);
+        // Volta do Bling sem login: a empresa vem do state assinado; lê em modo sistema
+        string retorno;
+        using (EscopoDadosOpcional.Sistema(_escopo))
+        {
+            retorno = await _conexao.ConcluirConexaoAsync(code, state, cancelamento);
+        }
         return Redirect(urlFront + "/pages/empresas?bling=" + retorno);
     }
 }

@@ -25,11 +25,15 @@ public class UsuariosService
     private readonly IRepositorio<Cliente> _clientes;
     private readonly AutenticacaoService _autenticacao;
 
+    private readonly IEscopoDados? _escopo;
+
     public UsuariosService(
         IRepositorio<Usuario> usuarios,
         IRepositorio<Cliente> clientes,
-        AutenticacaoService autenticacao)
+        AutenticacaoService autenticacao,
+        IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _usuarios = usuarios;
         _clientes = clientes;
         _autenticacao = autenticacao;
@@ -140,7 +144,7 @@ public class UsuariosService
             clienteFinal = busca.Valor;
         }
 
-        bool emailEmUso = await _usuarios.ExisteAsync(u => u.Email == email, cancelamento);
+        bool emailEmUso = await EmailEmUsoAsync(email, null, cancelamento);
         if (emailEmUso)
         {
             return Resultado<UsuarioDto>.Conflito(MensagemEmailEmUso);
@@ -233,7 +237,7 @@ public class UsuariosService
             if (email != usuario.Email)
             {
                 int id = usuario.Id;
-                bool emailEmUso = await _usuarios.ExisteAsync(u => u.Email == email && u.Id != id, cancelamento);
+                bool emailEmUso = await EmailEmUsoAsync(email, id, cancelamento);
                 if (emailEmUso)
                 {
                     return Resultado<UsuarioDto>.Conflito(MensagemEmailEmUso);
@@ -390,5 +394,19 @@ public class UsuariosService
         int ativos = await _usuarios.ConsultarSomenteLeitura()
             .CountAsync(u => u.ClienteId == clienteId && u.Ativo && u.Perfil != PerfilUsuario.Admin, cancelamento);
         return await Cobranca.LimitesPlano.ConferirAsync(_clientes.ConsultarSomenteLeitura(), clienteId, Cobranca.LimitesPlano.Usuarios, ativos, cancelamento);
+    }
+
+    // O e-mail é único no Previsio todo (login): confere em todas as redes, em modo sistema. Só devolve sim/não.
+    private async Task<bool> EmailEmUsoAsync(string email, int? exceto, CancellationToken cancelamento)
+    {
+        using (EscopoDadosOpcional.Sistema(_escopo))
+        {
+            if (exceto.HasValue)
+            {
+                int id = exceto.Value;
+                return await _usuarios.ExisteAsync(u => u.Email == email && u.Id != id, cancelamento);
+            }
+            return await _usuarios.ExisteAsync(u => u.Email == email, cancelamento);
+        }
     }
 }

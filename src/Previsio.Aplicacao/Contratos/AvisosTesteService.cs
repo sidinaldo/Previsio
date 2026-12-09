@@ -1,3 +1,4 @@
+using Previsio.Aplicacao.Comum;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Previsio.Core.Abstracoes;
@@ -20,14 +21,18 @@ public class AvisosTesteService
     private readonly TimeProvider _relogio;
     private readonly ILogger<AvisosTesteService> _logger;
 
+    private readonly IEscopoDados? _escopo;
+
     public AvisosTesteService(
         IRepositorio<Cliente> clientes,
         IRepositorio<Usuario> usuarios,
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger<AvisosTesteService> logger)
+        ILogger<AvisosTesteService> logger,
+        IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _clientes = clientes;
         _usuarios = usuarios;
         _email = email;
@@ -47,9 +52,14 @@ public class AvisosTesteService
             return;
         }
 
-        List<Usuario> admins = await _usuarios.ConsultarSomenteLeitura()
-            .Where(u => u.Ativo && u.Perfil == PerfilUsuario.Admin)
-            .ToListAsync(cancelamento);
+        // Os admins da Soft.IO não pertencem a uma rede: lidos em modo sistema (o job roda no escopo da rede)
+        List<Usuario> admins;
+        using (EscopoDadosOpcional.Sistema(_escopo))
+        {
+            admins = await _usuarios.ConsultarSomenteLeitura()
+                .Where(u => u.Ativo && u.Perfil == PerfilUsuario.Admin)
+                .ToListAsync(cancelamento);
+        }
 
         foreach (Cliente rede in emTeste)
         {
