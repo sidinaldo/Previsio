@@ -1,13 +1,28 @@
 # Previsio — MVP
 
-Lê as notas fiscais (XML) que chegam numa caixa de e-mail dedicada, lança cada parcela como
-**conta a pagar no Bling** da empresa certa e mostra um **painel consolidado** dos próximos 30 dias
-de todas as empresas do cliente.
+Painel financeiro de **leitura** sobre o Bling (não é um ERP: pagar e dar baixa continuam no Bling).
+Lê as notas fiscais (XML) que chegam por e-mail ou que a SEFAZ distribui para o CNPJ, lança cada parcela como
+**conta a pagar no Bling** da empresa certa e mostra um **painel consolidado** de todas as empresas (CNPJs) da rede.
 
 ```
-E-mail dedicado (IMAP) ──→ Leitura do XML ──→ Conta a pagar no Bling (CNPJ certo)
-                                         └──→ Sincronização ──→ Painel 30 dias + notas pendentes
+E-mail (IMAP) ──┐
+                ├─→ Leitura do XML ──→ Conta a pagar no Bling (CNPJ certo, sem duplicar)
+SEFAZ (NSU, A1) ┘
+Bling ──→ Sincronização (30 min) ──→ Painel, relatórios e avisos
 ```
+
+### O que o Previsio faz hoje
+
+| Área | O que existe no código |
+|---|---|
+| Entrada das notas | XML por e-mail (caixa da rede ou da empresa, inclusive dentro de `.zip`); busca na SEFAZ por NSU com certificado A1; nota que chega só em PDF vira pendência e, com o certificado A1, o XML é buscado na SEFAZ pela chave |
+| Lançamento no Bling | Uma conta a pagar por parcela, com fornecedor, categoria e forma de pagamento; antes de lançar, confere se a conta já foi lançada à mão (anti-duplicidade) |
+| Sincronização | Contas a pagar (e, com o fluxo de caixa ligado, a receber) do Bling a cada 30 minutos (`Sincronizacao:IntervaloMinutos`) |
+| Painel | Multi-CNPJ: o que vence nos próximos 30 dias (até 120, `?dias=`), vencidas, notas fora do Bling, peso de cada empresa e categoria, "precisa pagar × sai sozinho" |
+| Relatórios | Dossiê financeiro (projeção de caixa 30/60/90 dias, saúde dos lançamentos, comparativo e ranking), DRE gerencial e realizado × previsto; PDF (impressão) e Excel |
+| Avisos | Sininho; e-mail diário do que vence hoje e amanhã e das vencidas; resumo semanal por e-mail; alerta e resumo também por WhatsApp quando a Evolution API está configurada (`WhatsApp:*`) e o usuário cadastrou e autorizou o número |
+| Modo BPO | Uma rede BPO cadastra clientes finais, liga cada CNPJ a um deles e cria usuários do cliente final, que só consultam as próprias empresas |
+| Contrato e cobrança | Teste grátis de 15 dias; planos com limite de CNPJs, usuários e clientes finais; assinatura e faturas pelo Asaas (desligada sem as chaves `Asaas:*`) |
 
 ## Estrutura
 
@@ -29,12 +44,23 @@ algo que fala com o mundo de fora vira uma interface em `Aplicacao/Abstracoes` i
 
 ## Jobs (Hangfire)
 
+Os 11 jobs recorrentes ficam em `Program.cs`, no horário de Brasília. Todos rodam rede por rede (cada rede no escopo dela).
+Os que leem, lançam, sincronizam, buscam na SEFAZ e mandam alertas e resumo pulam as redes desativadas, com o teste grátis
+encerrado ou bloqueadas pela cobrança (`PeriodoTeste.Processa`).
+
 | Job | Frequência | O que faz |
 |---|---|---|
-| `leitura-email` | 10 min | Lê e-mails não lidos, extrai XMLs (inclusive em `.zip`), registra notas novas |
+| `leitura-email` | 10 min | Lê os e-mails novos de cada caixa pelo UID do IMAP (guarda o último UID lido; não depende de "lido/não lido"), extrai XMLs (inclusive em `.zip`), registra notas novas e as que chegaram só em PDF |
 | `lancamento` | 10 min | Cria fornecedor (se preciso) e uma conta a pagar por parcela no Bling |
-| `sincronizacao` | 30 min | Traz as contas a pagar do Bling (inclusive as lançadas à mão) e, com o fluxo de caixa ligado na rede, as contas a receber. Também atualiza as categorias do Bling (uma vez por dia; o botão **Sincronizar com o Bling** busca de novo na hora) e confere a categoria das contas aos poucos |
+| `avisos` | 10 min (minuto 5) | Atualiza os avisos do sininho e manda o e-mail dos avisos novos |
+| `sincronizacao` | 30 min (`Sincronizacao:IntervaloMinutos`) | Traz as contas a pagar do Bling (inclusive as lançadas à mão) e, com o fluxo de caixa ligado na rede, as contas a receber. Também atualiza as categorias e formas de pagamento do Bling (uma vez por dia; o botão **Sincronizar com o Bling** busca de novo na hora) e confere a categoria das contas aos poucos |
+| `busca-xml-sefaz` | 5 min | Busca na SEFAZ, pela chave, o XML das notas que chegaram só em PDF |
 | `busca-completa-sefaz` | 15 min | Busca na SEFAZ as NF-e emitidas contra o CNPJ de cada empresa com certificado (cada empresa respeita `BuscaSefaz:IntervaloMinutos`, padrão e mínimo 60) |
+| `avisos-teste` | 1 h | E-mails do fim do teste grátis (3 dias antes e quando acaba) para a rede e para o admin |
+| `alerta-vencimentos` | 1 h | E-mail do que vence hoje e amanhã e das vencidas, na hora escolhida por cada rede |
+| `alerta-whatsapp` | 1 h | O mesmo alerta por WhatsApp, só na hora escolhida (job à parte do e-mail) |
+| `resumo-semanal` | 1 h | Resumo semanal (e-mail e, se ligado, WhatsApp) das redes cujo dia e hora chegaram |
+| `cobranca` | 1 h | Bloqueia a rede inadimplente além da tolerância (ou cancelada com o período pago encerrado) e desbloqueia a que voltou a ficar em dia |
 
 Painel do Hangfire: `http://localhost:5080/hangfire` (abre só na própria máquina).
 
@@ -52,8 +78,10 @@ Painel do Hangfire: `http://localhost:5080/hangfire` (abre só na própria máqu
   Vai para os usuários da rede (o admin não recebe). **Enviar para mim agora** (Configurações → Avisos de vencimento,
   `POST /api/clientes/{id}/alertas-vencimento/teste`) manda o aviso de hoje só para quem clicou, admin inclusive, sem
   contar como o envio do dia; sem nada vencendo hoje, amanhã ou vencido, não envia e diz o motivo.
-- **Relatórios (Dossiê financeiro):** tela **Relatórios** com três blocos, feita para levar a sócios ou ao banco.
-  1) Projeção de caixa de 30, 60 ou 90 dias por semana (entradas × saídas em aberto, saldo acumulado a partir de zero);
+- **Relatórios (Dossiê financeiro):** aba **Dossiê** da tela **Relatórios** (as outras são **DRE** e **Realizado × previsto**),
+  com três blocos, feita para levar a sócios ou ao banco.
+  1) Projeção de caixa de 30, 60 ou 90 dias por semana (entradas × saídas em aberto, saldo acumulado a partir do saldo
+  inicial das empresas que o informaram; sem ele, a partir de zero, com aviso);
   semana crítica = pico de desembolso, saídas a partir de `Relatorios:FatorSemanaCritica` × a média semanal (padrão 1,5),
   e a semana em que o saldo fica negativo. 2) Saúde dos lançamentos: contas do período com categoria (por valor, só as
   já conferidas), notas recebidas no período já lançadas e contas a pagar em dia, num índice de 0 a 100
@@ -112,9 +140,8 @@ e informe a conexão em `ConnectionStrings:Previsio` no `appsettings.Development
 
 1. Acesse a **Área do integrador** em https://developer.bling.com.br e cadastre um aplicativo.
 2. Em **Link de redirecionamento**, informe: `http://localhost:5080/api/bling/callback`
-3. Escopos necessários: **Contatos** e **Contas a pagar** (leitura e escrita) e **Contas a receber** (leitura, para o fluxo de caixa).
-   Para as próximas funcionalidades, já marque também em leitura: **Categorias de receitas e despesas**, **Formas de pagamento**,
-   **Pedidos de compra**, **Contas contábeis** e **Caixas e bancos**.
+3. Escopos usados hoje: **Contatos** e **Contas a pagar** (leitura e escrita), **Contas a receber** (leitura, para o fluxo de caixa),
+   **Categorias de receitas e despesas** e **Formas de pagamento** (leitura). Nenhum outro módulo do Bling é usado pelo Previsio.
    > Mudar os escopos do aplicativo derruba a conexão de todas as empresas (o Bling revoga o token e o refresh token):
    > cada empresa precisa clicar em **Conectar Bling** de novo. Junte as mudanças de escopo numa vez só.
 4. Copie o **Client ID** e o **Client Secret**.
@@ -163,7 +190,8 @@ A API aplica as migrations ao subir (a `Inicial` já está em `src/Previsio.Data
 
 ## Autenticação
 
-Todas as rotas `/api` exigem login, menos `POST /api/auth/login` e o callback do Bling.
+Todas as rotas `/api` exigem login, menos `POST /api/auth/login`, `POST /api/auth/esqueci-senha`,
+`POST /api/auth/redefinir-senha`, o callback do Bling e o webhook do Asaas (que confere o próprio token).
 
 1. `POST /api/auth/login` com `{ "email": "...", "senha": "..." }` devolve `token`, `expiraEm` e os dados do usuário.
 2. Envie o token em todas as chamadas: `Authorization: Bearer {token}`. No Swagger, use o botão **Authorize**.
@@ -171,10 +199,13 @@ Todas as rotas `/api` exigem login, menos `POST /api/auth/login` e o callback do
 
 | Perfil | Acesso |
 |---|---|
-| `Admin` | Tudo: todos os clientes, cadastro de clientes e usuários, execução manual dos jobs |
-| `Cliente` | Só os dados do próprio cliente (painel, empresas, notas, conexão com o Bling) |
+| `Admin` (Soft.IO) | Tudo: todas as redes, cadastro de clientes, planos, contrato e cobrança, saúde, execução manual dos jobs |
+| `Gestor` | A própria rede, e também cadastra os usuários dela, o saldo inicial das empresas e vê o plano e as faturas |
+| `Cliente` | Só os dados da própria rede (painel, contas, notas, empresas, relatórios, configurações) |
+| Usuário de cliente final (BPO) | Só consulta: painel, contas, notas e relatórios das empresas do cliente final dele |
 
-Pedido de outro cliente responde `403` (rotas com `{clienteId}`) ou `404` (rotas com `{empresaId}` ou `{notaId}`, para não revelar ids).
+Pedido de dado de outra rede responde `403` ou `404` (o `404` não revela se o id existe). Além das checagens de cada
+rota, o banco tem um filtro global por rede (`HasQueryFilter`): uma consulta só enxerga a rede do usuário logado.
 
 - **Senhas:** guardadas com hash PBKDF2 (ASP.NET Core Identity). Mínimo de 8 caracteres.
 - **Revogação na hora:** desativar o usuário ou o cliente, trocar ou redefinir a senha invalida os tokens já emitidos.
@@ -276,7 +307,7 @@ quando a API sobe.
 
 **Por dentro, nunca pela internet:** `/health` e o painel do Hangfire (`/hangfire`) não passam
 pelo nginx, e o Hangfire só abre de dentro do próprio contêiner da API. Para acompanhar os jobs,
-use as telas de Jobs e Falhas do painel ou `docker compose --env-file .env logs api`.
+use as telas Saúde e Falhas do painel ou `docker compose --env-file .env logs api`.
 
 **Backup:** a cada 6 h (minuto 25), banco + chaves do Data Protection, cifrados, em
 `R2_BUCKET_BACKUP/previsio/AAAA/MM/`. Os dois andam juntos: o banco sem as chaves deixa tokens do
@@ -289,37 +320,125 @@ certificado e veja se a conexão TLS fecha antes de ligar o job.
 
 ## Endpoints
 
+Ids nas rotas: `{id}` do cliente (rede) ou da empresa, conforme o caminho. Sem indicação, a rota vale para o admin e para
+os usuários da própria rede; "consulta" = também para o usuário de cliente final do BPO.
+
+**Autenticação e conta**
+
 | Método | Rota | Uso |
 |---|---|---|
-| GET/POST | `/api/clientes` | Listar / cadastrar cliente (com IMAP) |
-| GET/PUT | `/api/clientes/{id}` | Ver (admin ou o próprio cliente) / alterar, ativar e desativar (só admin; `imapSenha` vazia mantém a atual) |
-| GET/POST | `/api/clientes/{id}/empresas` | Listar / cadastrar CNPJs |
-| PUT | `/api/empresas/{id}` | Alterar o nome, ativar ou desativar (o CNPJ não muda) |
+| POST | `/api/auth/login` | Login: devolve o token (sem login) |
+| POST | `/api/auth/esqueci-senha` | Manda o link de redefinição por e-mail (sem login; resposta igual exista ou não o e-mail) |
+| POST | `/api/auth/redefinir-senha` | Nova senha pelo token do link (sem login) |
+| GET | `/api/auth/eu` | Dados do usuário logado |
+| POST | `/api/auth/trocar-senha` | Trocar a própria senha (devolve um token novo) |
+| GET/PUT | `/api/auth/whatsapp` | Número de WhatsApp do próprio usuário e o consentimento para receber alertas |
+
+**Clientes (redes), empresas e usuários**
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET/POST | `/api/clientes` | Listar / cadastrar cliente com a caixa IMAP (só admin) |
+| GET/PUT | `/api/clientes/{id}` | Ver (consulta) / alterar, ativar, desativar e ligar o modo BPO (só admin; `imapSenha` vazia mantém a atual) |
+| POST | `/api/clientes/{id}/contratar` | Marca a rede como contratada (só admin) |
+| POST | `/api/clientes/{id}/prorrogar-teste` | Mais dias de teste grátis (só admin) |
+| GET/POST | `/api/clientes/{id}/empresas` | Listar (consulta) / cadastrar CNPJs |
+| PUT | `/api/empresas/{id}` | Nome, ativar/desativar, aplicativo próprio do Bling (o CNPJ não muda) |
+| PUT/DELETE | `/api/empresas/{id}/saldo-inicial` | Saldo bancário inicial da projeção (admin e gestor) |
+| POST/DELETE | `/api/empresas/{id}/certificado` | Cadastrar (`.pfx`, senha e UF) / remover o certificado A1 |
+| PUT | `/api/empresas/{id}/sefaz` | Liga ou desliga a busca completa na SEFAZ da empresa |
 | GET | `/api/empresas/{id}/bling/conectar` | URL de autorização do Bling |
 | DELETE | `/api/empresas/{id}/bling` | Desconectar do Bling (apaga os tokens) |
 | GET | `/api/bling/callback` | Retorno do OAuth (sem login) |
-| GET | `/api/clientes/{id}/painel?dias=30` | Painel consolidado |
+| GET/POST | `/api/usuarios` | Listar (`?clienteId=`) / cadastrar usuários (admin: todos; gestor: os da própria rede) |
+| PUT | `/api/usuarios/{id}` | Nome, e-mail, perfil, ativar/desativar, redefinir senha (admin e gestor) |
+| POST | `/api/email/testar` | Testa a conexão com uma caixa IMAP, sem ler nada (só admin) |
+
+**Modo BPO**
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET/POST | `/api/clientes/{id}/clientes-finais` | Listar / cadastrar clientes finais (cadastro: admin e gestor) |
+| PUT | `/api/clientes/{id}/clientes-finais/{clienteFinalId}` | Nome, destino dos alertas, ativar/desativar |
+| PUT | `/api/empresas/{id}/cliente-final` | Liga o CNPJ a um cliente final (ou tira) |
+| GET | `/api/clientes/{id}/bpo/uso` | Clientes finais e CNPJs ativos |
+
+**Painel, contas e notas**
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET | `/api/clientes/{id}/painel?dias=30` | Painel consolidado (até 120 dias; `clienteFinalId` no BPO) |
 | GET | `/api/empresas/{id}/vencimentos?dias=30` | Vencimentos por dia de uma empresa |
-| GET | `/api/clientes/{id}/notas` | Todas as notas lidas do e-mail, com as parcelas (`?empresaId=&situacao=&de=&ate=&pagina=`; `situacao` aceita o nome da situação ou `Pendentes`; 50 por página) |
-| GET | `/api/clientes/{id}/notas/pendentes` | Notas fora do Bling |
+| GET | `/api/clientes/{id}/contas-pagar` | Contas a pagar sincronizadas, com filtros (consulta) |
+| GET | `/api/clientes/{id}/contas-receber` | Contas a receber sincronizadas, com filtros (consulta) |
+| GET/PUT | `/api/clientes/{id}/fluxo-caixa` | Liga ou desliga o fluxo de caixa (contas a receber) da rede (leitura também na consulta) |
+| POST/GET | `/api/clientes/{id}/sincronizacao` | "Sincronizar com o Bling" só da rede (`409` se sincronizou há menos de 2 minutos) / situação |
+| GET | `/api/clientes/{id}/notas` | Todas as notas lidas, com as parcelas (`?empresaId=&situacao=&de=&ate=&pagina=&tamanho=`; `situacao` aceita o nome da situação ou `Pendentes`; 25 por página por padrão, até 100) (consulta) |
+| GET | `/api/clientes/{id}/notas/pendentes` | Notas fora do Bling (consulta) |
+| GET | `/api/clientes/{id}/notas/pendentes/total` | Quantas notas estão fora do Bling (consulta) |
 | POST | `/api/notas/{id}/reprocessar` | Tentar lançar de novo |
-| POST | `/api/jobs/{leitura-email\|lancamento\|sincronizacao}/executar` | Rodar um job agora (só admin) |
-| GET | `/api/jobs/{leitura-email\|lancamento\|sincronizacao}/situacao` | Se o job ainda está na fila ou rodando (`emExecucao`); a tela consulta para atualizar sozinha quando ele termina (só admin) |
-| POST | `/api/auth/login` | Login: devolve o token (sem login) |
-| GET | `/api/auth/eu` | Dados do usuário logado |
-| POST | `/api/auth/trocar-senha` | Trocar a própria senha (devolve um token novo) |
-| GET/POST | `/api/usuarios` | Listar (`?clienteId=`) / cadastrar usuários (só admin) |
-| PUT | `/api/usuarios/{id}` | Alterar nome, ativar/desativar, redefinir senha (só admin) |
-| GET | `/api/clientes/{id}/categorias` | Card Categorias: padrão, opções do Bling, regras por fornecedor e avisos |
+| POST | `/api/notas/{id}/lancada-manualmente` | Marca a nota como lançada à mão no Bling |
+| GET | `/api/clientes/{id}/notas-so-pdf` | Notas que chegaram só em PDF, sem o XML |
+| GET | `/api/notas-so-pdf/{id}/pdf` | O PDF que chegou no e-mail |
+| POST | `/api/notas-so-pdf/{id}/xml` | Anexar o XML da nota |
+| POST | `/api/notas-so-pdf/{id}/chave` | Informar a chave de acesso (para buscar o XML na SEFAZ) |
+| POST | `/api/notas-so-pdf/{id}/pedir-xml` | Responde ao remetente pedindo o XML (a resposta volta para a caixa das notas; precisa de SMTP) |
+| POST | `/api/notas-so-pdf/{id}/lancada-manualmente` | Marca como lançada à mão |
+| GET | `/api/clientes/{id}/falhas` | Histórico das falhas de leitura e lançamento (filtros: empresa, nota, etapa, período) |
+| GET | `/api/clientes/{id}/notas/exportar` | Excel das notas (uma linha por parcela) |
+| GET | `/api/clientes/{id}/contas-pagar/exportar` | Excel das contas a pagar (os filtros da tela, ou `dias` = as do painel) |
+| GET | `/api/clientes/{id}/contas-receber/exportar` | Excel das contas a receber |
+
+**Relatórios** (consulta)
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET | `/api/clientes/{id}/dossie?dias=30&de=&ate=` | Dossiê financeiro (projeção 30/60/90, saúde dos lançamentos e comparativo do período; sem datas, o mês atual) |
+| GET | `/api/clientes/{id}/dossie/exportar` | Planilha do dossiê (uma aba por bloco e as contas do período) |
+| GET | `/api/clientes/{id}/dre` e `/dre/exportar` | DRE gerencial pelo vencimento, e a planilha |
+| GET | `/api/clientes/{id}/realizado-previsto` e `/realizado-previsto/exportar` | Realizado × previsto por mês, e a planilha |
+| GET/PUT | `/api/clientes/{id}/realizado-previsto/limite` | Desvio que destaca a linha (alteração: admin e gestor) |
+
+**Configurações da rede**
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET | `/api/clientes/{id}/categorias` | Seção Categorias: padrão, opções do Bling, regras por fornecedor e avisos |
 | PUT | `/api/clientes/{id}/categorias/padrao` | Categoria padrão da rede pelo nome (`{ "categoria": "" }` tira) |
 | POST/DELETE | `/api/clientes/{id}/categorias/regras[/{regraId}]` | Criar (ou trocar a categoria) / remover a regra de um fornecedor |
 | GET | `/api/clientes/{id}/formas-pagamento` | Seção Formas de pagamento: padrão, formas do Bling com o grupo, regras e avisos |
 | PUT | `/api/clientes/{id}/formas-pagamento/padrao` | Forma padrão da rede pelo nome (`{ "forma": "" }` volta para a automática) |
 | POST/DELETE | `/api/clientes/{id}/formas-pagamento/regras[/{regraId}]` | Criar (ou trocar a forma) / remover a regra de um fornecedor |
-| GET | `/api/clientes/{id}/dossie?dias=30&de=&ate=` | Dossiê financeiro (projeção 30/60/90, auditoria e comparativo do período; sem datas, o mês atual) |
-| GET | `/api/clientes/{id}/dossie/exportar?dias=&de=&ate=` | Planilha do dossiê (uma aba por bloco e as contas do período) |
+| GET/PUT | `/api/clientes/{id}/conferencia-bling` | Conferência com o Bling antes de lançar (critério e tolerâncias) |
+| GET/PUT | `/api/clientes/{id}/alertas-vencimento` | Tolerância das vencidas, e-mail diário (ligado e hora) e WhatsApp |
+| POST | `/api/clientes/{id}/alertas-vencimento/teste` | Manda o aviso de hoje agora, só para quem clicou |
+| POST | `/api/clientes/{id}/alertas-vencimento/whatsapp/teste` | O mesmo pelo WhatsApp de quem clicou |
+| GET/PUT | `/api/clientes/{id}/resumo-semanal` | Resumo semanal da rede: ligado, dia, hora e WhatsApp |
+| POST | `/api/clientes/{id}/resumo-semanal/teste` | Manda o resumo agora, só para quem clicou |
 
-`GET/POST /api/clientes` também são só para admin.
+**Avisos, saúde e jobs**
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET | `/api/avisos` | Sininho: o que precisa de ação nas redes que o usuário enxerga |
+| POST | `/api/avisos/vistos` | Zera o número de avisos novos |
+| GET | `/api/saude` | Saúde das integrações de todas as redes (só admin) |
+| GET | `/api/saude/emails-ignorados` | E-mails com anexo que não viraram nota (1 a 30 dias; só admin) |
+| GET | `/api/saude/emails-ignorados/{id}/pdf` | O PDF do e-mail ignorado (só admin) |
+| POST | `/api/saude/emails-ignorados/{id}/tratar-como-nota` | Transforma o e-mail ignorado em nota pendente (só admin) |
+| POST | `/api/jobs/{leitura-email\|lancamento\|sincronizacao}/executar` | Rodar um job agora (só admin) |
+| GET | `/api/jobs/{leitura-email\|lancamento\|sincronizacao}/situacao` | Se o job ainda está na fila ou rodando (só admin) |
+
+**Planos e cobrança**
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET/POST | `/api/planos` | Listar / cadastrar planos (só admin) |
+| PUT | `/api/planos/{planoId}` | Alterar nome, preço, limites e se está à venda (só admin) |
+| GET | `/api/clientes/{id}/plano` | Plano, uso dos limites, assinatura e faturas (admin e gestor) |
+| PUT | `/api/clientes/{id}/plano` | Plano sem cobrança no Asaas (só admin) |
+| POST/DELETE | `/api/clientes/{id}/assinatura` | Criar / cancelar a assinatura no Asaas (só admin) |
+| POST | `/api/cobranca/webhook/asaas` | Webhook do Asaas (sem login; token no cabeçalho `asaas-access-token`) |
 
 ## Primeiro teste recomendado
 
@@ -331,9 +450,12 @@ certificado e veja se a conexão TLS fecha antes de ligar o job.
 
 ## Próximos passos para venda
 
-| Item | Por quê |
-|---|---|
-| Troca da própria senha no painel | Hoje só pela API (`/api/auth/trocar-senha`) |
-| Resumo semanal por WhatsApp | Diferencial: "R$ X vencem esta semana, 3 notas fora do Bling" |
-| Leitura de PDF com IA | Notas que chegam sem XML |
-| Busca de notas na SEFAZ | Pegar a nota que o fornecedor não enviou por e-mail |
+Itens **ainda não implementados**: nada nesta tabela existe no código hoje.
+
+| Item | Situação | Por quê |
+|---|---|---|
+| Troca da própria senha no painel | Não implementado: hoje só pela API (`POST /api/auth/trocar-senha`); o painel tem só "Esqueci minha senha" | Autonomia do usuário |
+| Leitura de PDF com IA | Não implementado: não há IA no repositório. Hoje a nota que chega só em PDF vira pendência e o XML é buscado na SEFAZ pela chave ou anexado à mão | Notas que chegam sem XML e sem certificado |
+
+Já entregues e fora desta lista: busca de notas na SEFAZ (`BuscaCompletaSefazService`) e o resumo semanal por WhatsApp
+(`ResumoSemanalService`, com a Evolution API configurada).

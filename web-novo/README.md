@@ -28,7 +28,7 @@ O painel entra com e-mail e senha em `POST /api/auth/login` e guarda o token JWT
 |---|---|---|
 | Sessão | `core/sessao.service.ts` | Login, sair, token, usuário logado e cliente exibido |
 | Interceptor | `core/autenticacao.interceptor.ts` | Envia `Authorization: Bearer` às chamadas da API; um `401` encerra o login |
-| Guardas | `core/autenticacao.guards.ts` | Telas internas exigem login; Clientes exige admin; a tela de login leva quem já entrou ao painel |
+| Guardas | `core/autenticacao.guards.ts` | Telas internas exigem login; `somenteAdmin` (Clientes, Implantação, Planos, Saúde), `somenteGestao` (Usuários, Meu plano: admin e gestor), `foraDaConsulta` (o usuário de cliente final do BPO não abre Empresas, Configurações e Falhas); a tela de login leva quem já entrou ao painel |
 | Clientes | `core/clientes.service.ts` | Lista de clientes do admin (barra do topo e tela Clientes) e cadastro |
 
 - **Cliente exibido:** o usuário de cliente vê só o próprio. O admin escolhe o cliente numa lista na barra do topo
@@ -36,14 +36,16 @@ O painel entra com e-mail e senha em `POST /api/auth/login` e guarda o token JWT
 - **Clientes (só admin):** cadastro do cliente (a rede) com a caixa de e-mail dedicada; em **Editar**,
   correção dos dados (senha em branco mantém a atual), ativar/desativar e a lista de empresas dele.
   Sem nenhum cliente, as outras telas ficam escondidas e o painel mostra o botão **Cadastrar cliente**.
-- **Usuários (só admin):** cadastro, ativar/desativar e redefinir a senha na própria linha.
+- **Usuários (admin e gestor da rede):** cadastro, ativar/desativar e redefinir a senha na própria linha; o gestor cuida só dos usuários da própria rede.
 - **Empresas:** editar o nome na própria linha, desativar/ativar e desconectar do Bling.
   Desativar e desconectar pedem confirmação na linha ("Confirmar?" Sim/Não), sem janelas do navegador.
 - Os erros de regra que a API devolve (BadRequest, Conflict) aparecem na tela como vieram.
 - **Sessão terminada:** token vencido, senha trocada ou usuário/cliente desativado fazem a API responder `401`.
   O painel volta para o login com o aviso "Sua sessão terminou" e, depois de entrar, retorna à tela onde estava.
 - **Sair:** pelo ícone na barra do topo ou pelo menu do usuário, no menu lateral.
-- **Só admin:** os botões "Sincronizar contas agora" e "Buscar e-mails agora" (os jobs passam por todos os clientes).
+- **Só admin:** os botões "Sincronizar contas agora" (Empresas) e "Buscar e-mails agora" (Notas recebidas e Notas pendentes),
+  que rodam o job para todas as redes. O botão "Sincronizar com o Bling" de Contas a pagar e Contas a receber é de todos os
+  usuários da rede e sincroniza só ela.
 
 | Comando | O que faz |
 |---|---|
@@ -81,27 +83,51 @@ src/
     └── pages/
         ├── pages.routes.ts       ← rotas de todas as telas e o layout de cada uma
         ├── painel/
+        ├── contas-pagar/
+        ├── contas-receber/
+        ├── notas-recebidas/
         ├── notas-pendentes/
+        ├── falhas/
+        ├── relatorios/           ← dossiê, DRE e realizado × previsto
+        ├── configuracoes/
         ├── empresas/
         ├── empresa-detalhe/
         ├── clientes/             ← cadastro de clientes (só admin)
-        ├── cliente-detalhe/      ← edição do cliente (só admin)
-        ├── usuarios/             ← cadastro de usuários (só admin)
-        └── login/                ← entrada com e-mail e senha (JWT)
+        ├── cliente-detalhe/      ← edição do cliente, contrato e plano (só admin)
+        ├── implantacao/          ← passo a passo da implantação de uma rede (só admin)
+        ├── usuarios/             ← cadastro de usuários (admin e gestor)
+        ├── planos/               ← planos (só admin)
+        ├── meu-plano/            ← plano, uso e faturas da rede (admin e gestor)
+        ├── saude/                ← saúde das integrações (só admin)
+        ├── login/                ← entrada com e-mail e senha (JWT)
+        ├── esqueci-senha/
+        └── redefinir-senha/
 ```
 
 | Endereço | Tela | Layout |
 |---|---|---|
-| `/#/pages/painel` | Painel de pagamentos | admin |
-| `/#/pages/notas-pendentes` | Notas fora do Bling | admin |
-| `/#/pages/empresas` | Empresas e conexão com o Bling | admin |
-| `/#/pages/empresas/:id` | Detalhe da empresa | admin |
+| `/#/pages/painel` | Painel da rede: a pagar e a receber, vencidas, notas fora do Bling | admin |
+| `/#/pages/contas-pagar` | Contas a pagar sincronizadas do Bling, com filtros e exportação | admin |
+| `/#/pages/contas-receber` | Contas a receber sincronizadas (com o fluxo de caixa ligado) | admin |
+| `/#/pages/notas-recebidas` | Todas as notas lidas, com as parcelas | admin |
+| `/#/pages/notas-pendentes` | Notas fora do Bling e notas que chegaram só em PDF | admin |
+| `/#/pages/falhas` | Histórico das falhas de leitura e lançamento (fora para o cliente final do BPO) | admin |
+| `/#/pages/relatorios` | Dossiê financeiro, DRE e realizado × previsto | admin |
+| `/#/pages/configuracoes` | Conferência com o Bling, fluxo de caixa, categorias, formas de pagamento, avisos de vencimento, resumo por e-mail, clientes finais (rede BPO), realizado × previsto e o WhatsApp do usuário (fora para o cliente final do BPO) | admin |
+| `/#/pages/empresas` | Empresas, conexão com o Bling e certificado A1 (fora para o cliente final do BPO) | admin |
+| `/#/pages/empresas/:id` | Detalhe da empresa (fora para o cliente final do BPO) | admin |
 | `/#/pages/clientes` | Clientes (só perfil Admin) | admin |
-| `/#/pages/clientes/:id` | Edição do cliente (só perfil Admin) | admin |
-| `/#/pages/usuarios` | Usuários (só perfil Admin) | admin |
+| `/#/pages/clientes/:id` | Edição do cliente, contrato e plano (só perfil Admin) | admin |
+| `/#/pages/implantacao` e `/#/pages/implantacao/:id` | Implantação de uma rede, passo a passo (só perfil Admin) | admin |
+| `/#/pages/usuarios` | Usuários (Admin e Gestor) | admin |
+| `/#/pages/planos` | Planos (só perfil Admin) | admin |
+| `/#/pages/meu-plano` | Plano, uso dos limites e faturas da rede (Admin e Gestor) | admin |
+| `/#/pages/saude` | Saúde das integrações de todas as redes (só perfil Admin) | admin |
 | `/#/pages/login` | Login (sem exigir login) | tela cheia |
+| `/#/pages/esqueci-senha` | Pedir o link de redefinição de senha (sem exigir login) | tela cheia |
+| `/#/pages/redefinir-senha` | Nova senha pelo link do e-mail (aberta mesmo com login) | tela cheia |
 
-As telas do layout admin exigem login.
+As telas do layout admin exigem login. As rotas estão em `src/app/pages/pages.routes.ts`.
 
 Imagens em `public/assets/img` (servidas como `assets/img/...`).
 

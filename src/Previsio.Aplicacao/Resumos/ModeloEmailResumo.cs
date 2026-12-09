@@ -150,7 +150,7 @@ public static class ModeloEmailResumo
         string linkPainel = Bpo.DestinatariosBpo.ComClienteFinal(urlFront + "/pages/painel", resumo.ClienteFinalId);
         html.Append("<p><a href=\"" + Html(linkPainel) + "\" style=\"color:#1D4ED8;font-weight:600\">Abrir o painel</a></p>");
         html.Append("<p style=\"color:" + CorAuxiliar + ";font-size:12px\">Valores das contas a pagar em aberto no Bling, sincronizadas pelo Previsio. "
-            + "O dia e a hora deste e-mail são escolhidos na tela Empresas.</p></div>");
+            + "O dia e a hora deste e-mail valem para toda a rede e são escolhidos em Configurações → Resumo por e-mail.</p></div>");
         texto.Append("\nAbrir o painel: " + linkPainel + "\n");
 
         var mensagem = new MensagemEmail();
