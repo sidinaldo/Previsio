@@ -7,6 +7,23 @@
       </div>
     </div>
 
+    <nav class="pv-abas pv-dossie__controles" aria-label="Relatórios">
+      <button type="button" class="pv-abas__aba" [class.pv-abas__aba--ativa]="aba() === 'dossie'" [attr.aria-current]="aba() === 'dossie' ? 'page' : null"
+              (click)="mudarAba('dossie')">Dossiê</button>
+      <button type="button" class="pv-abas__aba" [class.pv-abas__aba--ativa]="aba() === 'dre'" [attr.aria-current]="aba() === 'dre' ? 'page' : null"
+              (click)="mudarAba('dre')">DRE</button>
+      <button type="button" class="pv-abas__aba" [class.pv-abas__aba--ativa]="aba() === 'realizado'" [attr.aria-current]="aba() === 'realizado' ? 'page' : null"
+              (click)="mudarAba('realizado')">Realizado × previsto</button>
+    </nav>
+
+    @if (aba() === 'dre') {
+      <app-dre />
+    }
+    @if (aba() === 'realizado') {
+      <app-realizado-previsto />
+    }
+    @if (aba() === 'dossie') {
+
     <div class="card pv-dossie__controles">
       <div class="card-body pv-dossie__filtros">
         <div class="pv-dossie__campo">
@@ -365,6 +382,7 @@
       </article>
     } @else if (carregando()) {
       <p class="pv-formulario__ajuda">Montando o dossiê...</p>
+    }
     }
   </div>
 </div>

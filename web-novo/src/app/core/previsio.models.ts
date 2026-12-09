@@ -1092,3 +1092,80 @@ export interface TotalClienteFinal {
   valorNotasPendentes: number;
   totalPrecisaPagar: number;
 }
+
+// DRE simples e realizado × previsto (regime de vencimento)
+
+/** Uma linha do DRE: valor do período e de cada mês (na ordem de Dre.meses). */
+export interface LinhaDre {
+  nome: string;
+  tipo: string;
+  total: number;
+  quantidade: number;
+  porMes: number[];
+}
+
+export interface BlocoDre {
+  receitas: LinhaDre[];
+  totalReceitas: LinhaDre;
+  despesas: LinhaDre[];
+  totalDespesas: LinhaDre;
+  resultado: LinhaDre;
+}
+
+export interface EmpresaDre {
+  empresaId: number;
+  nome: string;
+  cnpj: string;
+  dre: BlocoDre;
+}
+
+export interface Dre {
+  redeNome: string;
+  clienteFinalNome?: string | null;
+  empresaId?: number | null;
+  geradoEm: string;
+  de: string;
+  ate: string;
+  meses: string[];
+  /** Falso quando a rede desligou o fluxo de caixa: só o lado das despesas. */
+  mostrarReceitas: boolean;
+  consolidado: BlocoDre;
+  empresas: EmpresaDre[];
+}
+
+export interface LinhaRealizadoPrevisto {
+  nome: string;
+  tipo: string;
+  previsto: number;
+  realizado: number;
+  diferenca: number;
+  /** Nulo quando não havia previsto. */
+  percentual: number | null;
+  /** Desvio acima do limite da rede: a API decide. */
+  destaque: boolean;
+}
+
+export interface MesRealizadoPrevisto {
+  /** Nulo no total do período. */
+  mes: string | null;
+  saidas: LinhaRealizadoPrevisto[];
+  totalSaidas: LinhaRealizadoPrevisto;
+  entradas: LinhaRealizadoPrevisto | null;
+}
+
+export interface RealizadoPrevisto {
+  redeNome: string;
+  clienteFinalNome?: string | null;
+  empresaId?: number | null;
+  geradoEm: string;
+  de: string;
+  ate: string;
+  limitePercentual: number;
+  mostrarEntradas: boolean;
+  meses: MesRealizadoPrevisto[];
+  periodo: MesRealizadoPrevisto;
+}
+
+export interface LimiteDesvio {
+  percentual: number;
+}

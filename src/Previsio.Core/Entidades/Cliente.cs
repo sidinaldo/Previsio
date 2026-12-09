@@ -57,6 +57,9 @@ public class Cliente : ICaixaEmail
     // Desligado para quem não lança as vendas no ERP (as entradas ficariam zeradas).
     public bool MostrarFluxoCaixa { get; set; } = true;
 
+    // Realizado × previsto: categoria com desvio acima deste percentual fica em destaque (1 a 100)
+    public int LimiteDesvioPercentual { get; set; } = 10;
+
     // Categoria (nome) das notas de fornecedor sem regra e sem histórico no ERP; vazio = sem categoria
     public string? CategoriaPadrao { get; set; }
     // Forma de pagamento (nome) das notas de fornecedor sem regra, sem histórico e sem tipo útil no XML;

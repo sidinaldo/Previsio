@@ -152,7 +152,8 @@ public class ModoBpoTests
             "Exportacao.ContasPagar", "Exportacao.ContasReceber", "Exportacao.Notas",
             "Notas.Listar", "Notas.NotasPendentes", "Notas.TotalPendentes",
             "Painel.Resumo", "Painel.Vencimentos",
-            "Relatorios.Exportar", "Relatorios.Obter"
+            "Relatorios.Dre", "Relatorios.Exportar", "Relatorios.ExportarDre", "Relatorios.ExportarRealizadoPrevisto",
+            "Relatorios.Obter", "Relatorios.RealizadoPrevisto"
         };
         Assert.Equal(esperadas.OrderBy(n => n).ToArray(), permitidas.OrderBy(n => n).ToArray());
     }

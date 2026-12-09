@@ -12,6 +12,10 @@ import { SimboloComponent } from '../../shared/simbolo/simbolo.component';
 import { ErpService } from '../../core/erp.service';
 import { BpoService } from '../../core/bpo.service';
 import { SeletorClienteFinalComponent } from '../../shared/seletor-cliente-final/seletor-cliente-final.component';
+import { DreComponent } from './dre/dre.component';
+import { RealizadoPrevistoComponent } from './realizado-previsto/realizado-previsto.component';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 /** Uma semana desenhada no gráfico da projeção (coordenadas no viewBox). */
 interface BarraSemana {
@@ -39,7 +43,7 @@ const MARGEM_BAIXO = 26;
  */
 @Component({
   selector: 'app-relatorios',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, ExportarComponent, SimboloComponent, SeletorClienteFinalComponent],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, ExportarComponent, SimboloComponent, SeletorClienteFinalComponent, DreComponent, RealizadoPrevistoComponent],
   templateUrl: './relatorios.component.html'
 })
 export class RelatoriosComponent {
@@ -48,6 +52,9 @@ export class RelatoriosComponent {
 
   private readonly api = inject(PrevisioService);
   private readonly bpo = inject(BpoService);
+
+  /** Aba aberta: o dossiê (como sempre foi), o DRE ou o realizado × previsto; ?aba= abre direto. */
+  readonly aba = signal<AbaRelatorio>('dossie');
 
   readonly horizontes = [30, 60, 90];
   readonly dias = signal(30);
@@ -137,7 +144,15 @@ export class RelatoriosComponent {
 
   readonly maiorEmpresa = computed(() => Math.max(1, ...(this.dossie()?.comparativo.empresas ?? []).map(e => e.saidas)));
 
+  mudarAba(aba: AbaRelatorio): void {
+    this.aba.set(aba);
+  }
+
   constructor() {
+    // ?aba= abre direto na aba (link de outra tela, voltar do navegador)
+    inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(parametros => {
+      this.aba.set(abaDaRota(parametros.get('aba')));
+    });
     // Carrega de novo quando o BPO troca o cliente final (rede comum: uma vez só)
     effect(() => {
       this.bpo.escolhido();
@@ -253,4 +268,13 @@ function reaisCurtos(valor: number): string {
     return sinal + 'R$ ' + Math.round(absoluto / 1000).toLocaleString('pt-BR') + ' mil';
   }
   return sinal + 'R$ ' + Math.round(absoluto).toLocaleString('pt-BR');
+}
+
+export type AbaRelatorio = 'dossie' | 'dre' | 'realizado';
+
+function abaDaRota(valor: string | null): AbaRelatorio {
+  if (valor === 'dre' || valor === 'realizado') {
+    return valor;
+  }
+  return 'dossie';
 }

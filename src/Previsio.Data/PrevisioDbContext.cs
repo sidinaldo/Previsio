@@ -35,6 +35,8 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("clientes");
             entidade.Property(c => c.ConferenciaToleranciaValor).HasPrecision(18, 2);
             entidade.Property(c => c.Nome).HasMaxLength(200).IsRequired();
+            // Redes que já existiam começam com o padrão de 10%
+            entidade.Property(c => c.LimiteDesvioPercentual).HasDefaultValue(10);
             entidade.Property(c => c.ImapHost).HasMaxLength(200);
             entidade.Property(c => c.ImapUsuario).HasMaxLength(200);
             entidade.Property(c => c.ImapUltimoErroConexao).HasMaxLength(500);
