@@ -60,6 +60,7 @@ public class PrevisioDbContext : DbContext
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<ClienteFinal> ClientesFinais => Set<ClienteFinal>();
+    public DbSet<CaixaPrevisio> CaixasPrevisio => Set<CaixaPrevisio>();
     public DbSet<Plano> Planos => Set<Plano>();
     public DbSet<Assinatura> Assinaturas => Set<Assinatura>();
     public DbSet<Fatura> Faturas => Set<Fatura>();
@@ -94,6 +95,8 @@ public class PrevisioDbContext : DbContext
             entidade.HasOne(c => c.Plano).WithMany().HasForeignKey(c => c.PlanoId).OnDelete(DeleteBehavior.Restrict);
             entidade.Property(c => c.ImapHost).HasMaxLength(200);
             entidade.Property(c => c.ImapUsuario).HasMaxLength(200);
+            entidade.Property(c => c.CodigoEncaminhamento).HasMaxLength(20);
+            entidade.HasIndex(c => c.CodigoEncaminhamento).IsUnique();
             entidade.Property(c => c.ImapUltimoErroConexao).HasMaxLength(500);
             entidade.Property(c => c.ErpClientId).HasMaxLength(200);
             entidade.Property(c => c.CategoriaPadrao).HasMaxLength(200);
@@ -119,6 +122,7 @@ public class PrevisioDbContext : DbContext
             entidade.Property(e => e.SefazBuscaAtiva).HasDefaultValue(true);
             entidade.Property(e => e.SefazUltimoNsu).HasMaxLength(15);
             entidade.Property(e => e.SefazSituacao).HasMaxLength(500);
+            entidade.Property(e => e.SefazProblema).HasMaxLength(40);
             entidade.Property(e => e.SaldoInicial).HasPrecision(14, 2);
             entidade.Property(e => e.SaldoInicialData).HasColumnType("date");
             entidade.Ignore(e => e.SaldoInicialInformado);
@@ -132,6 +136,13 @@ public class PrevisioDbContext : DbContext
                 .WithMany(f => f.Empresas)
                 .HasForeignKey(e => e.ClienteFinalId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CaixaPrevisio>(entidade =>
+        {
+            entidade.ToTable("caixa_previsio");
+            entidade.Property(c => c.Id).ValueGeneratedNever();
+            entidade.Property(c => c.UltimoErroConexao).HasMaxLength(500);
         });
 
         modelBuilder.Entity<Plano>(entidade =>
@@ -478,7 +489,7 @@ public class PrevisioDbContext : DbContext
 
     /// <summary>
     /// Isolamento por rede em toda consulta (defesa em profundidade): cada entidade com ClienteId, ou com
-    /// EmpresaId (pela rede da empresa), só aparece para a rede do escopo. Plano e EventoGateway não
+    /// EmpresaId (pela rede da empresa), só aparece para a rede do escopo. Plano, EventoGateway e CaixaPrevisio não
     /// pertencem a uma rede e ficam fora. IgnoreQueryFilters não é usado no código: quem precisa ver mais
     /// de uma rede declara IEscopoDados.UsarSistema.
     /// </summary>

@@ -55,13 +55,19 @@ public static class FabricaFalha
     public static FalhaProcessamento DoEmail(
         int clienteId, int? empresaId, ICaixaEmail caixa, string mensagem, string? origem)
     {
+        return DoEmail(clienteId, empresaId, EnderecoImap(caixa), mensagem, origem);
+    }
+
+    public static FalhaProcessamento DoEmail(
+        int clienteId, int? empresaId, string endereco, string mensagem, string? origem)
+    {
         var falha = new FalhaProcessamento();
         falha.ClienteId = clienteId;
         falha.EmpresaId = empresaId;
         falha.Etapa = EtapaFalha.LeituraEmail;
         falha.Mensagem = Cortar(mensagem, TamanhoMensagem);
         falha.Metodo = MetodoImap;
-        falha.Endereco = Cortar(EnderecoImap(caixa), TamanhoEndereco);
+        falha.Endereco = Cortar(endereco, TamanhoEndereco);
         if (origem != null)
         {
             falha.Origem = Cortar(origem, TamanhoOrigem);
@@ -75,10 +81,17 @@ public static class FabricaFalha
     public static FalhaProcessamento DoXml(
         int clienteId, int? empresaId, ICaixaEmail caixa, string nomeAnexo, string origemEmail)
     {
+        return DoXml(clienteId, empresaId, EnderecoImap(caixa), nomeAnexo, origemEmail);
+    }
+
+    // "endereco": a caixa legada (imaps://...) ou o endereço de encaminhamento da caixa do Previsio
+    public static FalhaProcessamento DoXml(
+        int clienteId, int? empresaId, string endereco, string nomeAnexo, string origemEmail)
+    {
         string mensagem = "O anexo \"" + nomeAnexo + "\" não foi reconhecido como NF-e (modelo 55). "
             + "Pode ser um evento (cancelamento, carta de correção), CT-e, NFS-e ou um arquivo corrompido.";
 
-        FalhaProcessamento falha = DoEmail(clienteId, empresaId, caixa, mensagem, origemEmail);
+        FalhaProcessamento falha = DoEmail(clienteId, empresaId, endereco, mensagem, origemEmail);
         falha.Etapa = EtapaFalha.LeituraXml;
         return falha;
     }

@@ -11,6 +11,9 @@ public class ClienteDto
     public int ImapPorta { get; set; }
     public bool ImapSsl { get; set; }
     public string ImapUsuario { get; set; } = "";
+    // Endereço para encaminhar as notas à caixa do Previsio (notas+código@...); nulo com a caixa desligada.
+    // Os campos Imap* são da caixa LEGADA da própria rede (opcional).
+    public string? EnderecoNotas { get; set; }
 
     // Aplicativo privado do Bling da rede. O secret nunca é devolvido, só se está cadastrado.
     public string? ErpClientId { get; set; }

@@ -8,7 +8,12 @@ public class Cliente : ICaixaEmail
     public int Id { get; set; }
     public string Nome { get; set; } = "";
 
-    // Caixa de e-mail dedicada que recebe os XMLs encaminhados pelo cliente
+    // Código aleatório do endereço de encaminhamento da rede na caixa única do Previsio
+    // (notas+<código>@...). O cliente só encaminha os e-mails para lá: nenhuma senha dele é pedida.
+    public string? CodigoEncaminhamento { get; set; }
+
+    // LEGADO e opcional: caixa de e-mail da própria rede lida por IMAP (quem já configurou continua
+    // funcionando; o cadastro novo não pede). As notas chegam pela SEFAZ e pela caixa do Previsio.
     public string ImapHost { get; set; } = "";
     public int ImapPorta { get; set; } = 993;
     public bool ImapSsl { get; set; } = true;

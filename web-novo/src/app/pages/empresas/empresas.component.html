@@ -94,9 +94,10 @@
           }
 
           <details class="pv-opcional" [open]="!!editando()?.emailProprio">
-            <summary>Caixa de e-mail própria (opcional)</summary>
+            <summary>Caixa de e-mail própria (legado, opcional)</summary>
             <p class="pv-formulario__ajuda">
-              Em branco, as notas desta empresa chegam pela caixa da rede. Com caixa própria, o Previsio lê as duas
+              Não é preciso: as notas chegam pela SEFAZ e pelo encaminhamento da rede.
+              Em branco, as notas desta empresa chegam pela SEFAZ e pelo endereço da rede. Com caixa própria, o Previsio lê as duas
               e separa as notas pelo CNPJ do destinatário.
             </p>
             <app-provedor-email [(host)]="imapHost" [(porta)]="imapPorta" [(ssl)]="imapSsl" [destino]="emailRede()" prefixo="empresa" />
@@ -170,7 +171,7 @@
       <div class="pv-card__cabecalho">
         <div>
           <h2 class="pv-card__titulo">Empresas cadastradas</h2>
-          <p class="pv-card__descricao">{{ empresas().length }} {{ empresas().length === 1 ? 'empresa' : 'empresas' }} · conexão com o {{ erp() }} e caixa de e-mail de cada uma</p>
+          <p class="pv-card__descricao">{{ empresas().length }} {{ empresas().length === 1 ? 'empresa' : 'empresas' }} · conexão com o {{ erp() }}, busca na SEFAZ e e-mail de cada uma</p>
         </div>
         <app-busca [valor]="busca()" (valorChange)="mudarBusca($event)" placeholder="Buscar por nome, CNPJ ou e-mail" />
       </div>
@@ -229,14 +230,18 @@
                   <td>
                     @if (empresa.emailProprio) {
                       {{ empresa.imapUsuario }}
-                      <span class="pv-tabela__auxiliar">Caixa própria e caixa da rede</span>
+                      <span class="pv-tabela__auxiliar">Caixa própria (legado)</span>
                     } @else {
                       @if (emailRede()) {
                         {{ emailRede() }}
                       } @else {
                         —
                       }
-                      <span class="pv-tabela__auxiliar">Caixa da rede</span>
+                      @if (emailRedeEncaminhamento()) {
+                        <span class="pv-tabela__auxiliar">Encaminhamento da rede</span>
+                      } @else {
+                        <span class="pv-tabela__auxiliar">Caixa da rede (legado)</span>
+                      }
                     }
                   </td>
                   <td>

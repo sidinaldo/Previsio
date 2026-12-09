@@ -339,6 +339,19 @@ public class AvisosService
             {
                 problemas.Add(ProblemaDaCaixa("caixa-empresa:" + empresa.Id, empresa, empresa.Id));
             }
+            BuscaSefaz.ProblemaSefazAtual? sefaz = BuscaSefaz.DiagnosticoSefaz.Problema(
+                empresa, cliente.Empresas.ToList(), _relogio.GetUtcNow().UtcDateTime);
+            if (sefaz != null)
+            {
+                var problema = new ProblemaAtual();
+                problema.Tipo = TipoAviso.SefazFalhando;
+                problema.Chave = "sefaz:" + empresa.Id;
+                problema.Titulo = Limitar("Busca na SEFAZ parada: " + empresa.Nome, 200);
+                problema.Mensagem = Limitar(sefaz.Mensagem, 500);
+                problema.Link = "/pages/empresas";
+                problema.EmpresaId = empresa.Id;
+                problemas.Add(problema);
+            }
         }
 
         problemas.AddRange(await ContasVencidasAsync(cliente, cancelamento));

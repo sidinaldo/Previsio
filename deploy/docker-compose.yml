@@ -75,6 +75,16 @@ services:
       Smtp__Remetente: ${SMTP_REMETENTE:-}
       Smtp__NomeRemetente: ${SMTP_NOME_REMETENTE:-Previsio}
 
+      # Caixa do Previsio: a caixa única da Soft.IO para onde os clientes encaminham as NF-e
+      # (notas+código@...). O servidor precisa aceitar o "+" e entregar na mesma caixa.
+      # VAZIO = desligada: as notas chegam pela SEFAZ e pelas caixas IMAP legadas dos clientes.
+      CaixaPrevisio__Endereco: ${CAIXA_PREVISIO_ENDERECO:-}
+      CaixaPrevisio__Host: ${CAIXA_PREVISIO_HOST:-}
+      CaixaPrevisio__Porta: ${CAIXA_PREVISIO_PORTA:-993}
+      CaixaPrevisio__Ssl: ${CAIXA_PREVISIO_SSL:-true}
+      CaixaPrevisio__Usuario: ${CAIXA_PREVISIO_USUARIO:-}
+      CaixaPrevisio__Senha: ${CAIXA_PREVISIO_SENHA:-}
+
       # Cobrança (Asaas). VAZIO = cobrança desligada: o admin ainda escolhe o plano, sem assinatura.
       # Produção: ASAAS_URL=https://api.asaas.com. O token é o mesmo do webhook no painel do Asaas,
       # apontado para ${PREVISIO_URL}/api/cobranca/webhook/asaas

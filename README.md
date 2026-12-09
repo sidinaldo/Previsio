@@ -1,13 +1,31 @@
 # Previsio — MVP
 
-Lê as notas fiscais (XML) que chegam numa caixa de e-mail dedicada, lança cada parcela como
-**conta a pagar no Bling** da empresa certa e mostra um **painel consolidado** dos próximos 30 dias
-de todas as empresas do cliente.
+Busca as notas fiscais (XML) emitidas contra cada empresa **na SEFAZ** (com o certificado A1) e lê as que o
+cliente **encaminha para a caixa do Previsio**, lança cada parcela como **conta a pagar no Bling** da empresa
+certa e mostra um **painel consolidado** dos próximos 30 dias de todas as empresas do cliente.
+O cliente não configura IMAP nem passa senha de e-mail.
 
 ```
-E-mail dedicado (IMAP) ──→ Leitura do XML ──→ Conta a pagar no Bling (CNPJ certo)
-                                         └──→ Sincronização ──→ Painel 30 dias + notas pendentes
+SEFAZ (certificado A1) ───────────┐
+Encaminhamento (notas+código@...) ├─→ Leitura do XML ──→ Conta a pagar no Bling (CNPJ certo)
+Caixa IMAP do cliente (legado) ───┘                 └──→ Sincronização ──→ Painel 30 dias + notas pendentes
 ```
+
+### De onde vêm as notas
+
+| Via | O que o cliente faz | Observação |
+|---|---|---|
+| **SEFAZ (principal)** | Envia o certificado A1 de cada empresa (ou só o da matriz) com a UF | Liga sozinha (`SefazBuscaAtiva`) ao salvar o certificado |
+| **Encaminhamento** | Encaminha os e-mails com XML para `notas+<código>@...`, o endereço da rede mostrado no painel | Sem senha, host ou porta; a empresa sai do CNPJ do destinatário no XML |
+| **Caixa IMAP própria (legado)** | Nada novo: quem já usa continua sem reconfigurar | Opcional; nenhuma tela nova pede |
+
+A mesma nota pelas três vias vira uma nota só (chave de acesso única por rede); a segunda chegada conta como
+"duplicada" e não muda a situação da nota.
+
+**Limites da SEFAZ (mostrados na implantação):** a primeira busca pula o histórico e só traz notas dali em diante;
+cada empresa consulta no máximo a cada 60 minutos; vale o certificado da própria empresa ou o da matriz (mesma raiz
+de CNPJ), com UF válida; até 10 consultas por execução e 50 documentos por consulta; a recusa 656 (consumo indevido)
+pausa a empresa por 1 hora.
 
 ## Estrutura
 
@@ -31,7 +49,7 @@ algo que fala com o mundo de fora vira uma interface em `Aplicacao/Abstracoes` i
 
 | Job | Frequência | O que faz |
 |---|---|---|
-| `leitura-email` | 10 min | Lê e-mails não lidos, extrai XMLs (inclusive em `.zip`), registra notas novas |
+| `leitura-email` | 10 min | Lê as caixas IMAP legadas de cada rede e depois a caixa do Previsio (encaminhamento, roteado pelo código do endereço); extrai XMLs (inclusive em `.zip`) e registra notas novas |
 | `lancamento` | 10 min | Cria fornecedor (se preciso) e uma conta a pagar por parcela no Bling |
 | `sincronizacao` | 30 min | Traz as contas a pagar do Bling (inclusive as lançadas à mão) e, com o fluxo de caixa ligado na rede, as contas a receber. Também atualiza as categorias do Bling (uma vez por dia; o botão **Sincronizar com o Bling** busca de novo na hora) e confere a categoria das contas aos poucos |
 | `busca-completa-sefaz` | 15 min | Busca na SEFAZ as NF-e emitidas contra o CNPJ de cada empresa com certificado (cada empresa respeita `BuscaSefaz:IntervaloMinutos`, padrão e mínimo 60) |
@@ -68,6 +86,15 @@ Painel do Hangfire: `http://localhost:5080/hangfire` (abre só na própria máqu
   ir para o Bling fica "Cancelada na SEFAZ". Liga e desliga por empresa em **Empresas → Certificado digital A1 e busca
   na SEFAZ**. Sem nada novo, consultar de novo antes de 1 hora faz a SEFAZ bloquear o CNPJ por 1 hora (656).
   Teste real: `dotnet run --project tools/Previsio.SondagemSefaz -- <empresaId>` (uma consulta, só leitura).
+  A **Saúde** mostra, por empresa, o certificado (próprio ou da matriz), a UF, a última busca, o último NSU e a
+  situação; certificado vencido, falta de UF, certificado que não abre, recusa da SEFAZ e a pausa do 656 abrem o
+  aviso "Busca na SEFAZ parada" (tipo `SefazFalhando`), que fecha sozinho quando a busca volta.
+- **Caixa do Previsio (encaminhamento):** uma caixa única da Soft.IO (`CaixaPrevisio:*`). Cada rede ganha um código
+  aleatório e o endereço `notas+<código>@<domínio>` (Clientes, Implantação e Saúde mostram). O código é lido dos
+  cabeçalhos de entrega (`Delivered-To`, `X-Original-To`, `Envelope-To`, `X-Forwarded-To`) e depois do Para/Cc.
+  E-mail sem código conhecido **não é processado** (o Previsio nunca adivinha a rede) e entra na contagem
+  "sem código" da Saúde; e-mail de rede parada (teste vencido ou inadimplência) também só é contado.
+  Requisito do servidor: aceitar o `+` no endereço (plus-addressing) e entregar na mesma caixa.
 - **Categoria da conta:** regra da rede para o fornecedor (pelo nome da categoria) → senão a categoria da última conta
   desse fornecedor no Bling → senão a categoria padrão da rede → senão a automática (`Categorias:PadraoAutomatico`,
   padrão "Compras de Mercadorias"; vazio desliga) → senão vai sem categoria. Configurado na seção **Categorias** em Configurações.
@@ -183,10 +210,13 @@ Pedido de outro cliente responde `403` (rotas com `{clienteId}`) ou `404` (rotas
 
 ## 6. Cadastrar o cliente piloto
 
-**Caixa de e-mail:** crie um endereço dedicado (ex.: `notas@softioconsultoria.com.br`) com IMAP habilitado.
-No Gmail do cliente, um filtro `filename:xml OR filename:zip` encaminha as notas para esse endereço.
+**Notas:** a rede é cadastrada só com o nome e ganha o endereço de encaminhamento (`enderecoNotas`, ex.:
+`notas+k7m2q9xr2a@previsio.softioconsultoria.com.br`). No Gmail do cliente, um filtro
+`filename:xml OR filename:zip` encaminha as notas para esse endereço. Cada empresa recebe o certificado A1
+(pedido na implantação, dá para pular e enviar depois) e a busca na SEFAZ liga sozinha.
 
-Entre no painel com o administrador e cadastre o cliente (a rede) na tela **Clientes**, com os dados da caixa IMAP.
+Entre no painel com o administrador e cadastre o cliente (a rede) na tela **Clientes**. A caixa IMAP própria da
+rede é **legado e opcional**: só preencha para quem já usa.
 Enquanto não houver nenhum cliente, o painel mostra só o botão **Cadastrar cliente**.
 Pela API:
 
@@ -196,14 +226,12 @@ Authorization: Bearer TOKEN_DO_ADMIN
 Content-Type: application/json
 
 {
-  "nome": "Autopeças (piloto)",
-  "imapHost": "imap.gmail.com",
-  "imapPorta": 993,
-  "imapSsl": true,
-  "imapUsuario": "notas@softioconsultoria.com.br",
-  "imapSenha": "SENHA_DE_APP"
+  "nome": "Autopeças (piloto)"
 }
 ```
+
+Caixa IMAP legada (opcional, só para quem já usa): acrescente `imapHost`, `imapPorta`, `imapSsl`, `imapUsuario` e
+`imapSenha` (servidor e e-mail juntos, ou os dois em branco).
 
 Crie o usuário do cliente na tela **Usuários** do painel, ou pela API (use o `id` do cliente):
 
@@ -223,7 +251,7 @@ Content-Type: application/json
 
 Passe a senha provisória ao cliente e peça para ele trocá-la em `POST /api/auth/trocar-senha`.
 
-Os dados do cliente (inclusive a caixa IMAP) podem ser corrigidos depois em **Clientes → Editar**:
+Os dados do cliente (inclusive a caixa IMAP legada) podem ser corrigidos depois em **Clientes → Editar**:
 senha em branco mantém a atual.
 
 Depois, cadastre os 5 CNPJs pela tela **Empresas** do painel e clique em **Conectar Bling** em cada um
@@ -291,7 +319,7 @@ certificado e veja se a conexão TLS fecha antes de ligar o job.
 
 | Método | Rota | Uso |
 |---|---|---|
-| GET/POST | `/api/clientes` | Listar / cadastrar cliente (com IMAP) |
+| GET/POST | `/api/clientes` | Listar / cadastrar cliente (só o nome; IMAP legado opcional). Devolve `enderecoNotas` |
 | GET/PUT | `/api/clientes/{id}` | Ver (admin ou o próprio cliente) / alterar, ativar e desativar (só admin; `imapSenha` vazia mantém a atual) |
 | GET/POST | `/api/clientes/{id}/empresas` | Listar / cadastrar CNPJs |
 | PUT | `/api/empresas/{id}` | Alterar o nome, ativar ou desativar (o CNPJ não muda) |
@@ -324,7 +352,8 @@ certificado e veja se a conexão TLS fecha antes de ligar o job.
 ## Primeiro teste recomendado
 
 1. Conecte **uma** empresa à sua conta Bling de teste.
-2. Envie para a caixa dedicada um e-mail com um XML real cujo destinatário seja o CNPJ cadastrado.
+2. Encaminhe para o endereço da rede (`notas+<código>@...`) um e-mail com um XML real cujo destinatário seja o CNPJ
+   cadastrado, ou envie o certificado A1 da empresa e espere a busca na SEFAZ.
 3. `POST /api/jobs/leitura-email/executar` e depois `POST /api/jobs/lancamento/executar`.
 4. Confira no Bling: fornecedor criado e uma conta a pagar por parcela, com a chave no histórico.
 5. Se der erro, a mensagem completa do Bling aparece em **Notas pendentes**.
@@ -336,4 +365,4 @@ certificado e veja se a conexão TLS fecha antes de ligar o job.
 | Troca da própria senha no painel | Hoje só pela API (`/api/auth/trocar-senha`) |
 | Resumo semanal por WhatsApp | Diferencial: "R$ X vencem esta semana, 3 notas fora do Bling" |
 | Leitura de PDF com IA | Notas que chegam sem XML |
-| Busca de notas na SEFAZ | Pegar a nota que o fornecedor não enviou por e-mail |
+| OAuth Gmail/Outlook | Ler a caixa do próprio cliente sem senha de app (autorização pelo Google/Microsoft), para quem não quer encaminhar. Não implementado: hoje são a SEFAZ, o encaminhamento e o IMAP legado |

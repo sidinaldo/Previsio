@@ -145,6 +145,50 @@ namespace Previsio.Data.Migrations
                     b.ToTable("avisos", (string)null);
                 });
 
+            modelBuilder.Entity("Previsio.Core.Entidades.CaixaPrevisio", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmailsRedeParada")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmailsSemCodigo")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TentativasUidComFalha")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("UidComFalha")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("UidValidity")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UltimaConexaoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UltimaFalhaConexaoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UltimoErroConexao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("UltimoRedeParadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UltimoSemCodigoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UltimoUid")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("caixa_previsio", (string)null);
+                });
+
             modelBuilder.Entity("Previsio.Core.Entidades.CategoriaFinanceira", b =>
                 {
                     b.Property<int>("Id")
@@ -213,6 +257,10 @@ namespace Previsio.Data.Migrations
 
                     b.Property<string>("CobrancaBloqueioMotivo")
                         .HasColumnType("text");
+
+                    b.Property<string>("CodigoEncaminhamento")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<bool>("ConferenciaExigeNumeroNota")
                         .HasColumnType("boolean");
@@ -338,6 +386,9 @@ namespace Previsio.Data.Migrations
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CodigoEncaminhamento")
+                        .IsUnique();
 
                     b.HasIndex("PlanoId");
 
@@ -674,6 +725,10 @@ namespace Previsio.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<string>("SefazProblema")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<DateTime?>("SefazProximaBuscaEm")
                         .HasColumnType("timestamp with time zone");

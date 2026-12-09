@@ -239,6 +239,8 @@ export interface Cliente {
   imapPorta: number;
   imapSsl: boolean;
   imapUsuario: string;
+  /** Endereço para encaminhar as notas à caixa do Previsio (notas+código@...); nulo com a caixa desligada. Os imap* são da caixa legada. */
+  enderecoNotas?: string | null;
   /** Aplicativo privado do Bling da rede, usado pelas empresas que não têm um próprio. */
   erpClientId: string | null;
   /** O secret nunca volta da API, só se está cadastrado. */
@@ -732,7 +734,7 @@ export const DESCRICAO_ETAPA: { [etapa: string]: string } = {
   LancamentoContaPagar: 'Lançamento da conta a pagar'
 };
 
-export type TipoAviso = 'NotaComProblema' | 'BlingDesconectado' | 'CaixaEmailFalhando' | 'ContasVencidas' | 'WhatsAppFalhando';
+export type TipoAviso = 'NotaComProblema' | 'BlingDesconectado' | 'CaixaEmailFalhando' | 'ContasVencidas' | 'WhatsAppFalhando' | 'SefazFalhando';
 
 /** Um problema em aberto que precisa de alguém (sininho do topo). */
 export interface Aviso {
@@ -796,6 +798,37 @@ export interface SaudeWhatsApp {
   falhando: boolean;
 }
 
+// Busca completa na SEFAZ da empresa; problema e problemaMensagem vêm prontos da API
+export interface SaudeSefaz {
+  buscaAtiva: boolean;
+  certificado: 'Proprio' | 'Matriz' | 'Nenhum';
+  certificadoDe: string | null;
+  certificadoValidoAte: string | null;
+  uf: string | null;
+  iniciada: boolean;
+  ultimoNsu: string | null;
+  ultimaBuscaEm: string | null;
+  proximaBuscaEm: string | null;
+  situacao: string | null;
+  problema: string | null;
+  problemaMensagem: string | null;
+  falhando: boolean;
+}
+
+// Caixa única do Previsio (encaminhamento)
+export interface SaudeCaixaPrevisio {
+  configurada: boolean;
+  endereco: string;
+  ultimaLeituraEm: string | null;
+  ultimaFalhaEm: string | null;
+  ultimoErro: string | null;
+  falhando: boolean;
+  emailsSemCodigo: number;
+  ultimoSemCodigoEm: string | null;
+  emailsRedeParada: number;
+  ultimoRedeParadaEm: string | null;
+}
+
 export interface SaudeEmpresa {
   id: number;
   nome: string;
@@ -803,8 +836,9 @@ export interface SaudeEmpresa {
   erpConectado: boolean;
   tokenValidoAte: string | null;
   ultimaSincronizacaoEm: string | null;
-  // Só para empresa com caixa de e-mail própria
+  // Só para empresa com caixa de e-mail própria (legado)
   caixa: SaudeCaixa | null;
+  sefaz: SaudeSefaz;
   notasAguardando: number;
   notasComProblema: number;
   avisosAbertos: number;
@@ -817,7 +851,10 @@ export interface SaudeRede {
   diasRestantesTeste?: number | null;
   atencao: boolean;
   avisosAbertos: number;
+  // Caixa legada da rede (IMAP); nula quando a rede não configurou
   caixa: SaudeCaixa | null;
+  // Endereço de encaminhamento da rede; nulo com a caixa do Previsio desligada
+  enderecoNotas?: string | null;
   // Nulo quando a rede não usa WhatsApp
   whatsApp?: SaudeWhatsApp | null;
   notasAguardando: number;
@@ -842,6 +879,7 @@ export interface Saude {
   redesComAtencao: number;
   jobs: SaudeJob[];
   redes: SaudeRede[];
+  caixaPrevisio: SaudeCaixaPrevisio;
 }
 
 // ---------- Notas que chegaram só em PDF ----------

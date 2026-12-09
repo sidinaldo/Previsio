@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { formatarCnpj } from '../../core/implantacao';
@@ -6,18 +7,21 @@ import { mensagemDaApi } from '../../core/mensagem-erro';
 import { Cliente, DESCRICAO_ORIGEM_APLICATIVO, Empresa, NovaEmpresa, ResultadoTesteEmail } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
 import { CarregandoDirective } from '../../shared/carregando.directive';
+import { CertificadoEmpresaComponent } from '../empresas/certificado-empresa.component';
 import { TAMANHO_PAGINA_PADRAO, paginar } from '../../core/paginacao';
 import { PaginacaoComponent } from '../../shared/paginacao/paginacao.component';
 
 /**
- * Etapa 2: as empresas (CNPJs) da rede. Cada uma pode ter o próprio aplicativo do Bling
- * e a própria caixa de e-mail; sem eles, usa os da rede (mesmas regras da tela Empresas).
+ * Etapa 2: as empresas (CNPJs) da rede, cada uma com o certificado A1: com ele a busca na SEFAZ liga
+ * sozinha e as notas emitidas para o CNPJ começam a chegar. O certificado é pedido logo depois do
+ * cadastro, mas pode ser pulado e enviado depois (as notas chegam pelo encaminhamento enquanto isso).
+ * Aplicativo do Bling próprio e caixa de e-mail própria (LEGADO) continuam opcionais.
  */
 import { ProvedorEmailComponent } from '../../shared/provedor-email/provedor-email.component';
 import { ErpService } from '../../core/erp.service';
 @Component({
   selector: 'app-etapa-empresas',
-  imports: [FormsModule, CarregandoDirective, PaginacaoComponent, ProvedorEmailComponent],
+  imports: [DatePipe, FormsModule, CarregandoDirective, PaginacaoComponent, ProvedorEmailComponent, CertificadoEmpresaComponent],
   templateUrl: './etapa-empresas.component.html'
 })
 export class EtapaEmpresasComponent {
@@ -49,6 +53,8 @@ export class EtapaEmpresasComponent {
   readonly erro = signal('');
   readonly mensagem = signal('');
   readonly teste = signal<ResultadoTesteEmail | null>(null);
+  // Empresa que está recebendo o certificado A1 (logo depois do cadastro ou pelo botão da tabela)
+  readonly certificadoDe = signal<Empresa | null>(null);
 
   readonly ativas = computed(() => this.empresas().filter(empresa => empresa.ativo));
 
@@ -95,7 +101,8 @@ export class EtapaEmpresasComponent {
       next: empresa => {
         this.cadastrando.set(false);
         this.limpar();
-        this.mensagem.set(empresa.nome + ' cadastrada. Cadastre a próxima loja ou continue.');
+        this.mensagem.set(empresa.nome + ' cadastrada. Agora envie o certificado A1 dela, ou pule e envie depois.');
+        this.certificadoDe.set(empresa);
         this.alterou.emit();
       },
       error: resposta => {
@@ -103,6 +110,31 @@ export class EtapaEmpresasComponent {
         this.erro.set(mensagemDaApi(resposta, 'Não foi possível cadastrar a empresa.'));
       }
     });
+  }
+
+  /** Abre o envio do certificado A1 de uma empresa da tabela. */
+  enviarCertificado(empresa: Empresa): void {
+    this.mensagem.set('');
+    this.certificadoDe.set(empresa);
+  }
+
+  /** Certificado enviado (ou removido): a busca na SEFAZ da empresa liga na próxima execução. */
+  aoEnviarCertificado(empresa: Empresa): void {
+    this.certificadoDe.set(null);
+    if (empresa.certificadoCadastrado) {
+      this.mensagem.set('Certificado de ' + empresa.nome + ' cadastrado: a busca na SEFAZ liga sozinha e as notas novas chegam por ela.');
+    } else {
+      this.mensagem.set('');
+    }
+    this.alterou.emit();
+  }
+
+  pularCertificado(): void {
+    const empresa = this.certificadoDe();
+    this.certificadoDe.set(null);
+    if (empresa !== null) {
+      this.mensagem.set(empresa.nome + ' ficou sem certificado: as notas dela chegam pelo encaminhamento. Dá para enviar o certificado depois em Empresas.');
+    }
   }
 
   /** Testa a caixa própria da empresa (opcional) com os dados digitados. */

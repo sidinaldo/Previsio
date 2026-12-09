@@ -391,7 +391,8 @@ public static class ServicosDeTeste
         PrevisioDbContext db,
         AvisosService avisos,
         IAgendaJobs agenda,
-        TimeProvider relogio)
+        TimeProvider relogio,
+        Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions? caixaPrevisio = null)
     {
         return new SaudeService(
             new Repositorio<Cliente>(db),
@@ -400,7 +401,27 @@ public static class ServicosDeTeste
             new Repositorio<EnvioWhatsApp>(db),
             avisos,
             agenda,
-            relogio);
+            relogio,
+            new Repositorio<CaixaPrevisio>(db),
+            Options.Create(caixaPrevisio ?? new Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions()));
+    }
+
+    public static Previsio.Aplicacao.LeituraEmail.LeituraEmailService LeituraEmailService(
+        PrevisioDbContext db, ILeitorImap imap, ProtetorSegredos protetor)
+    {
+        Previsio.Aplicacao.NotasSoPdf.RegistroNotaSoPdf notasSoPdf = RegistroNotaSoPdf(db);
+        var ignorados = EmailsIgnoradosService(db, notasSoPdf, TimeProvider.System, Options.Create(new Previsio.Aplicacao.EmailsIgnorados.LeituraEmailOptions()));
+        return new Previsio.Aplicacao.LeituraEmail.LeituraEmailService(
+            new Repositorio<Cliente>(db),
+            new Repositorio<Empresa>(db),
+            new Repositorio<FalhaProcessamento>(db),
+            imap,
+            protetor,
+            RegistroNotaService(db),
+            new Previsio.Core.NFe.LeitorNFe(),
+            notasSoPdf,
+            ignorados,
+            NullLogger<Previsio.Aplicacao.LeituraEmail.LeituraEmailService>.Instance);
     }
 
     public static NotasSoPdfService NotasSoPdfService(

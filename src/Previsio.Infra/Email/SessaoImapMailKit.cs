@@ -92,6 +92,9 @@ public class SessaoImapMailKit : ISessaoImap
         _imap.Dispose();
     }
 
+    // Onde o servidor grava o endereço que recebeu de fato (no encaminhamento o "Para" é o original)
+    private static readonly string[] CabecalhosDeEntrega = { "Delivered-To", "X-Original-To", "Envelope-To", "X-Forwarded-To" };
+
     /// <summary>
     /// Mensagem do MimeKit para o formato da Aplicacao.
     /// </summary>
@@ -108,6 +111,28 @@ public class SessaoImapMailKit : ISessaoImap
             email.NomeRemetente = remetente.Name ?? "";
         }
         email.Assunto = mensagem.Subject ?? "";
+        foreach (string cabecalho in CabecalhosDeEntrega)
+        {
+            foreach (Header linha in mensagem.Headers.Where(h => string.Equals(h.Field, cabecalho, StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (string parte in linha.Value.Split(',', ';'))
+                {
+                    string endereco = parte.Trim().Trim('<', '>').Trim();
+                    if (endereco.Contains('@') && !email.Destinatarios.Contains(endereco))
+                    {
+                        email.Destinatarios.Add(endereco);
+                    }
+                }
+            }
+        }
+        foreach (MailboxAddress destino in mensagem.To.Mailboxes.Concat(mensagem.Cc.Mailboxes))
+        {
+            string endereco = destino.Address ?? "";
+            if (endereco != "" && !email.Destinatarios.Contains(endereco))
+            {
+                email.Destinatarios.Add(endereco);
+            }
+        }
         string corpo = mensagem.TextBody ?? "";
         if (corpo == "" && mensagem.HtmlBody != null)
         {

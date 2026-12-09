@@ -15,7 +15,8 @@ const ICONES: Record<TipoAviso, string> = {
   BlingDesconectado: 'link_off',
   CaixaEmailFalhando: 'mail',
   ContasVencidas: 'event_busy',
-  WhatsAppFalhando: 'sms_failed'
+  WhatsAppFalhando: 'sms_failed',
+  SefazFalhando: 'cloud_off'
 };
 
 /**

@@ -1,8 +1,11 @@
 <div class="card">
   <div class="pv-card__cabecalho">
     <div>
-      <h2 class="pv-card__titulo">1. Rede e caixa de e-mail</h2>
-      <p class="pv-card__descricao">A caixa dedicada onde os fornecedores mandam as notas (XML) de todas as lojas da rede</p>
+      <h2 class="pv-card__titulo">1. Rede</h2>
+      <p class="pv-card__descricao">
+        As notas chegam pela SEFAZ, com o certificado A1 de cada empresa (próxima etapa), e pelo endereço de
+        encaminhamento do Previsio. Nenhuma senha de e-mail do cliente é pedida.
+      </p>
     </div>
   </div>
 
@@ -10,8 +13,20 @@
     <div class="card-body">
       <dl class="pv-resumo">
         <div><dt>Rede</dt><dd>{{ c.nome }}</dd></div>
-        <div><dt>Caixa de e-mail</dt><dd>{{ c.imapUsuario }}</dd></div>
-        <div><dt>Servidor</dt><dd class="pv-codigo-inline">{{ c.imapHost }}:{{ c.imapPorta }}@if (c.imapSsl) { · SSL }</dd></div>
+        <div>
+          <dt>Endereço para encaminhar as notas</dt>
+          <dd>
+            @if (c.enderecoNotas) {
+              <span class="pv-codigo-inline">{{ c.enderecoNotas }}</span>
+            } @else {
+              Caixa do Previsio desligada neste servidor
+            }
+          </dd>
+        </div>
+        @if (c.imapUsuario) {
+          <div><dt>Caixa de e-mail (legado)</dt><dd>{{ c.imapUsuario }}</dd></div>
+          <div><dt>Servidor (legado)</dt><dd class="pv-codigo-inline">{{ c.imapHost }}:{{ c.imapPorta }}@if (c.imapSsl) { · SSL }</dd></div>
+        }
         <div>
           <dt>Aplicativo Bling da rede</dt>
           <dd>
@@ -23,6 +38,13 @@
           </dd>
         </div>
       </dl>
+      @if (c.enderecoNotas) {
+        <p class="pv-formulario__ajuda">
+          Para usar o encaminhamento, crie na caixa da empresa uma regra que encaminhe as notas para
+          <span class="pv-codigo-inline">{{ c.enderecoNotas }}</span>, ou peça ao fornecedor para mandar direto para esse endereço.
+          A nota que chegar pelos dois caminhos (e-mail e SEFAZ) entra uma vez só.
+        </p>
+      }
 
       @if (erro()) {
         <div class="alert alert-danger" role="alert"><span>{{ erro() }}</span></div>
@@ -35,9 +57,11 @@
     </div>
     <div class="pv-formulario__acoes">
       <button type="button" class="btn btn-info" (click)="continuar.emit()">Continuar para Empresas</button>
-      <button type="button" class="btn btn-secundario" (click)="testar()" [pvCarregando]="testando()" [disabled]="testando()">
-        Testar caixa de e-mail
-      </button>
+      @if (c.imapUsuario) {
+        <button type="button" class="btn btn-secundario" (click)="testar()" [pvCarregando]="testando()" [disabled]="testando()">
+          Testar caixa de e-mail (legado)
+        </button>
+      }
       <a class="btn btn-link" [routerLink]="['/pages/clientes', c.id]">Alterar dados da rede</a>
     </div>
   } @else {
@@ -52,44 +76,6 @@
           </div>
         </div>
 
-        <h3 class="pv-formulario__secao">Caixa de e-mail dedicada</h3>
-        <app-provedor-email [(host)]="imapHost" [(porta)]="imapPorta" [(ssl)]="imapSsl" prefixo="implantacao" />
-        <div class="row">
-          <div class="col-md-4">
-            <div class="form-group bmd-form-group">
-              <label for="implantacao-host" class="bmd-label-floating">Servidor IMAP</label>
-              <input id="implantacao-host" type="text" class="form-control" name="imapHost" [(ngModel)]="imapHost">
-            </div>
-          </div>
-          <div class="col-md-2">
-            <div class="form-group bmd-form-group">
-              <label for="implantacao-porta" class="bmd-label-floating">Porta</label>
-              <input id="implantacao-porta" type="number" min="1" max="65535" class="form-control" name="imapPorta"
-                     [(ngModel)]="imapPorta">
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="form-group bmd-form-group">
-              <label for="implantacao-usuario" class="bmd-label-floating">E-mail da caixa</label>
-              <input id="implantacao-usuario" type="email" class="form-control" name="imapUsuario" autocomplete="off"
-                     [(ngModel)]="imapUsuario">
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="form-group bmd-form-group">
-              <label for="implantacao-senha" class="bmd-label-floating">Senha de app</label>
-              <input id="implantacao-senha" type="password" class="form-control" name="imapSenha" autocomplete="new-password"
-                     [(ngModel)]="imapSenha">
-            </div>
-          </div>
-        </div>
-        <div class="form-check">
-          <label class="form-check-label">
-            <input class="form-check-input" type="checkbox" name="imapSsl" [(ngModel)]="imapSsl">
-            Conexão com SSL
-            <span class="form-check-sign"><span class="check"></span></span>
-          </label>
-        </div>
         @if (!cliente()) {
           <div class="form-check pv-teste-gratis">
             <label class="form-check-label">
@@ -99,10 +85,58 @@
             </label>
           </div>
         }
-        <p class="pv-formulario__ajuda mt-3">
-          No Gmail: ative o IMAP e a verificação em duas etapas e gere uma senha de app. O Previsio só lê a caixa:
-          não marca e-mails como lidos nem apaga nada.
-        </p>
+
+        <details class="pv-opcional">
+          <summary>Caixa de e-mail própria da rede (legado, opcional)</summary>
+          <p class="pv-formulario__ajuda">
+            Só para quem já lia uma caixa da rede por IMAP. Rede nova não precisa: as notas chegam pela SEFAZ e pelo
+            endereço de encaminhamento do Previsio. Se preencher, teste a caixa antes de cadastrar.
+          </p>
+          <app-provedor-email [(host)]="imapHost" [(porta)]="imapPorta" [(ssl)]="imapSsl" prefixo="implantacao" />
+          <div class="row">
+            <div class="col-md-4">
+              <div class="form-group bmd-form-group">
+                <label for="implantacao-host" class="bmd-label-floating">Servidor IMAP</label>
+                <input id="implantacao-host" type="text" class="form-control" name="imapHost" [(ngModel)]="imapHost">
+              </div>
+            </div>
+            <div class="col-md-2">
+              <div class="form-group bmd-form-group">
+                <label for="implantacao-porta" class="bmd-label-floating">Porta</label>
+                <input id="implantacao-porta" type="number" min="1" max="65535" class="form-control" name="imapPorta"
+                       [(ngModel)]="imapPorta">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group bmd-form-group">
+                <label for="implantacao-usuario" class="bmd-label-floating">E-mail da caixa</label>
+                <input id="implantacao-usuario" type="email" class="form-control" name="imapUsuario" autocomplete="off"
+                       [(ngModel)]="imapUsuario">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group bmd-form-group">
+                <label for="implantacao-senha" class="bmd-label-floating">Senha de app</label>
+                <input id="implantacao-senha" type="password" class="form-control" name="imapSenha" autocomplete="new-password"
+                       [(ngModel)]="imapSenha">
+              </div>
+            </div>
+          </div>
+          <div class="form-check">
+            <label class="form-check-label">
+              <input class="form-check-input" type="checkbox" name="imapSsl" [(ngModel)]="imapSsl">
+              Conexão com SSL
+              <span class="form-check-sign"><span class="check"></span></span>
+            </label>
+          </div>
+          <p class="pv-formulario__ajuda mt-3">
+            No Gmail: ative o IMAP e a verificação em duas etapas e gere uma senha de app. O Previsio só lê a caixa:
+            não marca e-mails como lidos nem apaga nada.
+          </p>
+          <button type="button" class="btn btn-secundario" (click)="testar()" [pvCarregando]="testando()" [disabled]="testando()">
+            Testar caixa de e-mail
+          </button>
+        </details>
 
         <details class="pv-opcional">
           <summary>Aplicativo Bling da rede (opcional)</summary>
@@ -141,11 +175,8 @@
         }
       </div>
       <div class="pv-formulario__acoes">
-        <button type="submit" class="btn btn-info" [pvCarregando]="salvando()" [disabled]="salvando() || !testeValido()">
+        <button type="submit" class="btn btn-info" [pvCarregando]="salvando()" [disabled]="salvando() || !podeCadastrar()">
           Cadastrar rede e continuar
-        </button>
-        <button type="button" class="btn btn-secundario" (click)="testar()" [pvCarregando]="testando()" [disabled]="testando()">
-          Testar caixa de e-mail
         </button>
       </div>
     </form>

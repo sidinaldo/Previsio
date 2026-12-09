@@ -22,10 +22,21 @@ public class ClientesService
     private readonly IProtetorSegredos _protetor;
     private readonly Cobranca.ResumoCobrancaRede? _cobranca;
 
-    // "cobranca" completa plano, prazo de leitura e aviso de limite (opcional para os testes antigos)
+    private readonly LeituraEmail.CaixaPrevisioOptions _caixaPrevisio;
+
+    // "cobranca" completa plano, prazo de leitura e aviso de limite; "caixaPrevisio" monta o endereço de
+    // encaminhamento da rede (os dois opcionais para os testes antigos)
     public ClientesService(IRepositorio<Cliente> clientes, IRepositorio<Empresa> empresas, IProtetorSegredos protetor,
-        Cobranca.ResumoCobrancaRede? cobranca = null)
+        Cobranca.ResumoCobrancaRede? cobranca = null, Microsoft.Extensions.Options.IOptions<LeituraEmail.CaixaPrevisioOptions>? caixaPrevisio = null)
     {
+        if (caixaPrevisio != null)
+        {
+            _caixaPrevisio = caixaPrevisio.Value;
+        }
+        else
+        {
+            _caixaPrevisio = new LeituraEmail.CaixaPrevisioOptions();
+        }
         _clientes = clientes;
         _empresas = empresas;
         _protetor = protetor;
@@ -47,7 +58,9 @@ public class ClientesService
         foreach (Cliente cliente in clientes)
         {
             IEnumerable<TipoErp> daRede = erps.Where(e => e.ClienteId == cliente.Id).Select(e => e.Erp);
-            lista.Add(ClienteMapeamento.ParaDto(cliente, daRede, agora));
+            ClienteDto dto = ClienteMapeamento.ParaDto(cliente, daRede, agora);
+            dto.EnderecoNotas = _caixaPrevisio.EnderecoDaRede(cliente.CodigoEncaminhamento);
+            lista.Add(dto);
         }
         if (_cobranca != null)
         {
@@ -64,6 +77,7 @@ public class ClientesService
             .ToListAsync(cancelamento);
         DateTime agora = DateTime.UtcNow;
         ClienteDto dto = ClienteMapeamento.ParaDto(cliente, erps, agora);
+        dto.EnderecoNotas = _caixaPrevisio.EnderecoDaRede(cliente.CodigoEncaminhamento);
         if (_cobranca != null)
         {
             var lista = new List<ClienteDto>();
@@ -93,10 +107,17 @@ public class ClientesService
 
         var cliente = new Cliente();
         cliente.Nome = dados.Nome.Trim();
-        cliente.ImapHost = dados.ImapHost.Trim();
+        // Endereço de encaminhamento da rede na caixa do Previsio (notas+código@...)
+        cliente.CodigoEncaminhamento = LeituraEmail.CodigoEncaminhamento.Gerar();
+        // Caixa própria da rede (IMAP) é legado e opcional: em branco, as notas chegam pela SEFAZ e pelo encaminhamento
+        cliente.ImapHost = (dados.ImapHost ?? "").Trim();
         cliente.ImapPorta = dados.ImapPorta;
         cliente.ImapSsl = dados.ImapSsl;
-        cliente.ImapUsuario = dados.ImapUsuario.Trim();
+        cliente.ImapUsuario = (dados.ImapUsuario ?? "").Trim();
+        if (CaixaLegadaIncompleta(cliente))
+        {
+            return Resultado<ClienteDto>.Invalido(MensagemCaixaLegadaIncompleta);
+        }
         if (!string.IsNullOrEmpty(dados.ImapSenha))
         {
             cliente.ImapSenhaProtegida = _protetor.Proteger(dados.ImapSenha);
@@ -166,6 +187,10 @@ public class ClientesService
         if (dados.ImapUsuario != null)
         {
             cliente.ImapUsuario = dados.ImapUsuario.Trim();
+        }
+        if (CaixaLegadaIncompleta(cliente))
+        {
+            return Resultado<ClienteDto>.Invalido(MensagemCaixaLegadaIncompleta);
         }
         if (!string.IsNullOrEmpty(dados.ImapSenha))
         {
@@ -246,5 +271,16 @@ public class ClientesService
 
         await _clientes.SalvarAsync(cancelamento);
         return Resultado<ClienteDto>.Ok(await ParaDtoAsync(cliente, cancelamento));
+    }
+
+    private const string MensagemCaixaLegadaIncompleta =
+        "Para usar a caixa de e-mail própria (legado), informe o servidor e o e-mail. Para não usar, deixe os dois em branco.";
+
+    // Só o servidor ou só o e-mail: a caixa legada não conecta e o erro só apareceria na leitura
+    private static bool CaixaLegadaIncompleta(Cliente cliente)
+    {
+        bool temHost = cliente.ImapHost != "";
+        bool temUsuario = cliente.ImapUsuario != "";
+        return temHost != temUsuario;
     }
 }

@@ -18,10 +18,20 @@ function rede(clienteId: number, nome: string, atencao: boolean): SaudeRede {
       ? { ultimoDia: '2026-11-11T00:00:00', enviados: 0, falhas: 2, ultimaFalhaEm: '2026-11-11T12:05:00Z',
           ultimoErro: 'Número sem WhatsApp', falhando: true }
       : null,
+    enderecoNotas: 'notas+codigo' + clienteId + '@previsio.com.br',
     notasAguardando: 1, notasComProblema: atencao ? 3 : 0, ultimaNotaEm: '2026-11-11T12:00:00Z',
     empresas: [{
       id: clienteId * 10, nome: 'Loja ' + nome, cnpj: '11222333000181', erpConectado: !atencao,
       tokenValidoAte: atencao ? null : '2026-11-11T18:00:00Z', ultimaSincronizacaoEm: null, caixa: null,
+      sefaz: {
+        buscaAtiva: true, certificado: 'Proprio', certificadoDe: 'Loja ' + nome,
+        certificadoValidoAte: atencao ? '2026-10-01T00:00:00Z' : '2027-10-01T00:00:00Z', uf: 'SP', iniciada: true,
+        ultimoNsu: '000000000001234', ultimaBuscaEm: '2026-11-11T14:00:00Z', proximaBuscaEm: '2026-11-11T15:00:00Z',
+        situacao: atencao ? null : 'Nenhuma nota nova na SEFAZ.',
+        problema: atencao ? 'CertificadoVencido' : null,
+        problemaMensagem: atencao ? 'O certificado A1 venceu em 01/10/2026. Envie o certificado novo em Empresas.' : null,
+        falhando: atencao
+      },
       notasAguardando: 1, notasComProblema: atencao ? 3 : 0, avisosAbertos: atencao ? 2 : 0
     }]
   };
@@ -36,7 +46,12 @@ const SAUDE: Saude = {
     { id: 'lancamento', nome: 'Lançamento no Bling', situacao: 'Ok', ultimaExecucaoEm: '2026-11-11T14:50:00Z',
       proximaExecucaoEm: '2026-11-11T15:00:00Z', erro: null }
   ],
-  redes: [rede(2, 'Rede Auto Center', true), rede(1, 'Autopeças Piloto', false)]
+  redes: [rede(2, 'Rede Auto Center', true), rede(1, 'Autopeças Piloto', false)],
+  caixaPrevisio: {
+    configurada: true, endereco: 'notas@previsio.com.br', ultimaLeituraEm: '2026-11-11T14:55:00Z',
+    ultimaFalhaEm: null, ultimoErro: null, falhando: false,
+    emailsSemCodigo: 3, ultimoSemCodigoEm: '2026-11-11T10:00:00Z', emailsRedeParada: 0, ultimoRedeParadaEm: null
+  }
 };
 
 async function montar() {
@@ -55,7 +70,7 @@ describe('SaudeComponent', () => {
   it('mostra os jobs com a situação em português e o erro da falha', async () => {
     const { tela, api } = await montar();
     expect(api.obterSaude).toHaveBeenCalledTimes(1);
-    const linhas = tela.querySelectorAll('.card')[0].querySelectorAll('tbody tr');
+    const linhas = tela.querySelectorAll('.card:not(.pv-saude__caixa-previsio)')[0].querySelectorAll('tbody tr');
     expect(linhas.length).toBe(2);
     expect(linhas[0].textContent).toContain('Falhou');
     expect(linhas[0].textContent).toContain('Banco fora do ar');
@@ -101,6 +116,36 @@ describe('SaudeComponent', () => {
     await fixture.whenStable();
     expect(tela.querySelectorAll('.pv-saude__rede').length).toBe(1);
     expect(tela.querySelector('.pv-saude__rede')?.textContent).toContain('Rede Auto Center');
+  });
+
+  it('mostra a caixa do Previsio com os e-mails sem código', async () => {
+    const { tela } = await montar();
+    const caixa = tela.querySelector('.pv-saude__caixa-previsio');
+    expect(caixa?.textContent).toContain('Caixa do Previsio');
+    expect(caixa?.textContent).toContain('Em dia');
+    expect(caixa?.textContent).toContain('notas@previsio.com.br');
+    expect(caixa?.querySelector('.pv-resumo')?.textContent).toContain('3');
+  });
+
+  it('cada rede mostra o endereço de encaminhamento e esconde a caixa legada vazia', async () => {
+    const { tela } = await montar();
+    const redes = tela.querySelectorAll('.pv-saude__rede');
+    expect(redes[0].textContent).toContain('notas+codigo2@previsio.com.br');
+    expect(redes[0].textContent).toContain('Caixa da rede (legado)');
+  });
+
+  it('a empresa mostra a busca na SEFAZ e o certificado vencido', async () => {
+    const { tela } = await montar();
+    const redes = tela.querySelectorAll('.pv-saude__rede');
+    const comProblema = redes[0].querySelector('.pv-saude__sefaz');
+    expect(comProblema?.querySelector('.badge')?.classList.contains('badge-danger')).toBe(true);
+    expect(comProblema?.textContent).toContain('venceu em 01/10/2026');
+    expect(comProblema?.textContent).toContain('NSU 000000000001234');
+    const emDia = redes[1].querySelector('.pv-saude__sefaz');
+    expect(emDia?.textContent).toContain('Ligada');
+    expect(emDia?.textContent).toContain('UF SP');
+    expect(emDia?.textContent).toContain('Última busca 11/11/2026');
+    expect(emDia?.textContent).toContain('Nenhuma nota nova na SEFAZ.');
   });
 
   it('Atualizar consulta a API de novo', async () => {

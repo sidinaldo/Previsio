@@ -5,7 +5,7 @@
       <div>
         <h1 class="pv-pagina__titulo">Saúde das integrações</h1>
         <p class="pv-pagina__subtitulo">
-          Caixas de e-mail, ERP e jobs de todas as redes.
+          Caixa do Previsio, busca na SEFAZ, ERP e jobs de todas as redes.
           @if (saude(); as s) {
             Atualizado às {{ s.geradoEm | date:'HH:mm' }}.
           }
@@ -32,6 +32,66 @@
           <span class="pv-saude__rotulo">Jobs com falha</span>
           <span class="pv-saude__valor">{{ jobsComProblema() }} de {{ s.jobs.length }}</span>
         </div>
+      </div>
+
+      <div class="card pv-saude__caixa-previsio">
+        <div class="pv-card__cabecalho">
+          <div>
+            <h2 class="pv-card__titulo">
+              Caixa do Previsio
+              @if (!s.caixaPrevisio.configurada) {
+                <span class="badge badge-default ml-1">Desligada</span>
+              } @else if (s.caixaPrevisio.falhando) {
+                <span class="badge badge-danger ml-1">Falhando</span>
+              } @else {
+                <span class="badge badge-success ml-1">Em dia</span>
+              }
+            </h2>
+            <p class="pv-card__descricao">
+              @if (s.caixaPrevisio.configurada) {
+                {{ s.caixaPrevisio.endereco }}: cada rede encaminha para o próprio endereço (notas+código).
+              } @else {
+                Sem CaixaPrevisio__* na configuração: as notas chegam pela SEFAZ e pelas caixas legadas.
+              }
+            </p>
+          </div>
+        </div>
+        @if (s.caixaPrevisio.configurada) {
+          <div class="card-body">
+            <dl class="pv-resumo">
+              <div>
+                <dt>Última leitura</dt>
+                <dd>
+                  @if (s.caixaPrevisio.ultimaLeituraEm) { {{ s.caixaPrevisio.ultimaLeituraEm | date:'dd/MM/yyyy HH:mm' }} } @else { Ainda não foi lida }
+                </dd>
+              </div>
+              <div>
+                <dt>Sem código de rede</dt>
+                <dd>
+                  {{ s.caixaPrevisio.emailsSemCodigo }}
+                  @if (s.caixaPrevisio.ultimoSemCodigoEm) {
+                    <span class="pv-tabela__auxiliar">último em {{ s.caixaPrevisio.ultimoSemCodigoEm | date:'dd/MM/yyyy HH:mm' }}</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>De rede parada</dt>
+                <dd>
+                  {{ s.caixaPrevisio.emailsRedeParada }}
+                  @if (s.caixaPrevisio.ultimoRedeParadaEm) {
+                    <span class="pv-tabela__auxiliar">último em {{ s.caixaPrevisio.ultimoRedeParadaEm | date:'dd/MM/yyyy HH:mm' }}</span>
+                  }
+                </dd>
+              </div>
+            </dl>
+            <p class="pv-formulario__ajuda">E-mails sem código ou de rede parada não viram nota.</p>
+            @if (s.caixaPrevisio.falhando) {
+              <div class="alert alert-danger" role="alert">
+                <span>Desde {{ s.caixaPrevisio.ultimaFalhaEm | date:'dd/MM/yyyy HH:mm' }}: {{ s.caixaPrevisio.ultimoErro }}</span>
+              </div>
+            }
+          </div>
+        }
       </div>
 
       <div class="card">
@@ -129,10 +189,21 @@
             </div>
           </div>
 
-          <div class="pv-saude__caixa" [class.pv-saude__caixa--falhando]="rede.caixa?.falhando">
+          @if (rede.enderecoNotas) {
+            <div class="pv-saude__caixa">
+              <i class="material-icons" aria-hidden="true">forward_to_inbox</i>
+              <div>
+                <span class="pv-saude__caixa-titulo">Encaminhamento</span>
+                <span class="pv-codigo-inline">{{ rede.enderecoNotas }}</span>
+              </div>
+            </div>
+          }
+
+          @if (rede.caixa) {
+          <div class="pv-saude__caixa" [class.pv-saude__caixa--falhando]="rede.caixa.falhando">
             <i class="material-icons" aria-hidden="true">mail</i>
             <div>
-              <span class="pv-saude__caixa-titulo">Caixa da rede</span>
+              <span class="pv-saude__caixa-titulo">Caixa da rede (legado)</span>
               @if (rede.caixa && rede.caixa.usuario) {
                 <span>{{ rede.caixa.usuario }}</span>
                 @if (rede.caixa.falhando) {
@@ -150,6 +221,7 @@
               }
             </div>
           </div>
+          }
 
           @if (rede.whatsApp; as whatsApp) {
             <div class="pv-saude__caixa pv-saude__whatsapp" [class.pv-saude__caixa--falhando]="whatsApp.falhando">
@@ -182,7 +254,8 @@
                     <th>Empresa</th>
                     <th>ERP</th>
                     <th>Última sincronização</th>
-                    <th>Caixa própria</th>
+                    <th>Busca na SEFAZ</th>
+                    <th>Caixa própria (legado)</th>
                     <th class="text-right">Aguardando</th>
                     <th class="text-right">Com problema</th>
                   </tr>
@@ -207,6 +280,36 @@
                       <td class="pv-numero">
                         @if (empresa.ultimaSincronizacaoEm) { {{ empresa.ultimaSincronizacaoEm | date:'dd/MM/yyyy HH:mm' }} } @else { — }
                       </td>
+                      <td class="pv-saude__sefaz">
+                        @if (!empresa.sefaz.buscaAtiva) {
+                          <span class="badge badge-default">Desligada</span>
+                        } @else if (empresa.sefaz.certificado === 'Nenhum') {
+                          <span class="badge badge-default">Sem certificado</span>
+                          <span class="pv-tabela__auxiliar">As notas chegam pelo encaminhamento</span>
+                        } @else {
+                          @if (empresa.sefaz.falhando) {
+                            <span class="badge badge-danger">Parada</span>
+                            <span class="pv-tabela__auxiliar pv-tabela__auxiliar--quebra">{{ empresa.sefaz.problemaMensagem }}</span>
+                          } @else if (empresa.sefaz.iniciada) {
+                            <span class="badge badge-success">Ligada</span>
+                          } @else {
+                            <span class="badge badge-info">Aguardando a primeira busca</span>
+                          }
+                          <span class="pv-tabela__auxiliar">
+                            @if (empresa.sefaz.certificado === 'Matriz') { Certificado de {{ empresa.sefaz.certificadoDe }} · }
+                            @if (empresa.sefaz.certificadoValidoAte) { válido até {{ empresa.sefaz.certificadoValidoAte | date:'dd/MM/yyyy' }} · }
+                            UF {{ empresa.sefaz.uf || '—' }}
+                          </span>
+                          @if (empresa.sefaz.ultimaBuscaEm) {
+                            <span class="pv-tabela__auxiliar">
+                              Última busca {{ empresa.sefaz.ultimaBuscaEm | date:'dd/MM/yyyy HH:mm' }} · NSU {{ empresa.sefaz.ultimoNsu }}
+                            </span>
+                          }
+                          @if (empresa.sefaz.situacao && !empresa.sefaz.falhando) {
+                            <span class="pv-tabela__auxiliar pv-tabela__auxiliar--quebra">{{ empresa.sefaz.situacao }}</span>
+                          }
+                        }
+                      </td>
                       <td>
                         @if (empresa.caixa; as caixa) {
                           {{ caixa.usuario }}
@@ -219,7 +322,7 @@
                             <span class="pv-tabela__auxiliar">Ainda não foi lida</span>
                           }
                         } @else {
-                          <span class="pv-tabela__auxiliar">Usa a da rede</span>
+                          <span class="pv-tabela__auxiliar">—</span>
                         }
                       </td>
                       <td class="text-right pv-numero">{{ empresa.notasAguardando }}</td>

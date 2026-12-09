@@ -52,7 +52,9 @@ export class EmpresasComponent {
   readonly ehAdmin = this.sessao.ehAdmin;
 
   // Caixa da rede, mostrada na coluna E-mail das empresas sem caixa própria
+  // Endereço de encaminhamento da rede; sem ele, a caixa própria da rede (legado)
   readonly emailRede = signal('');
+  readonly emailRedeEncaminhamento = signal(false);
   readonly empresas = signal<Empresa[]>([]);
 
   // Paginação da tabela (a API devolve a lista inteira)
@@ -163,7 +165,10 @@ export class EmpresasComponent {
       return;
     }
     this.previsio.obterCliente(clienteId).subscribe({
-      next: cliente => this.emailRede.set(cliente.imapUsuario),
+      next: cliente => {
+        this.emailRede.set(cliente.enderecoNotas || cliente.imapUsuario);
+        this.emailRedeEncaminhamento.set(!!cliente.enderecoNotas);
+      },
       // Sem o e-mail da rede a coluna mostra só "Caixa da rede"
       error: () => this.emailRede.set('')
     });

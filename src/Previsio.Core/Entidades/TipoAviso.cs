@@ -20,5 +20,9 @@ public enum TipoAviso
 
     // No último dia com envio, o WhatsApp falhou com todos os destinatários (número bloqueado
     // ou desconectado). Os alertas continuam indo por e-mail.
-    WhatsAppFalhando = 4
+    WhatsAppFalhando = 4,
+
+    // A busca na SEFAZ da empresa não roda ou foi recusada: certificado vencido ou que não abre,
+    // falta a UF, consulta recusada ou a SEFAZ pausou o CNPJ por 1 hora (656)
+    SefazFalhando = 5
 }
