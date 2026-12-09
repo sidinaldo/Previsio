@@ -137,7 +137,7 @@ public class BuscaCompletaSefazService
         }
         if (!UfIbge.Valida(uf))
         {
-            Concluir(empresa, agora, "Falta a UF da empresa para consultar a SEFAZ.");
+            Concluir(empresa, agora, "Falta a UF da empresa para consultar a SEFAZ.", ProblemaSefaz.SemUf);
             return;
         }
         if (!certificados.ContainsKey(dono.Id))
@@ -147,12 +147,12 @@ public class BuscaCompletaSefazService
         X509Certificate2? certificado = certificados[dono.Id];
         if (certificado == null)
         {
-            Concluir(empresa, agora, "O certificado de " + dono.Nome + " não abre (senha ou arquivo). Envie de novo.");
+            Concluir(empresa, agora, "O certificado de " + dono.Nome + " não abre (senha ou arquivo). Envie de novo.", ProblemaSefaz.CertificadoNaoAbre);
             return;
         }
         if (certificado.NotAfter.ToUniversalTime() < agora)
         {
-            Concluir(empresa, agora, "O certificado de " + dono.Nome + " venceu em " + certificado.NotAfter.ToString("dd/MM/yyyy") + ".");
+            Concluir(empresa, agora, "O certificado de " + dono.Nome + " venceu em " + certificado.NotAfter.ToString("dd/MM/yyyy") + ".", ProblemaSefaz.CertificadoVencido);
             return;
         }
 
@@ -168,7 +168,7 @@ public class BuscaCompletaSefazService
         catch (HttpRequestException erro)
         {
             _logger.LogWarning(erro, "Empresa {EmpresaId}: sem conexão com a SEFAZ", empresa.Id);
-            Concluir(empresa, agora, "Sem conexão com a SEFAZ: " + erro.Message);
+            Concluir(empresa, agora, "Sem conexão com a SEFAZ: " + erro.Message, ProblemaSefaz.SemConexao);
         }
         catch (TaskCanceledException erro)
         {
@@ -177,7 +177,7 @@ public class BuscaCompletaSefazService
                 throw;
             }
             _logger.LogWarning(erro, "Empresa {EmpresaId}: a SEFAZ não respondeu a tempo", empresa.Id);
-            Concluir(empresa, agora, "A SEFAZ não respondeu a tempo. Tento de novo na próxima busca.");
+            Concluir(empresa, agora, "A SEFAZ não respondeu a tempo. Tento de novo na próxima busca.", ProblemaSefaz.SemConexao);
         }
     }
 
@@ -192,7 +192,7 @@ public class BuscaCompletaSefazService
         }
         if (!retorno.DocumentoLocalizado && !retorno.NenhumDocumento)
         {
-            Concluir(empresa, agora, "A SEFAZ recusou a consulta: " + retorno.Descricao);
+            Concluir(empresa, agora, "A SEFAZ recusou a consulta: " + retorno.Descricao, ProblemaSefaz.Recusada);
             return;
         }
         string inicio = retorno.MaximoNsu;
@@ -231,7 +231,7 @@ public class BuscaCompletaSefazService
             }
             if (!retorno.DocumentoLocalizado)
             {
-                Concluir(empresa, agora, "A SEFAZ recusou a consulta: " + retorno.Descricao);
+                Concluir(empresa, agora, "A SEFAZ recusou a consulta: " + retorno.Descricao, ProblemaSefaz.Recusada);
                 return;
             }
 
@@ -375,11 +375,13 @@ public class BuscaCompletaSefazService
         }
     }
 
-    private void Concluir(Empresa empresa, DateTime agora, string situacao)
+    // "problema" nulo = a busca deu certo (o aviso de SEFAZ some sozinho)
+    private void Concluir(Empresa empresa, DateTime agora, string situacao, string? problema = null)
     {
         empresa.SefazUltimaBuscaEm = agora;
         empresa.SefazProximaBuscaEm = agora.AddMinutes(_opcoes.IntervaloMinutosValido());
         empresa.SefazSituacao = Limitar(situacao);
+        empresa.SefazProblema = problema;
     }
 
     // 656 (consumo indevido): a SEFAZ bloqueou o CNPJ por 1 hora
@@ -394,6 +396,7 @@ public class BuscaCompletaSefazService
         empresa.SefazUltimaBuscaEm = agora;
         empresa.SefazProximaBuscaEm = proxima;
         empresa.SefazSituacao = "A SEFAZ pediu para esperar 1 hora (consumo indevido); a busca continua depois.";
+        empresa.SefazProblema = ProblemaSefaz.Pausada;
     }
 
     private static string Limitar(string texto)

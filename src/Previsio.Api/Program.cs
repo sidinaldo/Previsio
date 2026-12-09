@@ -78,6 +78,9 @@ builder.Services.Configure<BuscaSefazOptions>(builder.Configuration.GetSection(B
 builder.Services.Configure<AlertaVencimentosOptions>(builder.Configuration.GetSection(AlertaVencimentosOptions.Secao));
 builder.Services.Configure<LeituraEmailOptions>(builder.Configuration.GetSection(LeituraEmailOptions.Secao));
 builder.Services.Configure<CobrancaOptions>(builder.Configuration.GetSection(CobrancaOptions.Secao));
+// Caixa única do Previsio para o encaminhamento das notas (CaixaPrevisio__*; vazia = desligada)
+builder.Services.Configure<Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions>(
+    builder.Configuration.GetSection(Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions.Secao));
 builder.Services.AddSingleton(new AmbienteAplicacao(builder.Environment.IsDevelopment()));
 builder.Services.AddSingleton(TimeProvider.System);
 

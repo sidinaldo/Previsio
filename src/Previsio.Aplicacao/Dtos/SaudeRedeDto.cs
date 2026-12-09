@@ -10,7 +10,10 @@ public class SaudeRedeDto
     // Tem aviso aberto (os mesmos do sininho)
     public bool Atencao { get; set; }
     public int AvisosAbertos { get; set; }
+    // Caixa LEGADA da rede, por IMAP; nula quando a rede não configurou
     public SaudeCaixaDto? Caixa { get; set; }
+    // Endereço de encaminhamento da rede na caixa do Previsio; nulo com a caixa desligada
+    public string? EnderecoNotas { get; set; }
     // Nulo quando a rede não usa WhatsApp (alerta e resumo desligados)
     public SaudeWhatsAppDto? WhatsApp { get; set; }
     public int NotasAguardando { get; set; }

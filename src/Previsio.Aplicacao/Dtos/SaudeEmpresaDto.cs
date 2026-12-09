@@ -9,8 +9,10 @@ public class SaudeEmpresaDto
     // Validade do token de acesso; o Previsio renova sozinho antes de vencer
     public DateTime? TokenValidoAte { get; set; }
     public DateTime? UltimaSincronizacaoEm { get; set; }
-    // Só para empresa com caixa de e-mail própria
+    // Só para empresa com caixa de e-mail própria (LEGADO, por IMAP)
     public SaudeCaixaDto? Caixa { get; set; }
+    // Busca completa na SEFAZ: certificado, UF, último NSU, última busca e situação
+    public SaudeSefazDto Sefaz { get; set; } = new SaudeSefazDto();
     public int NotasAguardando { get; set; }
     public int NotasComProblema { get; set; }
     public int AvisosAbertos { get; set; }

@@ -124,11 +124,8 @@ export class ClienteDetalheComponent {
       this.erro.set('Informe o nome do cliente.');
       return;
     }
-    if (host === '' || usuario === '') {
-      this.erro.set('Informe o servidor e o e-mail da caixa dedicada.');
-      return;
-    }
-    if (!Number.isInteger(porta) || porta < 1 || porta > 65535) {
+    // A caixa própria é legado e opcional; a regra (servidor e e-mail juntos) fica na API
+    if (usuario !== '' && (!Number.isInteger(porta) || porta < 1 || porta > 65535)) {
       this.erro.set('Informe uma porta entre 1 e 65535 (no Gmail, 993).');
       return;
     }

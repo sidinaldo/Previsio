@@ -1,0 +1,22 @@
+namespace Previsio.Aplicacao.Dtos;
+
+/// <summary>
+/// A caixa única do Previsio (encaminhamento): se está ligada, quando foi lida e o que chegou sem rede.
+/// </summary>
+public class SaudeCaixaPrevisioDto
+{
+    // Sem CaixaPrevisio:* na configuração a caixa fica desligada (as notas chegam pela SEFAZ e caixas legadas)
+    public bool Configurada { get; set; }
+    // Endereço base (notas@...); cada rede usa notas+código@...
+    public string Endereco { get; set; } = "";
+    public DateTime? UltimaLeituraEm { get; set; }
+    public DateTime? UltimaFalhaEm { get; set; }
+    public string? UltimoErro { get; set; }
+    public bool Falhando { get; set; }
+    // E-mails sem código de rede válido no endereço: não viraram nota
+    public int EmailsSemCodigo { get; set; }
+    public DateTime? UltimoSemCodigoEm { get; set; }
+    // E-mails de rede desativada, com o teste encerrado ou bloqueada pela cobrança: não viraram nota
+    public int EmailsRedeParada { get; set; }
+    public DateTime? UltimoRedeParadaEm { get; set; }
+}

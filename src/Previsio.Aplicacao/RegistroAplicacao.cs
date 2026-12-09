@@ -47,6 +47,7 @@ public static class RegistroAplicacao
         // Clientes, empresas, usuários e acesso
         // Jobs: uma rede por vez, cada uma no escopo do filtro global
         servicos.AddScoped<Comum.ExecutorPorRede>();
+        servicos.AddScoped<LeituraEmail.CaixaPrevisioService>();
         servicos.AddScoped<ClientesService>();
         // Planos, assinatura no gateway, faturas e bloqueio por cobrança
         servicos.AddScoped<Cobranca.PlanosService>();

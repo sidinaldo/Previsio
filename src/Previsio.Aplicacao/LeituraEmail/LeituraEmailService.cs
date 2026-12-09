@@ -189,32 +189,10 @@ public class LeituraEmailService
                 EmailRecebido email = await sessao.ObterAsync(uid, cancelamento);
                 origem = AnaliseEmail.Origem(email);
 
-                List<AnexoXml> xmls = AnaliseEmail.ExtrairXmls(email);
-                if (xmls.Count == 0)
-                {
-                    soPdf += await TratarSemXmlAsync(caixaParaLer, email, cancelamento);
-                }
-
-                foreach (AnexoXml anexo in xmls)
-                {
-                    NotaFiscalXml? nota = _leitor.Ler(anexo.Conteudo);
-                    if (nota == null)
-                    {
-                        _falhas.Adicionar(FabricaFalha.DoXml(cliente.Id, caixaParaLer.EmpresaId, dados, anexo.Nome, origem));
-                        await _falhas.SalvarAsync(cancelamento);
-                        continue;
-                    }
-
-                    ResultadoRegistro resultado = await _registro.RegistrarAsync(cliente.Id, nota, origem, caixaParaLer.EmpresaId, cancelamento);
-                    if (resultado == ResultadoRegistro.Registrada)
-                    {
-                        registradas++;
-                    }
-                    else
-                    {
-                        duplicadas++;
-                    }
-                }
+                ContagemEmail contagem = await ProcessarAsync(caixaParaLer, email, FabricaFalha.EnderecoImap(dados), cancelamento);
+                registradas += contagem.Registradas;
+                duplicadas += contagem.Duplicadas;
+                soPdf += contagem.SoPdf;
 
                 // Só avança depois de registrar, para não perder nota se der erro no meio
                 dados.ImapUltimoUid = uid;
@@ -247,6 +225,61 @@ public class LeituraEmailService
         _logger.LogInformation(
             "Caixa da {Caixa}: {Processadas} e-mails lidos, {Registradas} notas novas, {Duplicadas} já existentes, {SoPdf} só em PDF",
             caixaParaLer.Descricao, processadas, registradas, duplicadas, soPdf);
+    }
+
+    /// <summary>
+    /// Um e-mail que chegou na caixa única do Previsio com o código desta rede (o escopo já está na rede).
+    /// Passa pelo mesmo caminho das caixas legadas: XML registrado pela chave de acesso (a segunda via só
+    /// conta como duplicada), nota só em PDF vira pendência, o resto com anexo vai para "E-mails ignorados".
+    /// </summary>
+    public async Task<ContagemEmail> ProcessarEncaminhadoAsync(
+        int clienteId, EmailRecebido email, string enderecoCaixa, CancellationToken cancelamento)
+    {
+        Cliente? cliente = await _clientes.Consultar()
+            .Include(c => c.Empresas)
+            .FirstOrDefaultAsync(c => c.Id == clienteId, cancelamento);
+        if (cliente == null)
+        {
+            return new ContagemEmail();
+        }
+        return await ProcessarAsync(new CaixaParaLer(cliente, null), email, enderecoCaixa, cancelamento);
+    }
+
+    // As notas de um e-mail: cada XML vai para a empresa da rede pelo CNPJ do destinatário
+    private async Task<ContagemEmail> ProcessarAsync(
+        CaixaParaLer caixaParaLer, EmailRecebido email, string enderecoCaixa, CancellationToken cancelamento)
+    {
+        var contagem = new ContagemEmail();
+        int clienteId = caixaParaLer.Rede.Id;
+        string origem = AnaliseEmail.Origem(email);
+
+        List<AnexoXml> xmls = AnaliseEmail.ExtrairXmls(email);
+        if (xmls.Count == 0)
+        {
+            contagem.SoPdf += await TratarSemXmlAsync(caixaParaLer, email, cancelamento);
+        }
+
+        foreach (AnexoXml anexo in xmls)
+        {
+            NotaFiscalXml? nota = _leitor.Ler(anexo.Conteudo);
+            if (nota == null)
+            {
+                _falhas.Adicionar(FabricaFalha.DoXml(clienteId, caixaParaLer.EmpresaId, enderecoCaixa, anexo.Nome, origem));
+                await _falhas.SalvarAsync(cancelamento);
+                continue;
+            }
+
+            ResultadoRegistro resultado = await _registro.RegistrarAsync(clienteId, nota, origem, caixaParaLer.EmpresaId, cancelamento);
+            if (resultado == ResultadoRegistro.Registrada)
+            {
+                contagem.Registradas++;
+            }
+            else
+            {
+                contagem.Duplicadas++;
+            }
+        }
+        return contagem;
     }
 
     /// <summary>

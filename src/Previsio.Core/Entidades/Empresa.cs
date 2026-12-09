@@ -16,7 +16,8 @@ public class Empresa : ICaixaEmail
     public string Nome { get; set; } = "";
     public string Cnpj { get; set; } = "";
 
-    // Caixa de e-mail própria da empresa (opcional). Vazia: as notas dela chegam pela caixa da rede.
+    // LEGADO e opcional: caixa de e-mail própria da empresa lida por IMAP. Vazia: as notas dela chegam
+    // pela SEFAZ, pela caixa do Previsio ou pela caixa legada da rede.
     // Com caixa própria, as duas são lidas; a nota vai para a empresa pelo CNPJ do destinatário.
     public string ImapHost { get; set; } = "";
     public int ImapPorta { get; set; } = 993;
@@ -75,6 +76,8 @@ public class Empresa : ICaixaEmail
     public DateTime? SefazUltimaBuscaEm { get; set; }
     // Resultado da última busca, para a tela ("3 notas novas", "certificado vencido"...)
     public string? SefazSituacao { get; set; }
+    // O que impediu a última busca (ProblemaSefaz); nulo = a última busca deu certo
+    public string? SefazProblema { get; set; }
 
     public bool Ativo { get; set; } = true;
 

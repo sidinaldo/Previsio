@@ -4,12 +4,12 @@
     <div class="pv-pagina__cabecalho">
       <div>
         <h1 class="pv-pagina__titulo">Clientes</h1>
-        <p class="pv-pagina__subtitulo">Cada cliente é uma rede, com a própria caixa de e-mail e as suas empresas</p>
+        <p class="pv-pagina__subtitulo">Cada cliente é uma rede, com o endereço de encaminhamento e as suas empresas</p>
       </div>
       <div class="pv-pagina__acoes">
         @if (!mostrarFormulario()) {
           <button type="button" class="btn btn-secundario" (click)="abrirNovo()"
-                  title="Só a rede e a caixa de e-mail, sem o passo a passo">
+                  title="Só a rede, sem o passo a passo">
             <i class="material-icons" aria-hidden="true">add</i> Cadastro rápido
           </button>
         }
@@ -49,7 +49,12 @@
             </div>
           </div>
 
-          <h3 class="pv-formulario__secao">Caixa de e-mail dedicada (onde chegam as notas)</h3>
+          <p class="pv-formulario__ajuda">
+            As notas chegam pela SEFAZ (com o certificado A1 de cada empresa) e pelo encaminhamento para o
+            endereço da rede na caixa do Previsio. Não é preciso informar senha de e-mail.
+          </p>
+          <details class="pv-opcional" [open]="imapUsuario() !== ''">
+          <summary>Caixa de e-mail própria da rede (legado, opcional)</summary>
           <app-provedor-email [(host)]="imapHost" [(porta)]="imapPorta" [(ssl)]="imapSsl" prefixo="cliente" />
           <div class="pv-formulario__linha">
             <div class="form-group pv-formulario__campo">
@@ -87,6 +92,7 @@
                      [(ngModel)]="imapSenha">
             </div>
           </div>
+          </details>
           @if (!editando()) {
           <div class="form-check pv-teste-gratis">
             <label class="form-check-label">
@@ -137,7 +143,7 @@
             <thead>
               <tr>
                 <th pvColuna="nome" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">Cliente</th>
-                <th pvColuna="email" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">Caixa de e-mail</th>
+                <th pvColuna="email" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">Notas por e-mail</th>
                 <th pvColuna="contrato" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">Contrato</th>
                 <th pvColuna="situacao" [ordenacao]="ordenacao()" (ordenar)="ordenarPor($event)">Situação</th>
                 <th class="text-right">Ações</th>
@@ -162,10 +168,13 @@
                     }
                   </td>
                   <td>
+                    @if (cliente.enderecoNotas) {
+                      <span class="pv-codigo-inline">{{ cliente.enderecoNotas }}</span>
+                    }
                     @if (cliente.imapUsuario) {
-                      {{ cliente.imapUsuario }}
-                      <span class="pv-tabela__auxiliar">{{ cliente.imapHost }}</span>
-                    } @else {
+                      <span class="pv-tabela__auxiliar">Caixa própria (legado): {{ cliente.imapUsuario }}</span>
+                    }
+                    @if (!cliente.enderecoNotas && !cliente.imapUsuario) {
                       —
                     }
                   </td>

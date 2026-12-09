@@ -2,7 +2,10 @@
   <div class="pv-card__cabecalho">
     <div>
       <h2 class="pv-card__titulo">2. Empresas da rede</h2>
-      <p class="pv-card__descricao">Uma por CNPJ. As notas vão para a empresa pelo CNPJ do destinatário no XML</p>
+      <p class="pv-card__descricao">
+        Uma por CNPJ, com o certificado A1: com ele as notas emitidas para o CNPJ chegam pela SEFAZ.
+        As notas vão para a empresa pelo CNPJ do destinatário no XML
+      </p>
     </div>
   </div>
 
@@ -14,7 +17,7 @@
             <th scope="col">Empresa</th>
             <th scope="col">CNPJ</th>
             <th scope="col">Aplicativo Bling</th>
-            <th scope="col">E-mail</th>
+            <th scope="col">Certificado A1</th>
           </tr>
         </thead>
         <tbody>
@@ -29,10 +32,13 @@
               <td class="pv-numero">{{ formatarCnpj(empresa.cnpj) }}</td>
               <td>{{ origens[empresa.origemAplicativoErp] }}</td>
               <td>
-                @if (empresa.emailProprio) {
-                  {{ empresa.imapUsuario }}
+                @if (empresa.certificadoCadastrado) {
+                  Válido até {{ empresa.certificadoValidoAte | date:'dd/MM/yyyy' }} · UF {{ empresa.uf }}
                 } @else {
-                  Caixa da rede
+                  <button type="button" class="btn btn-link btn-sm" (click)="enviarCertificado(empresa)">Enviar certificado</button>
+                }
+                @if (empresa.emailProprio) {
+                  <span class="pv-tabela__auxiliar">Caixa legada: {{ empresa.imapUsuario }}</span>
                 }
               </td>
             </tr>
@@ -41,6 +47,18 @@
       </table>
     </div>
     <app-paginacao [total]="empresas().length" [(pagina)]="pagina" [(tamanho)]="tamanhoPagina" />
+  }
+
+  @if (certificadoDe(); as e) {
+    <div class="card-body pv-implantacao__certificado">
+      <h3 class="pv-formulario__secao">Certificado A1 de {{ e.nome }}</h3>
+      <p class="pv-formulario__ajuda">
+        Arquivo .pfx, senha e UF da empresa. Com ele o Previsio busca na SEFAZ as notas emitidas para este CNPJ
+        (da primeira busca em diante; o histórico fica de fora). O certificado da matriz vale para as filiais com a mesma raiz de CNPJ.
+      </p>
+      <app-certificado-empresa [empresa]="e" (alterada)="aoEnviarCertificado($event)" />
+      <button type="button" class="btn btn-link" (click)="pularCertificado()">Pular e enviar depois</button>
+    </div>
   }
 
   <form (ngSubmit)="cadastrar()">
@@ -96,9 +114,10 @@
       </details>
 
       <details class="pv-opcional">
-        <summary>Caixa de e-mail própria desta empresa (opcional)</summary>
+        <summary>Caixa de e-mail própria desta empresa (legado, opcional)</summary>
         <p class="pv-formulario__ajuda">
-          Se esta loja recebe notas num e-mail só dela. O Previsio lê as duas caixas: a da rede e esta.
+          Só para quem já lia por IMAP um e-mail desta loja. Empresa nova não precisa: as notas chegam pela SEFAZ e
+          pelo endereço de encaminhamento da rede.
         </p>
         <app-provedor-email [(host)]="imapHost" [(porta)]="imapPorta" [(ssl)]="imapSsl" [destino]="cliente().imapUsuario" prefixo="implantacao-empresa" />
         <div class="row">

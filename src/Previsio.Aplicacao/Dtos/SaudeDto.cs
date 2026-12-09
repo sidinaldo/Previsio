@@ -9,4 +9,5 @@ public class SaudeDto
     public int RedesComAtencao { get; set; }
     public List<SaudeJobDto> Jobs { get; set; } = new List<SaudeJobDto>();
     public List<SaudeRedeDto> Redes { get; set; } = new List<SaudeRedeDto>();
+    public SaudeCaixaPrevisioDto CaixaPrevisio { get; set; } = new SaudeCaixaPrevisioDto();
 }

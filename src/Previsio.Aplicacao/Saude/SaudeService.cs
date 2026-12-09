@@ -24,6 +24,7 @@ public class SaudeService
         new string[] { "avisos", "Avisos" },
         new string[] { "sincronizacao", "Sincronização das contas do Bling" },
         new string[] { "busca-xml-sefaz", "XML na SEFAZ (notas só em PDF)" },
+        new string[] { "busca-completa-sefaz", "Busca completa na SEFAZ" },
         new string[] { "resumo-semanal", "Resumo por e-mail" },
         new string[] { "alerta-vencimentos", "Alerta de vencimentos (hoje e amanhã)" },
         new string[] { "alerta-whatsapp", "Alerta de vencimentos por WhatsApp" },
@@ -37,7 +38,10 @@ public class SaudeService
     private readonly AvisosService _avisos;
     private readonly IAgendaJobs _agenda;
     private readonly TimeProvider _relogio;
+    private readonly IRepositorio<CaixaPrevisio>? _caixaPrevisio;
+    private readonly LeituraEmail.CaixaPrevisioOptions _opcoesCaixa;
 
+    // "caixaPrevisio" e "opcoesCaixa" opcionais para os testes antigos
     public SaudeService(
         IRepositorio<Cliente> clientes,
         IRepositorio<Aviso> registrosAviso,
@@ -45,8 +49,19 @@ public class SaudeService
         IRepositorio<EnvioWhatsApp> enviosWhatsApp,
         AvisosService avisos,
         IAgendaJobs agenda,
-        TimeProvider relogio)
+        TimeProvider relogio,
+        IRepositorio<CaixaPrevisio>? caixaPrevisio = null,
+        Microsoft.Extensions.Options.IOptions<LeituraEmail.CaixaPrevisioOptions>? opcoesCaixa = null)
     {
+        _caixaPrevisio = caixaPrevisio;
+        if (opcoesCaixa != null)
+        {
+            _opcoesCaixa = opcoesCaixa.Value;
+        }
+        else
+        {
+            _opcoesCaixa = new LeituraEmail.CaixaPrevisioOptions();
+        }
         _clientes = clientes;
         _registrosAviso = registrosAviso;
         _notas = notas;
@@ -64,6 +79,7 @@ public class SaudeService
         var saude = new SaudeDto();
         saude.GeradoEm = _relogio.GetUtcNow().UtcDateTime;
         saude.Jobs = Jobs();
+        saude.CaixaPrevisio = await CaixaPrevisioAsync(cancelamento);
 
         List<Cliente> clientes = await _clientes.ConsultarSomenteLeitura()
             .Include(c => c.Empresas)
@@ -99,7 +115,11 @@ public class SaudeService
             }
             rede.AvisosAbertos = avisos.Count(a => a.ClienteId == cliente.Id);
             rede.Atencao = rede.AvisosAbertos > 0;
-            rede.Caixa = Caixa(cliente);
+            if (cliente.ImapHost.Trim() != "" && cliente.ImapUsuario.Trim() != "")
+            {
+                rede.Caixa = Caixa(cliente);
+            }
+            rede.EnderecoNotas = _opcoesCaixa.EnderecoDaRede(cliente.CodigoEncaminhamento);
             if (SituacaoWhatsAppRede.Ligado(cliente))
             {
                 rede.WhatsApp = WhatsApp(enviosWhatsApp.Where(e => e.ClienteId == cliente.Id).ToList());
@@ -129,6 +149,7 @@ public class SaudeService
                 {
                     item.Caixa = Caixa(empresa);
                 }
+                item.Sefaz = Sefaz(empresa, cliente.Empresas.ToList(), saude.GeradoEm);
                 var daEmpresa = daRede.Where(c => c.EmpresaId == empresa.Id).ToList();
                 item.NotasAguardando = daEmpresa.Where(c => c.Status == StatusNota.Recebida).Sum(c => c.Quantidade);
                 item.NotasComProblema = daEmpresa.Where(c => StatusComProblema.Todos.Contains(c.Status)).Sum(c => c.Quantidade);
@@ -226,6 +247,76 @@ public class SaudeService
         {
             dto.UltimaFalhaEm = situacao.UltimaFalhaEm;
             dto.UltimoErro = situacao.UltimoErro;
+        }
+        return dto;
+    }
+
+    private async Task<SaudeCaixaPrevisioDto> CaixaPrevisioAsync(CancellationToken cancelamento)
+    {
+        var dto = new SaudeCaixaPrevisioDto();
+        dto.Configurada = _opcoesCaixa.Configurada;
+        dto.Endereco = _opcoesCaixa.Endereco.Trim();
+        if (_caixaPrevisio == null)
+        {
+            return dto;
+        }
+        CaixaPrevisio? controle = await _caixaPrevisio.ConsultarSomenteLeitura()
+            .FirstOrDefaultAsync(c => c.Id == CaixaPrevisio.IdUnico, cancelamento);
+        if (controle == null)
+        {
+            return dto;
+        }
+        dto.UltimaLeituraEm = controle.UltimaConexaoEm;
+        dto.UltimaFalhaEm = controle.UltimaFalhaConexaoEm;
+        if (controle.UltimaFalhaConexaoEm.HasValue)
+        {
+            if (!controle.UltimaConexaoEm.HasValue || controle.UltimaFalhaConexaoEm.Value > controle.UltimaConexaoEm.Value)
+            {
+                dto.Falhando = true;
+                dto.UltimoErro = controle.UltimoErroConexao;
+            }
+        }
+        dto.EmailsSemCodigo = controle.EmailsSemCodigo;
+        dto.UltimoSemCodigoEm = controle.UltimoSemCodigoEm;
+        dto.EmailsRedeParada = controle.EmailsRedeParada;
+        dto.UltimoRedeParadaEm = controle.UltimoRedeParadaEm;
+        return dto;
+    }
+
+    public static SaudeSefazDto Sefaz(Empresa empresa, List<Empresa> daRede, DateTime agoraUtc)
+    {
+        var dto = new SaudeSefazDto();
+        dto.BuscaAtiva = empresa.SefazBuscaAtiva;
+        Empresa? dono = BuscaSefaz.BuscaCompletaSefazService.DonoDoCertificado(empresa, daRede);
+        if (dono != null)
+        {
+            if (dono.Id == empresa.Id)
+            {
+                dto.Certificado = "Proprio";
+            }
+            else
+            {
+                dto.Certificado = "Matriz";
+            }
+            dto.CertificadoDe = dono.Nome;
+            dto.CertificadoValidoAte = dono.CertificadoValidoAte;
+        }
+        dto.Uf = empresa.Uf;
+        if (string.IsNullOrWhiteSpace(dto.Uf) && dono != null)
+        {
+            dto.Uf = dono.Uf;
+        }
+        dto.Iniciada = empresa.SefazUltimoNsu != null;
+        dto.UltimoNsu = empresa.SefazUltimoNsu;
+        dto.UltimaBuscaEm = empresa.SefazUltimaBuscaEm;
+        dto.ProximaBuscaEm = empresa.SefazProximaBuscaEm;
+        dto.Situacao = empresa.SefazSituacao;
+        BuscaSefaz.ProblemaSefazAtual? problema = BuscaSefaz.DiagnosticoSefaz.Problema(empresa, daRede, agoraUtc);
+        if (problema != null)
+        {
+            dto.Problema = problema.Codigo;
+            dto.ProblemaMensagem = problema.Mensagem;
+            dto.Falhando = true;
         }
         return dto;
     }

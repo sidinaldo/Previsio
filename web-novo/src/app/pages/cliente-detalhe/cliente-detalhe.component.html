@@ -15,7 +15,7 @@
               <span class="badge badge-default align-middle ml-1">Inativo</span>
             }
           </h1>
-          <p class="pv-pagina__subtitulo">Dados da rede e da caixa de e-mail onde chegam as notas</p>
+          <p class="pv-pagina__subtitulo">Dados da rede e de onde chegam as notas</p>
         </div>
         <a class="btn btn-secundario" [routerLink]="['/pages/implantacao', atual.id]">
           <i class="material-icons" aria-hidden="true">checklist</i> Continuar implantação
@@ -52,7 +52,14 @@
               </div>
             </div>
 
-            <h3 class="pv-formulario__secao">Caixa de e-mail dedicada (onde chegam as notas)</h3>
+            <h3 class="pv-formulario__secao">Notas por e-mail</h3>
+            @if (cliente()?.enderecoNotas; as endereco) {
+              <p class="pv-formulario__ajuda">
+                Encaminhe as NF-e (XML) para <span class="pv-codigo-inline">{{ endereco }}</span>.
+                A nota vai para a empresa pelo CNPJ do destinatário. Sem senha e sem configurar IMAP.
+              </p>
+            }
+            <h3 class="pv-formulario__secao">Caixa de e-mail própria da rede (legado, opcional)</h3>
             <div class="row">
               <div class="col-md-4">
                 <div class="form-group bmd-form-group">
@@ -90,6 +97,7 @@
               </label>
             </div>
             <p class="pv-formulario__ajuda">
+              Deixe em branco para não usar. Quem já usa continua lendo por aqui, sem reconfigurar.
               Empresas com e-mail próprio continuam recebendo notas por esta caixa também.
               A nota vai para a empresa pelo CNPJ do destinatário.
             </p>

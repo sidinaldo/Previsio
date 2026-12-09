@@ -9,9 +9,9 @@ import { PrevisioService } from '../../core/previsio.service';
 import { CarregandoDirective } from '../../shared/carregando.directive';
 
 /**
- * Etapa 1: nome da rede e a caixa de e-mail dedicada onde chegam as notas.
- * A rede só é cadastrada depois que o teste da caixa passar com os dados digitados.
- * Com a rede já cadastrada, mostra o resumo e permite testar a caixa com a senha gravada.
+ * Etapa 1: o nome da rede. As notas chegam pela SEFAZ (certificado A1 de cada empresa, na próxima
+ * etapa) e pelo endereço de encaminhamento que a rede ganha no cadastro; nenhuma senha de e-mail do
+ * cliente é pedida. A caixa própria por IMAP é LEGADO e opcional: só se for preenchida precisa do teste.
  */
 import { ProvedorEmailComponent } from '../../shared/provedor-email/provedor-email.component';
 @Component({
@@ -52,6 +52,11 @@ export class EtapaRedeComponent {
     this.imapUsuario().trim().toLowerCase(),
     this.imapSenha()
   ].join('|'));
+
+  // Caixa legada: só conta como preenchida com o e-mail ou a senha (o servidor já vem sugerido)
+  readonly usaCaixaLegada = computed(() => this.imapUsuario().trim() !== '' || this.imapSenha().trim() !== '');
+
+  readonly podeCadastrar = computed(() => !this.usaCaixaLegada() || this.testeValido());
 
   readonly testeValido = computed(() => {
     const teste = this.teste();
@@ -108,12 +113,14 @@ export class EtapaRedeComponent {
       this.erro.set('Informe o nome da rede.');
       return;
     }
-    if (!this.caixaPreenchida()) {
-      return;
-    }
-    if (!this.testeValido()) {
-      this.erro.set('Teste a caixa de e-mail antes de continuar.');
-      return;
+    if (this.usaCaixaLegada()) {
+      if (!this.caixaPreenchida()) {
+        return;
+      }
+      if (!this.testeValido()) {
+        this.erro.set('Teste a caixa de e-mail legada antes de continuar, ou deixe os campos dela vazios.');
+        return;
+      }
     }
 
     const clientId = this.clientId().trim();
@@ -125,13 +132,20 @@ export class EtapaRedeComponent {
 
     const dados: NovoCliente = {
       nome: nome,
-      imapHost: this.imapHost().trim(),
-      imapPorta: Number(this.imapPorta()),
-      imapSsl: this.imapSsl(),
-      imapUsuario: this.imapUsuario().trim(),
-      imapSenha: this.imapSenha(),
+      imapHost: '',
+      imapPorta: 993,
+      imapSsl: true,
+      imapUsuario: '',
+      imapSenha: '',
       emTeste: this.emTeste()
     };
+    if (this.usaCaixaLegada()) {
+      dados.imapHost = this.imapHost().trim();
+      dados.imapPorta = Number(this.imapPorta());
+      dados.imapSsl = this.imapSsl();
+      dados.imapUsuario = this.imapUsuario().trim();
+      dados.imapSenha = this.imapSenha();
+    }
     if (clientId !== '') {
       dados.erpClientId = clientId;
       dados.erpClientSecret = clientSecret;
@@ -151,7 +165,7 @@ export class EtapaRedeComponent {
   private caixaPreenchida(): boolean {
     const porta = Number(this.imapPorta());
     if (this.imapHost().trim() === '' || this.imapUsuario().trim() === '' || this.imapSenha().trim() === '') {
-      this.erro.set('Informe o servidor, o e-mail e a senha de app da caixa dedicada.');
+      this.erro.set('Informe o servidor, o e-mail e a senha de app da caixa legada, ou deixe os três vazios.');
       return false;
     }
     if (!Number.isInteger(porta) || porta < 1 || porta > 65535) {

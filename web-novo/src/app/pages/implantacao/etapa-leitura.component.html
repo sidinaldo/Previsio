@@ -2,14 +2,19 @@
   <div class="pv-card__cabecalho">
     <div>
       <h2 class="pv-card__titulo">5. Primeira leitura</h2>
-      <p class="pv-card__descricao">Lê a caixa de e-mail agora e lança as parcelas no {{ erp() }}, sem esperar o agendamento</p>
+      <p class="pv-card__descricao">Lê agora os e-mails encaminhados (e a caixa legada, se houver) e lança as parcelas no {{ erp() }}, sem esperar o agendamento</p>
     </div>
   </div>
 
   <div class="card-body">
     <p class="pv-formulario__ajuda">
-      Na primeira vez o Previsio lê os e-mails dos últimos dias. Notas que já estiverem no Previsio não duplicam.
-      A leitura roda para todas as redes, como o agendamento.
+      A leitura roda para todas as redes, como o agendamento. Notas que já estiverem no Previsio não duplicam,
+      venham pelo e-mail ou pela SEFAZ.
+    </p>
+    <p class="pv-formulario__ajuda">
+      A busca na SEFAZ roda sozinha a cada 15 minutos para as empresas com certificado, no mínimo 60 minutos entre
+      as buscas de cada empresa. A primeira busca só marca o ponto de partida: as notas chegam dali em diante
+      (o histórico fica de fora).
     </p>
 
     @if (rodando() || fase() === 'pronta') {
@@ -20,7 +25,7 @@
           } @else {
             <i class="material-icons" aria-hidden="true">check_circle</i>
           }
-          Lendo a caixa de e-mail
+          Lendo os e-mails
         </li>
         <li class="pv-progresso__item" [class.pv-progresso__item--feito]="fase() === 'pronta'"
             [class.pv-progresso__item--espera]="fase() === 'lendo'">
@@ -61,7 +66,11 @@
       </div>
       @if (fase() === 'pronta' && r.notasLidas === 0) {
         <p class="pv-formulario__ajuda">
-          Nenhuma nota encontrada. Confira se os fornecedores já mandam as notas para {{ cliente().imapUsuario }}.
+          Nenhuma nota por e-mail ainda.
+          @if (cliente().enderecoNotas) {
+            Confira se a regra de encaminhamento manda as notas para {{ cliente().enderecoNotas }}.
+          }
+          As notas da SEFAZ chegam depois da primeira busca.
         </p>
       }
     }
@@ -73,7 +82,7 @@
       @if (fase() === 'pronta') {
         Ler de novo
       } @else {
-        Ler o e-mail agora
+        Ler os e-mails agora
       }
     </button>
     <a class="btn btn-secundario" routerLink="/pages/notas-recebidas">Ver notas recebidas</a>

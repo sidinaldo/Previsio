@@ -12,8 +12,8 @@ namespace Previsio.Tests.Data.Isolamento;
 /// </summary>
 public class CoberturaDoFiltroTests
 {
-    // Sem dono: o catálogo de planos e o registro dos eventos do gateway
-    private static readonly string[] ForaDoFiltro = { "Plano", "EventoGateway" };
+    // Sem dono: o catálogo de planos, o registro dos eventos do gateway e o controle da caixa do Previsio
+    private static readonly string[] ForaDoFiltro = { "Plano", "EventoGateway", "CaixaPrevisio" };
 
     [Fact]
     public void Toda_entidade_de_rede_tem_filtro_global()

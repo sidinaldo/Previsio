@@ -19,4 +19,8 @@ public class EmailRecebido
     public DateTime? EnviadoEm { get; set; }
 
     public List<ArquivoDoEmail> Arquivos { get; set; } = new List<ArquivoDoEmail>();
+
+    // Para quem o e-mail foi entregue: primeiro os cabeçalhos de entrega (Delivered-To, X-Original-To,
+    // Envelope-To), que guardam o endereço da caixa mesmo num encaminhamento automático; depois Para e Cc
+    public List<string> Destinatarios { get; set; } = new List<string>();
 }
