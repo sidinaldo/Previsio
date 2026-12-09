@@ -50,10 +50,10 @@ namespace Previsio.Data.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<DateTime?>("InadimplenteDesde")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("date");
 
                     b.Property<DateTime?>("PagaAte")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("date");
 
                     b.Property<string>("PagadorDocumento")
                         .IsRequired()
@@ -838,7 +838,7 @@ namespace Previsio.Data.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime?>("PagaEm")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("date");
 
                     b.Property<int>("Situacao")
                         .HasColumnType("integer");
@@ -848,7 +848,7 @@ namespace Previsio.Data.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<DateTime>("Vencimento")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("date");
 
                     b.HasKey("Id");
 

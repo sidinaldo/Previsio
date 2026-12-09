@@ -115,6 +115,9 @@ public class CobrancaService
         {
             dto.Assinatura = ParaDto(assinatura);
         }
+        bool temAtiva = assinatura != null && assinatura.Situacao != SituacaoAssinatura.Cancelada;
+        dto.PodeCriarAssinatura = _gateway.Configurado && !temAtiva;
+        dto.PodeCancelarAssinatura = _gateway.Configurado && temAtiva;
         List<Fatura> faturas = await _faturas.ConsultarSomenteLeitura()
             .Where(f => f.ClienteId == clienteId)
             .OrderByDescending(f => f.Vencimento).ThenByDescending(f => f.Id)
@@ -324,7 +327,7 @@ public class CobrancaService
             if (evento.Tipo == TipoEventoCobranca.FaturaPaga)
             {
                 fatura.Situacao = SituacaoFatura.Paga;
-                fatura.PagaEm = evento.PagaEm ?? Agora();
+                fatura.PagaEm = evento.PagaEm ?? PeriodoTeste.HojeBrasil(Agora());
                 // Primeiro pagamento: a rede passa a "Contratado", sem ação manual
                 if (cliente.Contrato != SituacaoContrato.Contratado)
                 {
@@ -384,7 +387,7 @@ public class CobrancaService
         foreach (Cliente cliente in clientes)
         {
             Assinatura atual = todas.Where(a => a.ClienteId == cliente.Id).OrderByDescending(a => a.CriadaEm).ThenByDescending(a => a.Id).First();
-            string? motivo = MotivoDoBloqueio(atual, hoje, agora, _opcoes.DiasToleranciaValidos());
+            string? motivo = MotivoDoBloqueio(atual, hoje, _opcoes.DiasToleranciaValidos());
             if (motivo != null)
             {
                 if (!cliente.CobrancaBloqueadaEm.HasValue || cliente.CobrancaBloqueioMotivo != motivo)
@@ -412,16 +415,16 @@ public class CobrancaService
 
     /// <summary>
     /// Inadimplente há mais de "tolerancia" dias (contando do vencimento) ou cancelada com o período
-    /// pago encerrado; nulo quando a rede pode ser processada.
+    /// pago encerrado (o dia de Brasília chegou ao "pago até"); nulo quando a rede pode ser processada.
     /// </summary>
-    public static string? MotivoDoBloqueio(Assinatura assinatura, DateTime hojeBrasil, DateTime agoraUtc, int tolerancia)
+    public static string? MotivoDoBloqueio(Assinatura assinatura, DateTime hojeBrasil, int tolerancia)
     {
         if (assinatura.Situacao == SituacaoAssinatura.Inadimplente && assinatura.InadimplenteDesde.HasValue
             && assinatura.InadimplenteDesde.Value.Date.AddDays(tolerancia) < hojeBrasil)
         {
             return BloqueioRede.MotivoInadimplente;
         }
-        if (assinatura.Situacao == SituacaoAssinatura.Cancelada && assinatura.PagaAte.HasValue && assinatura.PagaAte.Value <= agoraUtc)
+        if (assinatura.Situacao == SituacaoAssinatura.Cancelada && assinatura.PagaAte.HasValue && assinatura.PagaAte.Value.Date <= hojeBrasil)
         {
             return BloqueioRede.MotivoCancelada;
         }
@@ -538,6 +541,7 @@ public class CobrancaService
         }
         dto.Valor = assinatura.Valor;
         dto.Situacao = assinatura.Situacao.ToString();
+        dto.SituacaoTexto = TextoSituacao(assinatura.Situacao);
         dto.InadimplenteDesde = assinatura.InadimplenteDesde;
         dto.PagaAte = assinatura.PagaAte;
         dto.CriadaEm = assinatura.CriadaEm;
@@ -553,12 +557,51 @@ public class CobrancaService
         dto.Valor = fatura.Valor;
         dto.Vencimento = fatura.Vencimento;
         dto.Situacao = fatura.Situacao.ToString();
+        dto.SituacaoTexto = TextoSituacao(fatura.Situacao);
         dto.PagaEm = fatura.PagaEm;
         if (fatura.Situacao == SituacaoFatura.Pendente || fatura.Situacao == SituacaoFatura.Vencida)
         {
             dto.LinkPagamento = fatura.LinkPagamento;
         }
         return dto;
+    }
+
+    public static string TextoSituacao(SituacaoAssinatura situacao)
+    {
+        if (situacao == SituacaoAssinatura.Ativa)
+        {
+            return "Em dia";
+        }
+        if (situacao == SituacaoAssinatura.Inadimplente)
+        {
+            return "Inadimplente";
+        }
+        if (situacao == SituacaoAssinatura.Cancelada)
+        {
+            return "Cancelada";
+        }
+        return "Aguardando o 1º pagamento";
+    }
+
+    public static string TextoSituacao(SituacaoFatura situacao)
+    {
+        if (situacao == SituacaoFatura.Paga)
+        {
+            return "Paga";
+        }
+        if (situacao == SituacaoFatura.Vencida)
+        {
+            return "Vencida";
+        }
+        if (situacao == SituacaoFatura.Cancelada)
+        {
+            return "Cancelada";
+        }
+        if (situacao == SituacaoFatura.Estornada)
+        {
+            return "Estornada";
+        }
+        return "Em aberto";
     }
 
     private static string Limitar(string texto, int tamanho)

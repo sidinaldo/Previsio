@@ -81,8 +81,8 @@ namespace Previsio.Data.Migrations
                     PagadorDocumento = table.Column<string>(type: "character varying(14)", maxLength: 14, nullable: false),
                     PagadorEmail = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Situacao = table.Column<int>(type: "integer", nullable: false),
-                    InadimplenteDesde = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    PagaAte = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    InadimplenteDesde = table.Column<DateTime>(type: "date", nullable: true),
+                    PagaAte = table.Column<DateTime>(type: "date", nullable: true),
                     CriadaEm = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     CanceladaEm = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
@@ -113,9 +113,9 @@ namespace Previsio.Data.Migrations
                     ClienteId = table.Column<int>(type: "integer", nullable: false),
                     GatewayCobrancaId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     Valor = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
-                    Vencimento = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Vencimento = table.Column<DateTime>(type: "date", nullable: false),
                     Situacao = table.Column<int>(type: "integer", nullable: false),
-                    PagaEm = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    PagaEm = table.Column<DateTime>(type: "date", nullable: true),
                     LinkPagamento = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     AtualizadaEm = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },

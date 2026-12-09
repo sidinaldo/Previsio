@@ -144,6 +144,8 @@
 
       <app-contrato-cliente [cliente]="atual" (alterado)="aoAlterarContrato($event)" />
 
+      <app-plano-rede [clienteId]="atual.id" [admin]="true" />
+
       <section class="pv-secao">
         <div class="pv-secao__cabecalho">
           <h2 class="pv-card__titulo">Modo BPO</h2>

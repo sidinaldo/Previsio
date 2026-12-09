@@ -24,4 +24,7 @@ public class MeuPlanoDto
     public List<FaturaDto> Faturas { get; set; } = new List<FaturaDto>();
     // Gateway com as chaves configuradas (o admin só cria assinatura quando está)
     public bool GatewayConfigurado { get; set; }
+    // O que o admin pode fazer agora (a tela só mostra os botões)
+    public bool PodeCriarAssinatura { get; set; }
+    public bool PodeCancelarAssinatura { get; set; }
 }

@@ -15,6 +15,7 @@ import { TAMANHO_PAGINA_PADRAO, paginar } from '../../core/paginacao';
 import { PaginacaoComponent } from '../../shared/paginacao/paginacao.component';
 import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-semanal.component';
 import { ContratoClienteComponent } from './contrato-cliente.component';
+import { PlanoRedeComponent } from '../../shared/plano-rede/plano-rede.component';
 import { AlertasVencimentoComponent } from '../../shared/alertas-vencimento/alertas-vencimento.component';
 import { ConferenciaBlingComponent } from '../../shared/conferencia-bling/conferencia-bling.component';
 import { FluxoCaixaComponent } from '../../shared/fluxo-caixa/fluxo-caixa.component';
@@ -27,7 +28,7 @@ import { ErpService } from '../../core/erp.service';
  */
 @Component({
   selector: 'app-cliente-detalhe',
-  imports: [FormsModule, RouterLink, DatePipe, CarregandoDirective, PaginacaoComponent, ResumoSemanalComponent, ContratoClienteComponent, AlertasVencimentoComponent, ConferenciaBlingComponent, FluxoCaixaComponent, CategoriasComponent],
+  imports: [FormsModule, RouterLink, DatePipe, CarregandoDirective, PaginacaoComponent, ResumoSemanalComponent, ContratoClienteComponent, PlanoRedeComponent, AlertasVencimentoComponent, ConferenciaBlingComponent, FluxoCaixaComponent, CategoriasComponent],
   templateUrl: './cliente-detalhe.component.html'
 })
 export class ClienteDetalheComponent {

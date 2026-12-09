@@ -4339,3 +4339,74 @@ app-paginacao.pv-paginacao {
 .pv-tabela__inativa td {
   color: var(--pv-texto-auxiliar);
 }
+
+/* ------------------------------------------------------------------ plano e cobrança */
+.pv-faixa-teste--limite {
+  background-color: var(--pv-alerta-suave);
+
+  > .material-icons {
+    color: var(--pv-alerta);
+  }
+}
+
+.pv-plano__uso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.pv-plano__uso-item {
+  min-width: 140px;
+  padding: 10px 14px;
+  border: 1px solid var(--pv-borda);
+  border-radius: var(--pv-raio-card);
+
+  dt {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--pv-texto-secundario);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pv-plano__uso-item--limite {
+  border-color: var(--pv-alerta);
+  background-color: var(--pv-alerta-suave);
+}
+
+.pv-plano__subtitulo {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pv-plano__acoes,
+.pv-plano__assinatura,
+.pv-plano__formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.pv-plano__ativo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.pv-plano__faturas td,
+.pv-planos td {
+  vertical-align: middle;
+}

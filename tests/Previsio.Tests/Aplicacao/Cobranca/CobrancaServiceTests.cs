@@ -318,6 +318,9 @@ public class CobrancaServiceTests
         Assert.Equal(new DateTime(2026, 12, 11), cancelada.Valor.Assinatura.PagaAte);
         Assert.Null(cancelada.Valor.Bloqueio);
         Assert.True(Processa(rede.Id));
+        // Cancelada: o admin pode criar outra, não cancelar de novo
+        Assert.True(cancelada.Valor.PodeCriarAssinatura);
+        Assert.False(cancelada.Valor.PodeCancelarAssinatura);
     }
 
     [Fact]
@@ -367,6 +370,9 @@ public class CobrancaServiceTests
         Assert.False(cnpjs.NoLimite);
         Assert.Equal("Até 3 CNPJs", plano.Plano!.Nome);
         Assert.True(plano.GatewayConfigurado);
+        Assert.False(plano.PodeCriarAssinatura);
+        Assert.True(plano.PodeCancelarAssinatura);
+        Assert.Equal("Aguardando o 1º pagamento", plano.Assinatura!.SituacaoTexto);
         // Rede comum não tem a linha de clientes finais
         Assert.DoesNotContain(plano.Uso, u => u.Nome == "Clientes finais");
     }

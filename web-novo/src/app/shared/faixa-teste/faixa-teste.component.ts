@@ -10,6 +10,8 @@ import { ErpService } from '../../core/erp.service';
 
 /**
  * Faixa no topo durante o teste grátis: quantos dias faltam e, quando acaba, que o Previsio parou.
+ * Também a parada por cobrança (inadimplência, cancelamento) com o prazo de leitura, e o aviso de uso
+ * acima do limite do plano. Tudo decidido pela API (bloqueio, somenteLeituraAte, avisoLimite).
  * O admin vê a do cliente escolhido (com link para contratar); o usuário do cliente, a da própria rede.
  */
 @Component({
@@ -17,7 +19,35 @@ import { ErpService } from '../../core/erp.service';
   imports: [DatePipe, RouterLink],
   template: `
     @if (cliente(); as c) {
-      @if (c.contrato === 'EmTeste') {
+      @if (c.bloqueio === 'Inadimplente' || c.bloqueio === 'Cancelada') {
+        <div class="pv-faixa-teste pv-faixa-teste--encerrado" role="alert">
+          <i class="material-icons" aria-hidden="true">pause_circle</i>
+          <span>
+            @if (c.bloqueio === 'Inadimplente') {
+              <strong>Pagamento em atraso.</strong>
+            } @else {
+              <strong>Assinatura cancelada e período pago encerrado.</strong>
+            }
+            O Previsio parou de ler as notas do e-mail e de lançar no {{ erp() }}.
+            Os dados continuam disponíveis para consulta até {{ c.somenteLeituraAte | date:'dd/MM/yyyy' }}.
+            @if (ehAdmin() && c.exclusaoLiberada) {
+              O prazo de leitura passou: a exclusão manual está liberada (nada é apagado sozinho).
+            }
+            @if (!ehAdmin()) {
+              @if (c.bloqueio === 'Inadimplente') {
+                A fatura em aberto está em Meu plano. Depois do pagamento, o processamento volta sozinho.
+              } @else {
+                Para continuar, fale com a Soft.IO.
+              }
+            }
+          </span>
+          @if (ehAdmin()) {
+            <a class="pv-faixa-teste__link" [routerLink]="['/pages/clientes', c.id]">Ver cobrança</a>
+          } @else if (c.bloqueio === 'Inadimplente' && gestao()) {
+            <a class="pv-faixa-teste__link" routerLink="/pages/meu-plano">Ver faturas</a>
+          }
+        </div>
+      } @else if (c.contrato === 'EmTeste') {
         <div class="pv-faixa-teste" [class.pv-faixa-teste--fim]="(c.diasRestantesTeste ?? 0) <= 3" role="status">
           <i class="material-icons" aria-hidden="true">hourglass_top</i>
           <span>
@@ -42,13 +72,30 @@ import { ErpService } from '../../core/erp.service';
           <i class="material-icons" aria-hidden="true">pause_circle</i>
           <span>
             <strong>O teste grátis acabou em {{ c.testeUltimoDia | date:'dd/MM/yyyy' }}.</strong>
-            O Previsio parou de ler as notas do e-mail e de lançar no {{ erp() }}; os dados continuam aqui.
+            O Previsio parou de ler as notas do e-mail e de lançar no {{ erp() }}.
+            @if (c.somenteLeituraAte) {
+              Os dados continuam disponíveis para consulta até {{ c.somenteLeituraAte | date:'dd/MM/yyyy' }}.
+            } @else {
+              Os dados continuam aqui.
+            }
+            @if (ehAdmin() && c.exclusaoLiberada) {
+              O prazo de leitura passou: a exclusão manual está liberada (nada é apagado sozinho).
+            }
             @if (!ehAdmin()) {
               Para continuar, fale com a Soft.IO.
             }
           </span>
           @if (ehAdmin()) {
             <a class="pv-faixa-teste__link" [routerLink]="['/pages/clientes', c.id]">Contratar ou prorrogar</a>
+          }
+        </div>
+      }
+      @if (c.avisoLimite) {
+        <div class="pv-faixa-teste pv-faixa-teste--limite" role="status">
+          <i class="material-icons" aria-hidden="true">info</i>
+          <span>{{ c.avisoLimite }}</span>
+          @if (ehAdmin()) {
+            <a class="pv-faixa-teste__link" [routerLink]="['/pages/clientes', c.id]">Mudar o plano</a>
           }
         </div>
       }
@@ -64,6 +111,7 @@ export class FaixaTesteComponent {
   private readonly clientes = inject(ClientesService);
 
   readonly ehAdmin = this.sessao.ehAdmin;
+  readonly gestao = this.sessao.gereUsuarios;
   private readonly daRede = signal<Cliente | null>(null);
 
   // Admin: o cliente escolhido na lista que o layout já carregou. Usuário do cliente: busca a própria rede.

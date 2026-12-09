@@ -101,6 +101,9 @@ public class PrevisioDbContext : DbContext
             entidade.Property(a => a.PagadorDocumento).HasMaxLength(14).IsRequired();
             entidade.Property(a => a.PagadorEmail).HasMaxLength(200).IsRequired();
             entidade.Property(a => a.Situacao).HasConversion<int>();
+            // Datas do gateway (dia de Brasília, sem hora)
+            entidade.Property(a => a.InadimplenteDesde).HasColumnType("date");
+            entidade.Property(a => a.PagaAte).HasColumnType("date");
             entidade.HasIndex(a => a.GatewayAssinaturaId).IsUnique();
             entidade.HasIndex(a => a.ClienteId);
             entidade.HasOne(a => a.Cliente).WithMany().HasForeignKey(a => a.ClienteId);
@@ -113,6 +116,8 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("faturas");
             entidade.Property(f => f.GatewayCobrancaId).HasMaxLength(100).IsRequired();
             entidade.Property(f => f.Valor).HasPrecision(18, 2);
+            entidade.Property(f => f.Vencimento).HasColumnType("date");
+            entidade.Property(f => f.PagaEm).HasColumnType("date");
             entidade.Property(f => f.Situacao).HasConversion<int>();
             entidade.Property(f => f.LinkPagamento).HasMaxLength(500);
             entidade.HasIndex(f => f.GatewayCobrancaId).IsUnique();

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -177,7 +176,8 @@ public class GatewayAsaas : IGatewayCobranca
         pedido.Headers.Add("User-Agent", "Previsio");
         if (corpo != null)
         {
-            pedido.Content = JsonContent.Create(corpo);
+            // Corpo com tamanho conhecido (Content-Length), não em partes
+            pedido.Content = new StringContent(JsonSerializer.Serialize(corpo), Encoding.UTF8, "application/json");
         }
         HttpResponseMessage resposta;
         string texto;
@@ -298,7 +298,8 @@ public class GatewayAsaas : IGatewayCobranca
         DateTime data;
         if (DateTime.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out data))
         {
-            return DateTime.SpecifyKind(data, DateTimeKind.Utc);
+            // Dia de Brasília, sem hora (coluna date)
+            return DateTime.SpecifyKind(data, DateTimeKind.Unspecified);
         }
         return null;
     }
