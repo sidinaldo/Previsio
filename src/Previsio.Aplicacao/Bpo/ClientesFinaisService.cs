@@ -103,6 +103,12 @@ public class ClientesFinaisService
             return Resultado<ClienteFinalDto>.Conflito(MensagemNomeEmUso);
         }
 
+        Resultado limite = await ConferirLimiteAsync(clienteId, cancelamento);
+        if (!limite.Sucesso)
+        {
+            return Resultado<ClienteFinalDto>.Conflito(limite.Mensagem!);
+        }
+
         var clienteFinal = new ClienteFinal();
         clienteFinal.ClienteId = clienteId;
         clienteFinal.Nome = nome;
@@ -169,6 +175,14 @@ public class ClientesFinaisService
         }
         if (dados.Ativo.HasValue)
         {
+            if (dados.Ativo.Value && !clienteFinal.Ativo)
+            {
+                Resultado limite = await ConferirLimiteAsync(clienteId, cancelamento);
+                if (!limite.Sucesso)
+                {
+                    return Resultado<ClienteFinalDto>.Conflito(limite.Mensagem!);
+                }
+            }
             clienteFinal.Ativo = dados.Ativo.Value;
         }
         await _clientesFinais.SalvarAsync(cancelamento);
@@ -289,6 +303,13 @@ public class ClientesFinaisService
             return Resultado.Invalido(MensagemNaoBpo);
         }
         return Resultado.Ok();
+    }
+
+    private async Task<Resultado> ConferirLimiteAsync(int clienteId, CancellationToken cancelamento)
+    {
+        int ativos = await _clientesFinais.ConsultarSomenteLeitura().CountAsync(f => f.ClienteId == clienteId && f.Ativo, cancelamento);
+        return await Cobranca.LimitesPlano.ConferirAsync(
+            _clientes.ConsultarSomenteLeitura(), clienteId, Cobranca.LimitesPlano.ClientesFinais, ativos, cancelamento);
     }
 
     private static Resultado<T> Repassar<T>(Resultado erro)

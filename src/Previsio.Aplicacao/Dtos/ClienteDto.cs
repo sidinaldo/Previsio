@@ -28,4 +28,17 @@ public class ClienteDto
     // Modo BPO: a rede atende clientes finais. Só na lista do admin vem o uso (base da cobrança)
     public bool EhBpo { get; set; }
     public UsoBpoDto? UsoBpo { get; set; }
+
+    // Plano da rede (nulo = teste grátis, sem limites)
+    public int? PlanoId { get; set; }
+    public string? PlanoNome { get; set; }
+    // Por que a rede parou de ser processada: "TesteEncerrado", "Inadimplente" ou "Cancelada"; nulo = processando
+    public string? Bloqueio { get; set; }
+    public DateTime? BloqueadaDesde { get; set; }
+    // Até quando o acesso de leitura é garantido (bloqueio + Cobranca:DiasSomenteLeitura); depois só o admin
+    // é avisado de que pode excluir. Nada é apagado automaticamente
+    public DateTime? SomenteLeituraAte { get; set; }
+    public bool ExclusaoLiberada { get; set; }
+    // Uso acima do limite do plano (as empresas, usuários ou clientes finais que já existem continuam; novos são recusados)
+    public string? AvisoLimite { get; set; }
 }

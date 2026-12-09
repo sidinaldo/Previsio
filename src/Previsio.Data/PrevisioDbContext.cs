@@ -12,6 +12,10 @@ public class PrevisioDbContext : DbContext
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<ClienteFinal> ClientesFinais => Set<ClienteFinal>();
+    public DbSet<Plano> Planos => Set<Plano>();
+    public DbSet<Assinatura> Assinaturas => Set<Assinatura>();
+    public DbSet<Fatura> Faturas => Set<Fatura>();
+    public DbSet<EventoGateway> EventosGateway => Set<EventoGateway>();
     public DbSet<NotaFiscal> NotasFiscais => Set<NotaFiscal>();
     public DbSet<ParcelaNota> ParcelasNota => Set<ParcelaNota>();
     public DbSet<ContaPagarSincronizada> ContasPagar => Set<ContaPagarSincronizada>();
@@ -34,6 +38,7 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("clientes");
             entidade.Property(c => c.ConferenciaToleranciaValor).HasPrecision(18, 2);
             entidade.Property(c => c.Nome).HasMaxLength(200).IsRequired();
+            entidade.HasOne(c => c.Plano).WithMany().HasForeignKey(c => c.PlanoId).OnDelete(DeleteBehavior.Restrict);
             entidade.Property(c => c.ImapHost).HasMaxLength(200);
             entidade.Property(c => c.ImapUsuario).HasMaxLength(200);
             entidade.Property(c => c.ImapUltimoErroConexao).HasMaxLength(500);
@@ -70,6 +75,57 @@ public class PrevisioDbContext : DbContext
                 .WithMany(f => f.Empresas)
                 .HasForeignKey(e => e.ClienteFinalId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Plano>(entidade =>
+        {
+            entidade.ToTable("planos");
+            entidade.Property(p => p.Nome).HasMaxLength(100).IsRequired();
+            entidade.Property(p => p.PrecoMensal).HasPrecision(18, 2);
+            entidade.HasIndex(p => p.Nome).IsUnique();
+            // Exemplos com os limites de CNPJs combinados (3, 10 e sem limite); preço e demais
+            // limites são confirmados pelo dono na tela de planos antes de publicar
+            DateTime criado = new DateTime(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
+            entidade.HasData(
+                new Plano { Id = 1, Nome = "Até 3 CNPJs", PrecoMensal = 0m, LimiteCnpjs = 3, Ativo = true, CriadoEm = criado },
+                new Plano { Id = 2, Nome = "Até 10 CNPJs", PrecoMensal = 0m, LimiteCnpjs = 10, Ativo = true, CriadoEm = criado },
+                new Plano { Id = 3, Nome = "CNPJs sem limite", PrecoMensal = 0m, LimiteCnpjs = null, Ativo = true, CriadoEm = criado });
+        });
+
+        modelBuilder.Entity<Assinatura>(entidade =>
+        {
+            entidade.ToTable("assinaturas");
+            entidade.Property(a => a.GatewayClienteId).HasMaxLength(100).IsRequired();
+            entidade.Property(a => a.GatewayAssinaturaId).HasMaxLength(100).IsRequired();
+            entidade.Property(a => a.Valor).HasPrecision(18, 2);
+            entidade.Property(a => a.PagadorDocumento).HasMaxLength(14).IsRequired();
+            entidade.Property(a => a.PagadorEmail).HasMaxLength(200).IsRequired();
+            entidade.Property(a => a.Situacao).HasConversion<int>();
+            entidade.HasIndex(a => a.GatewayAssinaturaId).IsUnique();
+            entidade.HasIndex(a => a.ClienteId);
+            entidade.HasOne(a => a.Cliente).WithMany().HasForeignKey(a => a.ClienteId);
+            // Plano com assinatura não é apagado (só desativado)
+            entidade.HasOne(a => a.Plano).WithMany().HasForeignKey(a => a.PlanoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Fatura>(entidade =>
+        {
+            entidade.ToTable("faturas");
+            entidade.Property(f => f.GatewayCobrancaId).HasMaxLength(100).IsRequired();
+            entidade.Property(f => f.Valor).HasPrecision(18, 2);
+            entidade.Property(f => f.Situacao).HasConversion<int>();
+            entidade.Property(f => f.LinkPagamento).HasMaxLength(500);
+            entidade.HasIndex(f => f.GatewayCobrancaId).IsUnique();
+            entidade.HasIndex(f => new { f.ClienteId, f.Vencimento });
+            entidade.HasOne(f => f.Assinatura).WithMany(a => a.Faturas).HasForeignKey(f => f.AssinaturaId);
+        });
+
+        modelBuilder.Entity<EventoGateway>(entidade =>
+        {
+            entidade.ToTable("eventos_gateway");
+            entidade.Property(e => e.GatewayEventoId).HasMaxLength(100).IsRequired();
+            entidade.Property(e => e.Tipo).HasMaxLength(60).IsRequired();
+            entidade.HasIndex(e => e.GatewayEventoId).IsUnique();
         });
 
         modelBuilder.Entity<ClienteFinal>(entidade =>

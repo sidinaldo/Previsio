@@ -68,6 +68,16 @@ public class Cliente : ICaixaEmail
     public DateTime? TesteAvisoEncerradoEnviadoEm { get; set; }
     public DateTime? ContratadoEm { get; set; }
 
+    // Plano da rede (limites de CNPJs, usuários e clientes finais). Nulo = teste grátis, sem limites
+    public int? PlanoId { get; set; }
+    public Plano? Plano { get; set; }
+
+    // Quando a cobrança tirou a rede dos jobs (inadimplente além da tolerância, ou cancelada e
+    // com o período pago encerrado). Nulo = não bloqueada. Os dados nunca são apagados
+    public DateTime? CobrancaBloqueadaEm { get; set; }
+    // "Inadimplente" ou "Cancelada" (MotivoBloqueio), para o aviso no painel
+    public string? CobrancaBloqueioMotivo { get; set; }
+
     // Modo BPO: a rede é um escritório que atende vários clientes finais, cada um com os próprios CNPJs.
     // Só o admin da Soft.IO liga
     public bool EhBpo { get; set; }

@@ -91,6 +91,13 @@ public class EmpresasService
             return Resultado<EmpresaDto>.Conflito("Já existe uma empresa com esse CNPJ para este cliente.");
         }
 
+        // Limite de CNPJs do plano: só para novas empresas (as que já existem continuam)
+        Resultado limite = await ConferirLimiteAsync(clienteId, cancelamento);
+        if (!limite.Sucesso)
+        {
+            return Resultado<EmpresaDto>.Conflito(limite.Mensagem!);
+        }
+
         var empresa = new Empresa();
         empresa.ClienteId = clienteId;
         empresa.Cliente = rede;
@@ -167,6 +174,15 @@ public class EmpresasService
 
         if (dados.Ativo.HasValue)
         {
+            if (dados.Ativo.Value && !empresa.Ativo)
+            {
+                // Reativar conta como um CNPJ a mais no limite do plano
+                Resultado limite = await ConferirLimiteAsync(empresa.ClienteId, cancelamento);
+                if (!limite.Sucesso)
+                {
+                    return Resultado<EmpresaDto>.Conflito(limite.Mensagem!);
+                }
+            }
             empresa.Ativo = dados.Ativo.Value;
         }
 
@@ -264,5 +280,11 @@ public class EmpresasService
             empresa.ImapUidValidity = null;
             empresa.ImapUltimoUid = null;
         }
+    }
+
+    private async Task<Resultado> ConferirLimiteAsync(int clienteId, CancellationToken cancelamento)
+    {
+        int ativas = await _empresas.ConsultarSomenteLeitura().CountAsync(e => e.ClienteId == clienteId && e.Ativo, cancelamento);
+        return await Cobranca.LimitesPlano.ConferirAsync(_clientes.ConsultarSomenteLeitura(), clienteId, Cobranca.LimitesPlano.Cnpjs, ativas, cancelamento);
     }
 }

@@ -20,12 +20,16 @@ public class ClientesService
     private readonly IRepositorio<Cliente> _clientes;
     private readonly IRepositorio<Empresa> _empresas;
     private readonly IProtetorSegredos _protetor;
+    private readonly Cobranca.ResumoCobrancaRede? _cobranca;
 
-    public ClientesService(IRepositorio<Cliente> clientes, IRepositorio<Empresa> empresas, IProtetorSegredos protetor)
+    // "cobranca" completa plano, prazo de leitura e aviso de limite (opcional para os testes antigos)
+    public ClientesService(IRepositorio<Cliente> clientes, IRepositorio<Empresa> empresas, IProtetorSegredos protetor,
+        Cobranca.ResumoCobrancaRede? cobranca = null)
     {
         _clientes = clientes;
         _empresas = empresas;
         _protetor = protetor;
+        _cobranca = cobranca;
     }
 
     public const string MensagemDesligarBpo = "Desative os clientes finais antes de desligar o modo BPO.";
@@ -45,6 +49,10 @@ public class ClientesService
             IEnumerable<TipoErp> daRede = erps.Where(e => e.ClienteId == cliente.Id).Select(e => e.Erp);
             lista.Add(ClienteMapeamento.ParaDto(cliente, daRede, agora));
         }
+        if (_cobranca != null)
+        {
+            await _cobranca.CompletarAsync(lista, agora, cancelamento);
+        }
         return lista;
     }
 
@@ -54,7 +62,15 @@ public class ClientesService
             .Where(e => e.ClienteId == cliente.Id)
             .Select(e => e.Erp)
             .ToListAsync(cancelamento);
-        return ClienteMapeamento.ParaDto(cliente, erps);
+        DateTime agora = DateTime.UtcNow;
+        ClienteDto dto = ClienteMapeamento.ParaDto(cliente, erps, agora);
+        if (_cobranca != null)
+        {
+            var lista = new List<ClienteDto>();
+            lista.Add(dto);
+            await _cobranca.CompletarAsync(lista, agora, cancelamento);
+        }
+        return dto;
     }
 
     public async Task<Resultado<ClienteDto>> ObterAsync(int clienteId, CancellationToken cancelamento)

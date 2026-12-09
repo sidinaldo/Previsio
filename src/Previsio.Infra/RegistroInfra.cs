@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Previsio.Aplicacao.Abstracoes;
+using Previsio.Infra.Cobranca;
 using Previsio.Infra.Email;
 using Previsio.Infra.Sefaz;
 using Previsio.Infra.Jobs;
@@ -34,6 +35,13 @@ public static class RegistroInfra
         // Hangfire: o que está agendado e o que está rodando (tela Saúde)
         servicos.AddSingleton<IExecucaoJobs, ExecucaoJobsHangfire>();
         servicos.AddSingleton<IAgendaJobs, AgendaJobsHangfire>();
+
+        // Cobrança recorrente: Asaas (chaves em variáveis de ambiente Asaas__*)
+        servicos.Configure<AsaasOptions>(configuracao.GetSection(AsaasOptions.Secao));
+        servicos.AddHttpClient<IGatewayCobranca, GatewayAsaas>(cliente =>
+        {
+            cliente.Timeout = TimeSpan.FromSeconds(30);
+        });
 
         return servicos;
     }

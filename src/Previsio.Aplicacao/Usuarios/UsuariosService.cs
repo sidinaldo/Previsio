@@ -157,6 +157,16 @@ public class UsuariosService
         }
         _autenticacao.DefinirSenha(usuario, dados.Senha);
 
+        // Limite de usuários do plano (o admin da Soft.IO não conta)
+        if (clienteId.HasValue && perfil != PerfilUsuario.Admin)
+        {
+            Resultado limite = await ConferirLimiteAsync(clienteId.Value, cancelamento);
+            if (!limite.Sucesso)
+            {
+                return Resultado<UsuarioDto>.Conflito(limite.Mensagem!);
+            }
+        }
+
         _usuarios.Adicionar(usuario);
 
         try
@@ -303,6 +313,14 @@ public class UsuariosService
             {
                 return Resultado<UsuarioDto>.Invalido("Você não pode desativar o próprio usuário.");
             }
+            if (dados.Ativo.Value && usuario.ClienteId.HasValue && usuario.Perfil != PerfilUsuario.Admin)
+            {
+                Resultado limite = await ConferirLimiteAsync(usuario.ClienteId.Value, cancelamento);
+                if (!limite.Sucesso)
+                {
+                    return Resultado<UsuarioDto>.Conflito(limite.Mensagem!);
+                }
+            }
 
             usuario.Ativo = dados.Ativo.Value;
             if (!usuario.Ativo)
@@ -365,5 +383,12 @@ public class UsuariosService
             return Resultado<UsuarioDto>.NaoEncontrado(erro.Mensagem);
         }
         return Resultado<UsuarioDto>.Invalido(erro.Mensagem ?? "");
+    }
+
+    private async Task<Resultado> ConferirLimiteAsync(int clienteId, CancellationToken cancelamento)
+    {
+        int ativos = await _usuarios.ConsultarSomenteLeitura()
+            .CountAsync(u => u.ClienteId == clienteId && u.Ativo && u.Perfil != PerfilUsuario.Admin, cancelamento);
+        return await Cobranca.LimitesPlano.ConferirAsync(_clientes.ConsultarSomenteLeitura(), clienteId, Cobranca.LimitesPlano.Usuarios, ativos, cancelamento);
     }
 }
