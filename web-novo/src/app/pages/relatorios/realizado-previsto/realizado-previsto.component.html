@@ -1,0 +1,117 @@
+<div class="card pv-dossie__controles">
+  <div class="card-body pv-dossie__filtros">
+    <div class="pv-dossie__campo">
+      <label class="pv-rotulo" for="rp-de">Período de</label>
+      <input id="rp-de" type="date" class="pv-campo pv-campo--texto" [value]="de()" (change)="mudarDe($event)">
+    </div>
+    <div class="pv-dossie__campo">
+      <label class="pv-rotulo" for="rp-ate">Até</label>
+      <input id="rp-ate" type="date" class="pv-campo pv-campo--texto" [value]="ate()" (change)="mudarAte($event)">
+    </div>
+    <div class="pv-dossie__campo">
+      <label class="pv-rotulo" for="rp-empresa">Empresa</label>
+      <select id="rp-empresa" class="pv-campo" (change)="mudarEmpresa($event)">
+        <option value="">Todas</option>
+        @for (empresa of empresas(); track empresa.id) {
+          <option [value]="empresa.id" [selected]="empresa.id === empresaId()">{{ empresa.nome }}</option>
+        }
+      </select>
+    </div>
+    <app-seletor-cliente-final />
+    <button type="button" class="btn btn-secundario" [disabled]="carregando()" (click)="carregar()">
+      <i class="material-icons" aria-hidden="true">refresh</i> Atualizar
+    </button>
+    <span class="pv-dossie__espaco"></span>
+    <app-exportar [gerar]="exportar" nomePadrao="previsio-realizado-previsto.xlsx"
+                  titulo="Baixar a planilha do realizado × previsto, por mês e por categoria" [desabilitado]="!relatorio()" />
+  </div>
+  <p class="pv-formulario__ajuda pv-dossie__dica">
+    Previsto: tudo que vence no mês (em aberto, paga e parcialmente paga). Realizado: o que já está pago ou recebido.
+    A parcialmente paga conta no realizado quando for quitada.
+  </p>
+</div>
+
+@if (erro()) {
+  <div class="alert alert-danger" role="alert"><span>{{ erro() }}</span></div>
+}
+
+@if (relatorio(); as r) {
+  <p class="pv-formulario__ajuda pv-realizado__legenda">
+    <span class="pv-realizado__marca" aria-hidden="true"></span>
+    Em destaque: desvio acima de {{ r.limitePercentual }}% (o limite da rede, em Configurações).
+  </p>
+
+  @for (bloco of blocos(); track $index) {
+    <div class="card pv-relatorio" [class.pv-relatorio--carregando]="carregando()">
+      <div class="card-body">
+        <h2 class="pv-card__titulo">
+          @if (bloco.mes) {
+            {{ bloco.mes | date:'MMMM/yyyy' }}
+          } @else {
+            {{ r.clienteFinalNome ?? r.redeNome }} · {{ r.de | date:'dd/MM/yyyy' }} a {{ r.ate | date:'dd/MM/yyyy' }}
+          }
+        </h2>
+        <div class="table-responsive">
+          <table class="table pv-relatorio__tabela pv-realizado">
+            <thead>
+              <tr>
+                <th>Categoria</th>
+                <th class="text-right">Previsto</th>
+                <th class="text-right">Realizado</th>
+                <th class="text-right">Diferença</th>
+                <th class="text-right">%</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (linha of bloco.saidas; track linha.nome) {
+                <tr [class.pv-realizado__destaque]="linha.destaque">
+                  <td>{{ linha.nome }}</td>
+                  <td class="text-right pv-numero">{{ linha.previsto | currency:'BRL' }}</td>
+                  <td class="text-right pv-numero">{{ linha.realizado | currency:'BRL' }}</td>
+                  <td class="text-right pv-numero">{{ linha.diferenca > 0 ? '+' : '' }}{{ linha.diferenca | currency:'BRL' }}</td>
+                  <td class="text-right pv-numero">
+                    @if (linha.percentual !== null) {
+                      {{ linha.percentual > 0 ? '+' : '' }}{{ linha.percentual | number:'1.1-1' }}%
+                    } @else {
+                      —
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="pv-tabela__auxiliar">Nenhuma conta a pagar que vence no período.</td></tr>
+              }
+              <tr class="pv-dre__subtotal" [class.pv-realizado__destaque]="bloco.totalSaidas.destaque">
+                <td>{{ bloco.totalSaidas.nome }}</td>
+                <td class="text-right pv-numero">{{ bloco.totalSaidas.previsto | currency:'BRL' }}</td>
+                <td class="text-right pv-numero">{{ bloco.totalSaidas.realizado | currency:'BRL' }}</td>
+                <td class="text-right pv-numero">{{ bloco.totalSaidas.diferenca > 0 ? '+' : '' }}{{ bloco.totalSaidas.diferenca | currency:'BRL' }}</td>
+                <td class="text-right pv-numero">
+                  @if (bloco.totalSaidas.percentual !== null) {
+                    {{ bloco.totalSaidas.percentual > 0 ? '+' : '' }}{{ bloco.totalSaidas.percentual | number:'1.1-1' }}%
+                  } @else {
+                    —
+                  }
+                </td>
+              </tr>
+              @if (bloco.entradas; as entradas) {
+                <tr class="pv-dre__subtotal" [class.pv-realizado__destaque]="entradas.destaque">
+                  <td>Entradas ({{ entradas.nome }})</td>
+                  <td class="text-right pv-numero">{{ entradas.previsto | currency:'BRL' }}</td>
+                  <td class="text-right pv-numero">{{ entradas.realizado | currency:'BRL' }}</td>
+                  <td class="text-right pv-numero">{{ entradas.diferenca > 0 ? '+' : '' }}{{ entradas.diferenca | currency:'BRL' }}</td>
+                  <td class="text-right pv-numero">
+                    @if (entradas.percentual !== null) {
+                      {{ entradas.percentual > 0 ? '+' : '' }}{{ entradas.percentual | number:'1.1-1' }}%
+                    } @else {
+                      —
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+}

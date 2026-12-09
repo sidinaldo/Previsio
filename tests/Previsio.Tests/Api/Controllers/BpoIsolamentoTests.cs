@@ -45,7 +45,7 @@ public class BpoIsolamentoTests
 
     private RelatoriosController Relatorios(ControllerContext usuario)
     {
-        var controller = new RelatoriosController(ServicosDeTeste.Dossie(_db), ServicosDeTeste.EscopoClienteFinal(_db));
+        var controller = new RelatoriosController(ServicosDeTeste.Dossie(_db), ServicosDeTeste.EscopoClienteFinal(_db), ServicosDeTeste.RelatoriosFinanceiros(_db));
         controller.ControllerContext = usuario;
         return controller;
     }

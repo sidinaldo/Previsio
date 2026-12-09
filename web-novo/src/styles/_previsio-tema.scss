@@ -4339,3 +4339,102 @@ app-paginacao.pv-paginacao {
 .pv-tabela__inativa td {
   color: var(--pv-texto-auxiliar);
 }
+
+// Relatórios: abas Dossiê | DRE | Realizado × previsto
+.pv-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--pv-borda);
+  margin-bottom: 16px;
+}
+
+.pv-abas__aba {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 10px 16px;
+  font-weight: 600;
+  color: var(--pv-texto-auxiliar);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--pv-primaria);
+  }
+}
+
+.pv-abas__aba--ativa {
+  color: var(--pv-primaria);
+  border-bottom-color: var(--pv-primaria);
+}
+
+.pv-relatorio {
+  margin-top: 0;
+}
+
+.pv-relatorio--carregando {
+  opacity: .6;
+}
+
+.pv-relatorio__tabela {
+  th,
+  td {
+    white-space: nowrap;
+  }
+}
+
+.pv-dre__grupo th {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: var(--pv-texto-auxiliar);
+  background: var(--pv-primaria-suave);
+}
+
+.pv-dre__subtotal td {
+  font-weight: 600;
+  border-top: 1px solid var(--pv-borda-forte);
+}
+
+.pv-dre__resultado td {
+  font-weight: 700;
+  border-top: 2px solid var(--pv-borda-forte);
+}
+
+.pv-dre__negativo {
+  color: var(--pv-erro);
+}
+
+.pv-dre__categorias {
+  list-style: none;
+  padding: 8px 0 0;
+  margin: 0;
+  font-size: 13px;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+
+.pv-realizado__destaque td {
+  background: var(--pv-alerta-suave);
+  color: var(--pv-alerta-texto);
+}
+
+.pv-realizado__legenda {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pv-realizado__marca {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--pv-alerta-suave);
+  border: 1px solid var(--pv-alerta);
+}

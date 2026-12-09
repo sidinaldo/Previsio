@@ -519,4 +519,14 @@ public static class ServicosDeTeste
             new Repositorio<Empresa>(db),
             new Repositorio<Usuario>(db));
     }
+
+    public static Previsio.Aplicacao.Relatorios.RelatoriosFinanceirosService RelatoriosFinanceiros(PrevisioDbContext db)
+    {
+        return new Previsio.Aplicacao.Relatorios.RelatoriosFinanceirosService(
+            new Repositorio<Cliente>(db),
+            new Repositorio<Empresa>(db),
+            new Repositorio<ContaPagarSincronizada>(db),
+            new Repositorio<ContaReceberSincronizada>(db),
+            new Repositorio<CategoriaFinanceira>(db));
+    }
 }

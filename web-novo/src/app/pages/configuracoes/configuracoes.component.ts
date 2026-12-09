@@ -10,6 +10,7 @@ import { FluxoCaixaComponent } from '../../shared/fluxo-caixa/fluxo-caixa.compon
 import { FormasPagamentoComponent } from '../../shared/formas-pagamento/formas-pagamento.component';
 import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-semanal.component';
 import { ClientesFinaisComponent } from '../../shared/clientes-finais/clientes-finais.component';
+import { LimiteDesvioComponent } from '../../shared/limite-desvio/limite-desvio.component';
 import { BpoService } from '../../core/bpo.service';
 
 /**
@@ -20,7 +21,7 @@ import { BpoService } from '../../core/bpo.service';
   selector: 'app-configuracoes',
   imports: [
     ConferenciaBlingComponent, FluxoCaixaComponent, CategoriasComponent, FormasPagamentoComponent, AlertasVencimentoComponent,
-    ResumoSemanalComponent, ClientesFinaisComponent
+    ResumoSemanalComponent, ClientesFinaisComponent, LimiteDesvioComponent
   ],
   template: `
     <div class="main-content">
@@ -42,6 +43,9 @@ import { BpoService } from '../../core/bpo.service';
             <app-formas-pagamento id="formas-pagamento" [clienteId]="id" />
             <app-alertas-vencimento [clienteId]="id" />
             <app-resumo-semanal [clienteId]="id" />
+            @if (sessao.gereUsuarios()) {
+              <app-limite-desvio id="limite-desvio" />
+            }
           } @else {
             <div class="card"><div class="card-body"><p class="pv-formulario__ajuda">Escolha um cliente no topo da tela.</p></div></div>
           }

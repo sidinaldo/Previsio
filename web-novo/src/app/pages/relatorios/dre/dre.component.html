@@ -1,0 +1,160 @@
+<div class="card pv-dossie__controles">
+  <div class="card-body pv-dossie__filtros">
+    <div class="pv-dossie__campo">
+      <label class="pv-rotulo" for="dre-de">Período de</label>
+      <input id="dre-de" type="date" class="pv-campo pv-campo--texto" [value]="de()" (change)="mudarDe($event)">
+    </div>
+    <div class="pv-dossie__campo">
+      <label class="pv-rotulo" for="dre-ate">Até</label>
+      <input id="dre-ate" type="date" class="pv-campo pv-campo--texto" [value]="ate()" (change)="mudarAte($event)">
+    </div>
+    <div class="pv-dossie__campo">
+      <label class="pv-rotulo" for="dre-empresa">Empresa</label>
+      <select id="dre-empresa" class="pv-campo" (change)="mudarEmpresa($event)">
+        <option value="">Todas</option>
+        @for (empresa of empresas(); track empresa.id) {
+          <option [value]="empresa.id" [selected]="empresa.id === empresaId()">{{ empresa.nome }}</option>
+        }
+      </select>
+    </div>
+    <app-seletor-cliente-final />
+    <button type="button" class="btn btn-secundario" [disabled]="carregando()" (click)="carregar()">
+      <i class="material-icons" aria-hidden="true">refresh</i> Atualizar
+    </button>
+    <span class="pv-dossie__espaco"></span>
+    <app-exportar [gerar]="exportar" nomePadrao="previsio-dre.xlsx" titulo="Baixar a planilha do DRE, consolidado e por empresa"
+                  [desabilitado]="!dre()" />
+  </div>
+  <p class="pv-formulario__ajuda pv-dossie__dica">
+    Regime de vencimento: entram as contas que vencem no período e já estão pagas (ou recebidas) no ERP.
+    Em aberto e parcialmente pagas entram só quando quitadas; devolvidas e canceladas não entram.
+  </p>
+</div>
+
+@if (erro()) {
+  <div class="alert alert-danger" role="alert"><span>{{ erro() }}</span></div>
+}
+
+@if (dre(); as d) {
+  <div class="card pv-relatorio" [class.pv-relatorio--carregando]="carregando()">
+    <div class="card-body">
+      <h2 class="pv-card__titulo">
+        DRE · {{ d.clienteFinalNome ?? d.redeNome }}
+      </h2>
+      <p class="pv-card__descricao">{{ d.de | date:'dd/MM/yyyy' }} a {{ d.ate | date:'dd/MM/yyyy' }}</p>
+
+      <div class="table-responsive">
+        <table class="table pv-relatorio__tabela pv-dre">
+          <thead>
+            <tr>
+              <th>Linha</th>
+              @for (mes of d.meses; track mes) {
+                <th class="text-right">{{ mes | date:'MMM/yyyy' }}</th>
+              }
+              <th class="text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (d.mostrarReceitas) {
+              <tr class="pv-dre__grupo"><th [attr.colspan]="d.meses.length + 2">Receitas</th></tr>
+              @for (linha of d.consolidado.receitas; track linha.nome) {
+                <tr>
+                  <td>{{ linha.nome }}</td>
+                  @for (valor of linha.porMes; track $index) {
+                    <td class="text-right pv-numero">{{ valor | currency:'BRL' }}</td>
+                  }
+                  <td class="text-right pv-numero">{{ linha.total | currency:'BRL' }}</td>
+                </tr>
+              }
+              <tr class="pv-dre__subtotal">
+                <td>{{ d.consolidado.totalReceitas.nome }}</td>
+                @for (valor of d.consolidado.totalReceitas.porMes; track $index) {
+                  <td class="text-right pv-numero">{{ valor | currency:'BRL' }}</td>
+                }
+                <td class="text-right pv-numero">{{ d.consolidado.totalReceitas.total | currency:'BRL' }}</td>
+              </tr>
+            }
+            <tr class="pv-dre__grupo"><th [attr.colspan]="d.meses.length + 2">Despesas</th></tr>
+            @for (linha of d.consolidado.despesas; track linha.nome) {
+              <tr>
+                <td>{{ linha.nome }} <span class="pv-tabela__auxiliar">{{ linha.quantidade }} {{ linha.quantidade === 1 ? 'conta' : 'contas' }}</span></td>
+                @for (valor of linha.porMes; track $index) {
+                  <td class="text-right pv-numero">{{ valor | currency:'BRL' }}</td>
+                }
+                <td class="text-right pv-numero">{{ linha.total | currency:'BRL' }}</td>
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="d.meses.length + 2" class="pv-tabela__auxiliar">Nenhuma conta paga que vence no período.</td></tr>
+            }
+            <tr class="pv-dre__subtotal">
+              <td>{{ d.consolidado.totalDespesas.nome }}</td>
+              @for (valor of d.consolidado.totalDespesas.porMes; track $index) {
+                <td class="text-right pv-numero">{{ valor | currency:'BRL' }}</td>
+              }
+              <td class="text-right pv-numero">{{ d.consolidado.totalDespesas.total | currency:'BRL' }}</td>
+            </tr>
+            <tr class="pv-dre__resultado">
+              <td>{{ d.consolidado.resultado.nome }}</td>
+              @for (valor of d.consolidado.resultado.porMes; track $index) {
+                <td class="text-right pv-numero" [class.pv-dre__negativo]="valor < 0">{{ valor | currency:'BRL' }}</td>
+              }
+              <td class="text-right pv-numero" [class.pv-dre__negativo]="d.consolidado.resultado.total < 0">
+                {{ d.consolidado.resultado.total | currency:'BRL' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      @if (!d.mostrarReceitas) {
+        <p class="pv-formulario__ajuda">A rede não acompanha contas a receber (fluxo de caixa desligado): o DRE mostra só as despesas.</p>
+      }
+    </div>
+  </div>
+
+  @if (d.empresas.length > 1) {
+    <div class="card pv-relatorio">
+      <div class="card-body">
+        <h2 class="pv-card__titulo">Por empresa</h2>
+        <div class="table-responsive">
+          <table class="table pv-relatorio__tabela pv-dre-empresas">
+            <thead>
+              <tr>
+                <th>Empresa</th>
+                @if (d.mostrarReceitas) {
+                  <th class="text-right">Receitas</th>
+                }
+                <th class="text-right">Despesas</th>
+                <th class="text-right">Resultado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (empresa of d.empresas; track empresa.empresaId) {
+                <tr>
+                  <td>
+                    <details>
+                      <summary><strong>{{ empresa.nome }}</strong></summary>
+                      <ul class="pv-dre__categorias">
+                        @for (linha of empresa.dre.despesas; track linha.nome) {
+                          <li><span>{{ linha.nome }}</span> <span class="pv-numero">{{ linha.total | currency:'BRL' }}</span></li>
+                        } @empty {
+                          <li class="pv-tabela__auxiliar">Sem despesas pagas no período.</li>
+                        }
+                      </ul>
+                    </details>
+                  </td>
+                  @if (d.mostrarReceitas) {
+                    <td class="text-right pv-numero">{{ empresa.dre.totalReceitas.total | currency:'BRL' }}</td>
+                  }
+                  <td class="text-right pv-numero">{{ empresa.dre.totalDespesas.total | currency:'BRL' }}</td>
+                  <td class="text-right pv-numero" [class.pv-dre__negativo]="empresa.dre.resultado.total < 0">
+                    {{ empresa.dre.resultado.total | currency:'BRL' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+}

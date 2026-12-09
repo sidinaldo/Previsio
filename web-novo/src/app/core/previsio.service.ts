@@ -47,7 +47,10 @@ import {
   AlteracaoClienteFinal,
   ClienteFinal,
   NovoClienteFinal,
-  UsoBpo
+  UsoBpo,
+  Dre,
+  LimiteDesvio,
+  RealizadoPrevisto
 } from './previsio.models';
 import { SessaoService } from './sessao.service';
 import { parametrosDasContas } from './filtro-contas';
@@ -112,6 +115,35 @@ export class PrevisioService {
   obterDossie(dias: number, de: string, ate: string, clienteFinalId: number | null = null): Observable<Dossie> {
     const params = comClienteFinal(new HttpParams().set('dias', dias).set('de', de).set('ate', ate), clienteFinalId);
     return this.doCliente(url => this.http.get<Dossie>(`${url}/dossie`, { params }));
+  }
+
+  /** DRE simples (regime de vencimento) do período; empresaId e clienteFinalId opcionais. */
+  obterDre(de: string, ate: string, empresaId: number | null, clienteFinalId: number | null = null): Observable<Dre> {
+    const params = parametrosDoRelatorio(de, ate, empresaId, clienteFinalId);
+    return this.doCliente(url => this.http.get<Dre>(`${url}/dre`, { params }));
+  }
+
+  exportarDre(de: string, ate: string, empresaId: number | null, clienteFinalId: number | null = null): Observable<HttpResponse<Blob>> {
+    const params = parametrosDoRelatorio(de, ate, empresaId, clienteFinalId);
+    return this.doCliente(url => this.http.get(`${url}/dre/exportar`, { params, observe: 'response', responseType: 'blob' }));
+  }
+
+  obterRealizadoPrevisto(de: string, ate: string, empresaId: number | null, clienteFinalId: number | null = null): Observable<RealizadoPrevisto> {
+    const params = parametrosDoRelatorio(de, ate, empresaId, clienteFinalId);
+    return this.doCliente(url => this.http.get<RealizadoPrevisto>(`${url}/realizado-previsto`, { params }));
+  }
+
+  exportarRealizadoPrevisto(de: string, ate: string, empresaId: number | null, clienteFinalId: number | null = null): Observable<HttpResponse<Blob>> {
+    const params = parametrosDoRelatorio(de, ate, empresaId, clienteFinalId);
+    return this.doCliente(url => this.http.get(`${url}/realizado-previsto/exportar`, { params, observe: 'response', responseType: 'blob' }));
+  }
+
+  obterLimiteDesvio(): Observable<LimiteDesvio> {
+    return this.doCliente(url => this.http.get<LimiteDesvio>(`${url}/realizado-previsto/limite`));
+  }
+
+  alterarLimiteDesvio(percentual: number): Observable<LimiteDesvio> {
+    return this.doCliente(url => this.http.put<LimiteDesvio>(`${url}/realizado-previsto/limite`, { percentual }));
   }
 
   /** Planilha do dossiê: uma aba por bloco e as contas a pagar do período. */
@@ -469,4 +501,13 @@ function comClienteFinal(params: HttpParams, clienteFinalId: number | null): Htt
     return params;
   }
   return params.set('clienteFinalId', String(clienteFinalId));
+}
+
+/** Período, empresa e cliente final do DRE e do realizado × previsto. */
+function parametrosDoRelatorio(de: string, ate: string, empresaId: number | null, clienteFinalId: number | null): HttpParams {
+  let params = comClienteFinal(new HttpParams().set('de', de).set('ate', ate), clienteFinalId);
+  if (empresaId !== null && empresaId !== undefined) {
+    params = params.set('empresaId', String(empresaId));
+  }
+  return params;
 }
