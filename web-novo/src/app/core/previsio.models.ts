@@ -3,9 +3,10 @@ export interface TotalSemana {
   fim: string;
   /** Saídas: contas a pagar em aberto da semana. */
   valor: number;
-  /** Fluxo de caixa: contas a receber em aberto da semana, entradas - saídas e o acumulado. */
+  /** Fluxo de caixa: contas a receber em aberto da semana e entradas - saídas. */
   entradas?: number;
   saldo?: number;
+  /** Saldo inicial + entradas - saídas acumuladas até o fim da semana (sem o fluxo, entradas = 0). */
   saldoAcumulado?: number;
 }
 
@@ -22,6 +23,14 @@ export interface TotalEmpresa {
   proximoVencimento: string | null;
   valorProximoVencimento: number;
   ultimaSincronizacaoEm: string | null;
+  /** Saldo bancário informado pela rede; null = não informado (a projeção da empresa parte de zero). */
+  saldoInicial?: number | null;
+  saldoInicialData?: string | null;
+  saldoInicialInformado?: boolean;
+  /** Texto pronto da API quando o saldo não foi informado; null quando foi. */
+  avisoSaldoInicial?: string | null;
+  /** Saldo inicial + a receber - a pagar no período, só desta empresa. */
+  saldoAcumulado?: number;
 }
 
 export interface ResumoPainel {
@@ -42,6 +51,16 @@ export interface ResumoPainel {
   saldoPeriodo?: number;
   totalReceberVencido?: number;
   quantidadeReceberVencido?: number;
+  /** Soma dos saldos iniciais informados das empresas (as sem saldo entram como zero). */
+  saldoInicial?: number;
+  saldoInicialInformado?: boolean;
+  empresasSemSaldoInicial?: number;
+  /** Data comum dos saldos; null quando as datas diferem (cada empresa traz a sua) ou nenhuma informou. */
+  saldoInicialData?: string | null;
+  /** Texto pronto da API quando falta saldo inicial; null quando todas informaram. */
+  avisoSaldoInicial?: string | null;
+  /** Saldo inicial + entradas - saídas do período. */
+  saldoAcumuladoFinal?: number;
   semanas: TotalSemana[];
   empresas: TotalEmpresa[];
   /** As notas pendentes que vencem primeiro (até 5); as demais ficam em Notas pendentes. */
@@ -160,10 +179,20 @@ export interface Empresa {
   sefazUltimaBuscaEm?: string | null;
   sefazSituacao?: string | null;
   uf?: string | null;
+  /** Saldo bancário da empresa numa data (pode ser negativo); null = não informado. */
+  saldoInicial?: number | null;
+  saldoInicialData?: string | null;
+  saldoInicialInformado?: boolean;
   ativo: boolean;
   /** Rede BPO: o cliente final dono do CNPJ (nulo = do próprio BPO). */
   clienteFinalId?: number | null;
   clienteFinalNome?: string | null;
+}
+
+/** Saldo inicial a gravar: data vazia = hoje. */
+export interface SaldoInicial {
+  valor: number;
+  data: string | null;
 }
 
 export type OrigemAplicativoErp = 'Empresa' | 'Rede' | 'Padrao';
@@ -296,6 +325,8 @@ export interface Usuario {
   redeBpo?: boolean;
   /** Só consulta (painel, dossiê, contas, notas): sem cadastro nem configuração. */
   somenteConsulta?: boolean;
+  /** Admin e Gestor informam o saldo inicial das empresas; o Cliente só vê (decidido pela API). */
+  podeAlterarSaldoInicial?: boolean;
 }
 
 export const PERFIL_CLIENTE = 'Cliente';
@@ -690,7 +721,7 @@ export const DESCRICAO_ETAPA: { [etapa: string]: string } = {
   LancamentoContaPagar: 'Lançamento da conta a pagar'
 };
 
-export type TipoAviso = 'NotaComProblema' | 'BlingDesconectado' | 'CaixaEmailFalhando' | 'ContasVencidas';
+export type TipoAviso = 'NotaComProblema' | 'BlingDesconectado' | 'CaixaEmailFalhando' | 'ContasVencidas' | 'WhatsAppFalhando';
 
 /** Um problema em aberto que precisa de alguém (sininho do topo). */
 export interface Aviso {
@@ -721,12 +752,17 @@ export interface ResumoSemanal {
   ultimoEnvioEm: string | null;
   // Usuários ativos da rede que recebem
   destinatarios: number;
+  /** O mesmo resumo por WhatsApp, no mesmo dia e hora. */
+  whatsAppAtivo?: boolean;
+  whatsAppDisponivel?: boolean;
+  whatsAppDestinatarios?: number;
 }
 
 export interface AlteracaoResumoSemanal {
   ativo: boolean;
   dia: number;
   hora: number;
+  whatsAppAtivo?: boolean;
 }
 
 // ---------- Saúde das integrações (admin) ----------
@@ -734,6 +770,16 @@ export interface AlteracaoResumoSemanal {
 export interface SaudeCaixa {
   usuario: string;
   ultimaLeituraEm: string | null;
+  ultimaFalhaEm: string | null;
+  ultimoErro: string | null;
+  falhando: boolean;
+}
+
+// WhatsApp da rede: o último dia com envio (nulo quando ainda não houve) e se nada saiu nele
+export interface SaudeWhatsApp {
+  ultimoDia: string | null;
+  enviados: number;
+  falhas: number;
   ultimaFalhaEm: string | null;
   ultimoErro: string | null;
   falhando: boolean;
@@ -761,6 +807,8 @@ export interface SaudeRede {
   atencao: boolean;
   avisosAbertos: number;
   caixa: SaudeCaixa | null;
+  // Nulo quando a rede não usa WhatsApp
+  whatsApp?: SaudeWhatsApp | null;
   notasAguardando: number;
   notasComProblema: number;
   ultimaNotaEm: string | null;
@@ -840,6 +888,21 @@ export interface AlertasVencimento {
   avisoVencidasDias: number;
   alertaDiarioAtivo: boolean;
   alertaDiarioHora: number;
+  /** WhatsApp: canal a mais, na mesma hora, com antecedência de 1, 3 ou 7 dias. */
+  whatsAppAtivo?: boolean;
+  whatsAppAntecedenciaDias?: number;
+  /** Só leitura: o servidor tem o WhatsApp configurado e quantos usuários da rede autorizaram. */
+  whatsAppDisponivel?: boolean;
+  whatsAppDestinatarios?: number;
+}
+
+/** O WhatsApp do usuário logado: número e consentimento para receber os alertas. */
+export interface MeuWhatsApp {
+  telefone: string | null;
+  optIn: boolean;
+  optInEm?: string | null;
+  /** Administradores não recebem os alertas da rede (só o teste). */
+  recebeAlertasDaRede?: boolean;
 }
 
 /** Conferência com o Bling da rede: evita lançar de novo a nota lançada à mão e fecha as pendentes encontradas lá. */
@@ -859,7 +922,7 @@ export interface Dossie {
   /** Rede BPO: o dossiê é só deste cliente final. */
   clienteFinalId?: number | null;
   clienteFinalNome?: string | null;
-  empresas: { nome: string; cnpj: string }[];
+  empresas: EmpresaDossie[];
   geradoEm: string;
   dias: number;
   de: string;
@@ -869,6 +932,17 @@ export interface Dossie {
   comparativo: ComparativoDossie;
 }
 
+export interface EmpresaDossie {
+  nome: string;
+  cnpj: string;
+  /** Saldo bancário informado; null = não informado (a projeção da empresa parte de zero). */
+  saldoInicial?: number | null;
+  saldoInicialData?: string | null;
+  saldoInicialInformado?: boolean;
+  avisoSaldoInicial?: string | null;
+  saldoAcumulado?: number;
+}
+
 export interface ProjecaoCaixa {
   inicio: string;
   fim: string;
@@ -876,6 +950,14 @@ export interface ProjecaoCaixa {
   totalEntradas: number;
   totalSaidas: number;
   saldo: number;
+  /** Soma dos saldos iniciais informados; as empresas sem saldo entram como zero. */
+  saldoInicial?: number;
+  saldoInicialInformado?: boolean;
+  empresasSemSaldoInicial?: number;
+  saldoInicialData?: string | null;
+  avisoSaldoInicial?: string | null;
+  /** Saldo inicial + entradas - saídas do período. */
+  saldoFinal?: number;
   saidasVencidas: number;
   entradasVencidas: number;
   mediaSaidasSemana: number;

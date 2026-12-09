@@ -1,3 +1,4 @@
+using Previsio.Aplicacao.WhatsApp;
 using Previsio.Aplicacao.Abstracoes.Erp;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -219,7 +220,8 @@ public static class ServicosDeTeste
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger<AlertaVencimentosService> logger)
+        ILogger<AlertaVencimentosService> logger,
+        IEnvioWhatsApp? whatsapp = null)
     {
         return new AlertaVencimentosService(
             new Repositorio<Cliente>(db),
@@ -232,7 +234,37 @@ public static class ServicosDeTeste
             logger,
             Options.Create(new AlertaVencimentosOptions()),
             new Repositorio<FormaPagamento>(db),
+            Options.Create(new FormasPagamentoOptions()),
+            whatsapp ?? new WhatsAppDeTeste { Configurado = false });
+    }
+
+    public static EnvioWhatsAppService EnvioWhatsAppService(PrevisioDbContext db, IEnvioWhatsApp whatsapp, TimeProvider relogio)
+    {
+        return new EnvioWhatsAppService(
+            new Repositorio<EnvioWhatsApp>(db), whatsapp, relogio, NullLogger<EnvioWhatsAppService>.Instance);
+    }
+
+    public static AlertaWhatsAppService AlertaWhatsAppService(
+        PrevisioDbContext db, IEnvioWhatsApp whatsapp, IConfiguration configuracao, TimeProvider relogio)
+    {
+        return new AlertaWhatsAppService(
+            new Repositorio<Cliente>(db),
+            new Repositorio<Usuario>(db),
+            new Repositorio<Empresa>(db),
+            new Repositorio<ContaPagarSincronizada>(db),
+            new Repositorio<FormaPagamento>(db),
+            EnvioWhatsAppService(db, whatsapp, relogio),
+            whatsapp,
+            configuracao,
+            relogio,
+            NullLogger<AlertaWhatsAppService>.Instance,
+            Options.Create(new AlertaVencimentosOptions()),
             Options.Create(new FormasPagamentoOptions()));
+    }
+
+    public static MeuWhatsAppService MeuWhatsAppService(PrevisioDbContext db, TimeProvider relogio)
+    {
+        return new MeuWhatsAppService(new Repositorio<Usuario>(db), relogio);
     }
 
     public static LancamentoNotaService LancamentoNotaService(
@@ -364,6 +396,7 @@ public static class ServicosDeTeste
             new Repositorio<Cliente>(db),
             new Repositorio<Aviso>(db),
             new Repositorio<NotaFiscal>(db),
+            new Repositorio<EnvioWhatsApp>(db),
             avisos,
             agenda,
             relogio);
@@ -425,6 +458,7 @@ public static class ServicosDeTeste
             new Repositorio<NotaFiscal>(db),
             new Repositorio<NotaSoPdf>(db),
             new Repositorio<ContaPagarSincronizada>(db),
+            new Repositorio<EnvioWhatsApp>(db),
             email,
             configuracao,
             relogio,
@@ -460,8 +494,10 @@ public static class ServicosDeTeste
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger<ResumoSemanalService> logger)
+        ILogger<ResumoSemanalService> logger,
+        IEnvioWhatsApp? whatsapp = null)
     {
+        IEnvioWhatsApp provedor = whatsapp ?? new WhatsAppDeTeste { Configurado = false };
         return new ResumoSemanalService(
             new Repositorio<Cliente>(db),
             new Repositorio<Usuario>(db),
@@ -473,7 +509,9 @@ public static class ServicosDeTeste
             email,
             configuracao,
             relogio,
-            logger);
+            logger,
+            provedor,
+            EnvioWhatsAppService(db, provedor, relogio));
     }
 
     public static RegistroNotaService RegistroNotaService(PrevisioDbContext db)

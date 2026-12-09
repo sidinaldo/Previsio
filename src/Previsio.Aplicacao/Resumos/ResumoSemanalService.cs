@@ -9,6 +9,7 @@ using Previsio.Aplicacao.Clientes;
 using Previsio.Aplicacao.Notas;
 using Previsio.Aplicacao.Avisos;
 using Previsio.Aplicacao.Dtos;
+using Previsio.Aplicacao.WhatsApp;
 
 namespace Previsio.Aplicacao.Resumos;
 
@@ -37,6 +38,8 @@ public class ResumoSemanalService
     private readonly IConfiguration _configuracao;
     private readonly TimeProvider _relogio;
     private readonly ILogger<ResumoSemanalService> _logger;
+    private readonly IEnvioWhatsApp _whatsapp;
+    private readonly EnvioWhatsAppService _envioWhatsApp;
 
     public ResumoSemanalService(
         IRepositorio<Cliente> clientes,
@@ -49,8 +52,12 @@ public class ResumoSemanalService
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger<ResumoSemanalService> logger)
+        ILogger<ResumoSemanalService> logger,
+        IEnvioWhatsApp whatsapp,
+        EnvioWhatsAppService envioWhatsApp)
     {
+        _whatsapp = whatsapp;
+        _envioWhatsApp = envioWhatsApp;
         _clientes = clientes;
         _usuarios = usuarios;
         _empresas = empresas;
@@ -95,6 +102,10 @@ public class ResumoSemanalService
         cliente.ResumoSemanalAtivo = dados.Ativo;
         cliente.ResumoSemanalDia = dados.Dia;
         cliente.ResumoSemanalHora = dados.Hora;
+        if (dados.WhatsAppAtivo.HasValue)
+        {
+            cliente.WhatsAppResumoAtivo = dados.WhatsAppAtivo.Value;
+        }
         await _clientes.SalvarAsync(cancelamento);
         return Resultado<ResumoSemanalDto>.Ok(await ParaDtoAsync(cliente, cancelamento));
     }
@@ -139,6 +150,8 @@ public class ResumoSemanalService
     /// <summary>
     /// Chamado de hora em hora: envia o resumo das redes cujo dia chegou (o dia da semana escolhido
     /// ou qualquer dia útil) e cuja hora já passou, uma vez por dia. Se o servidor ficou fora na hora marcada, envia na primeira hora seguinte do mesmo dia.
+    /// Com o WhatsApp do resumo ligado, o mesmo resumo vai também por WhatsApp, só na hora marcada (nunca
+    /// atrasado), depois do e-mail: falha no WhatsApp não muda o e-mail.
     /// </summary>
     public async Task EnviarDevidosAsync(CancellationToken cancelamento)
     {
@@ -150,7 +163,7 @@ public class ResumoSemanalService
         List<int> redes = await _clientes.Consultar().Where(PeriodoTeste.Processa(agoraUtc)).Select(c => c.Id).ToListAsync(cancelamento);
         List<Cliente> clientes = await _clientes.Consultar()
             .Where(c => redes.Contains(c.Id)
-                && c.ResumoSemanalAtivo
+                && (c.ResumoSemanalAtivo || c.WhatsAppResumoAtivo)
                 && (c.ResumoSemanalDia == diaDaSemana || (diaUtil && c.ResumoSemanalDia == TodoDiaUtil))
                 && c.ResumoSemanalHora <= agoraLocal.Hour)
             .ToListAsync(cancelamento);
@@ -162,26 +175,83 @@ public class ResumoSemanalService
                 continue;
             }
 
-            if (!_email.Configurado)
+            // Montado uma vez, antes de marcar o envio: o e-mail e o WhatsApp mostram o mesmo resumo
+            ResumoSemanal? resumo = null;
+            if (cliente.ResumoSemanalAtivo)
             {
-                _logger.LogWarning("Smtp não configurado: resumo semanal da rede {ClienteId} não enviado", cliente.Id);
-                cliente.ResumoSemanalEnviadoEm = agoraUtc;
-                continue;
+                resumo = await EnviarEmailsAsync(cliente, cancelamento);
             }
-
-            List<Usuario> usuarios = await DestinatariosAsync(cliente.Id, cancelamento);
-            if (cliente.EhBpo)
+            if (cliente.WhatsAppResumoAtivo)
             {
-                await EnviarBpoAsync(cliente, usuarios, cancelamento);
-            }
-            else if (usuarios.Count > 0)
-            {
-                ResumoSemanal resumo = await MontarAsync(cliente, cancelamento);
-                await EnviarParaAsync(resumo, usuarios, cancelamento);
+                await EnviarWhatsAppAsync(cliente, resumo, agoraLocal, cancelamento);
             }
             cliente.ResumoSemanalEnviadoEm = agoraUtc;
         }
         await _clientes.SalvarAsync(cancelamento);
+    }
+
+    // O e-mail como era: sem Smtp, só registra no log; devolve o resumo quando montou
+    private async Task<ResumoSemanal?> EnviarEmailsAsync(Cliente cliente, CancellationToken cancelamento)
+    {
+        ResumoSemanal? resumo = null;
+        if (!_email.Configurado)
+        {
+            _logger.LogWarning("Smtp não configurado: resumo semanal da rede {ClienteId} não enviado", cliente.Id);
+            return null;
+        }
+
+        List<Usuario> usuarios = await DestinatariosAsync(cliente.Id, cancelamento);
+        if (cliente.EhBpo)
+        {
+            // Um resumo por cliente final; o da rede toda não é montado
+            await EnviarBpoAsync(cliente, usuarios, cancelamento);
+            return null;
+        }
+        if (usuarios.Count > 0)
+        {
+            resumo = await MontarAsync(cliente, cancelamento);
+            await EnviarParaAsync(resumo, usuarios, cancelamento);
+        }
+        return resumo;
+    }
+
+    /// <summary>
+    /// O mesmo resumo do e-mail (a versão em texto) por WhatsApp, para quem autorizou. Só na hora marcada;
+    /// qualquer falha fica no registro dos envios e no log, sem subir.
+    /// </summary>
+    private async Task EnviarWhatsAppAsync(Cliente cliente, ResumoSemanal? resumo, DateTime agoraLocal, CancellationToken cancelamento)
+    {
+        if (!_whatsapp.Configurado || cliente.ResumoSemanalHora != agoraLocal.Hour)
+        {
+            return;
+        }
+        try
+        {
+            List<Usuario> usuarios = await DestinatariosWhatsApp.Da(_usuarios.ConsultarSomenteLeitura(), cliente.Id)
+                .OrderBy(u => u.Id)
+                .ToListAsync(cancelamento);
+            if (usuarios.Count == 0)
+            {
+                return;
+            }
+            if (resumo == null)
+            {
+                resumo = await MontarAsync(cliente, cancelamento);
+            }
+            foreach (Usuario usuario in usuarios)
+            {
+                string texto = ModeloWhatsAppResumo.Montar(resumo, usuario, UrlFront());
+                await _envioWhatsApp.EnviarAsync(cliente.Id, usuario, TipoEnvioWhatsApp.ResumoSemanal, agoraLocal.Date, texto, cancelamento);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception erro)
+        {
+            _logger.LogError(erro, "Falha no resumo semanal por WhatsApp da rede {ClienteId}", cliente.Id);
+        }
     }
 
     /// <summary>
@@ -384,6 +454,9 @@ public class ResumoSemanalService
         dto.Hora = cliente.ResumoSemanalHora;
         dto.UltimoEnvioEm = cliente.ResumoSemanalEnviadoEm;
         dto.Destinatarios = (await DestinatariosAsync(cliente.Id, cancelamento)).Count;
+        dto.WhatsAppAtivo = cliente.WhatsAppResumoAtivo;
+        dto.WhatsAppDisponivel = _whatsapp.Configurado;
+        dto.WhatsAppDestinatarios = await DestinatariosWhatsApp.Da(_usuarios.ConsultarSomenteLeitura(), cliente.Id).CountAsync(cancelamento);
         return dto;
     }
 

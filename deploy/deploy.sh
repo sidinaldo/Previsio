@@ -14,11 +14,13 @@ if [ ! -f .env ]; then
     exit 1
 fi
 
-# O Tunnel da Nexora entrega o tráfego pela rede dela; sem ela o painel fica fora do ar
-if ! docker network inspect nexora_borda > /dev/null 2>&1; then
-    echo "ERRO: a rede nexora_borda não existe. Suba a Nexora antes (ela cria a rede)." >&2
-    exit 1
-fi
+# O Tunnel da Nexora entrega o tráfego pela rede dela, e o WhatsApp sai pela Evolution dela
+for rede in nexora_borda nexora_evo; do
+    if ! docker network inspect "$rede" > /dev/null 2>&1; then
+        echo "ERRO: a rede $rede não existe. Suba a Nexora antes (ela cria a rede)." >&2
+        exit 1
+    fi
+done
 
 echo "== 1/5 build =="
 $COMPOSE build

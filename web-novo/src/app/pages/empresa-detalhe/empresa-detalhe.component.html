@@ -73,6 +73,9 @@
       </div>
 
       <div class="col-lg-4">
+        @if (empresa(); as e) {
+          <app-saldo-inicial [empresa]="e" [dias]="dias" (alterado)="carregarEmpresa()" />
+        }
         <div class="card">
           <div class="pv-card__cabecalho">
             <div>

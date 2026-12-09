@@ -29,6 +29,18 @@ public class Empresa : ICaixaEmail
     public DateTime? ImapUltimaFalhaConexaoEm { get; set; }
     public string? ImapUltimoErroConexao { get; set; }
 
+    // Saldo bancário da empresa numa data, informado pela rede: é o ponto de partida do saldo acumulado
+    // do painel e da projeção do Dossiê. Pode ser negativo (conta no cheque especial).
+    // Nulo = não informado: a projeção parte de zero e as telas avisam; o Previsio não inventa valor.
+    public decimal? SaldoInicial { get; set; }
+    // Data a que o saldo se refere (só a data). Preenchida junto com o saldo; padrão, o dia em que foi informado.
+    public DateTime? SaldoInicialData { get; set; }
+
+    public bool SaldoInicialInformado
+    {
+        get { return SaldoInicial.HasValue; }
+    }
+
     // ERP desta empresa: define com qual integração as contas são lançadas e sincronizadas
     public TipoErp Erp { get; set; } = TipoErp.Bling;
 

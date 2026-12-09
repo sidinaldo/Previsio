@@ -22,6 +22,7 @@ public static class UsuarioMapeamento
             dto.ClienteFinalNome = usuario.ClienteFinal.Nome;
         }
         dto.SomenteConsulta = usuario.ClienteFinalId.HasValue;
+        dto.PodeAlterarSaldoInicial = Perfis.PodeAlterarSaldoInicial(usuario.Perfil);
         return dto;
     }
 }

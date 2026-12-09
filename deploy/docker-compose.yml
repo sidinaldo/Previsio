@@ -81,9 +81,16 @@ services:
 
       # IP real atrás do Cloudflare (ver o banner do topo)
       Proxy__CabecalhoIpReal: ${CABECALHO_IP_REAL:-CF-Connecting-IP}
+
+      # ⚠️ WHATSAPP PELA EVOLUTION DA NEXORA, pela rede interna dela (nexora_evo), sem hostname
+      # público. Vazios, o WhatsApp fica desligado e o e-mail segue igual. A instância é a do
+      # número remetente do Previsio, criada no painel da Evolution.
+      WhatsApp__BaseUrl: ${WHATSAPP_BASE_URL:-}
+      WhatsApp__ApiKey: ${WHATSAPP_API_KEY:-}
+      WhatsApp__Instancia: ${WHATSAPP_INSTANCIA:-}
     volumes:
       - chaves:/app/chaves
-    networks: [interna]
+    networks: [interna, nexora_evo]
 
   # ------------------------------------------------------------------ banco
   db:
@@ -146,6 +153,9 @@ networks:
     name: previsio_interna
   # A borda da Nexora, onde está o cloudflared
   nexora_borda:
+    external: true
+  # A rede da Evolution da Nexora: só a API entra, para mandar o WhatsApp
+  nexora_evo:
     external: true
 
 volumes:

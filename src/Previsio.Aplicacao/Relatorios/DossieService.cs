@@ -167,14 +167,13 @@ public class DossieService
         dossie.Dias = dias;
         dossie.De = inicio;
         dossie.Ate = fim;
-        foreach (Empresa empresa in empresas)
-        {
-            dossie.Empresas.Add(new EmpresaDossieDto { Nome = empresa.Nome, Cnpj = empresa.Cnpj });
-        }
-
         // 1) Projeção: as semanas do painel no horizonte escolhido
         ResumoPainel resumo = await _painel.ResumoAsync(clienteId, dias, clienteFinalId, cancelamento);
         dossie.Projecao = CalculoDossie.Projecao(resumo, _opcoes.FatorSemanaCriticaValido());
+        foreach (Empresa empresa in empresas)
+        {
+            dossie.Empresas.Add(CalculoDossie.EmpresaDoCabecalho(empresa, resumo));
+        }
 
         // Contas a pagar do período (pagas e em aberto; devolvidas e canceladas não saem do caixa)
         DateTime fimDoDia = fim.AddDays(1);

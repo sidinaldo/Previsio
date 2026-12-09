@@ -8,10 +8,11 @@ import { NotasPendentesComponent } from '../notas-pendentes/notas-pendentes.comp
 import { TAMANHO_PAGINA_PADRAO, paginar } from '../../core/paginacao';
 import { PaginacaoComponent } from '../../shared/paginacao/paginacao.component';
 import { ErpService } from '../../core/erp.service';
+import { SaldoInicialComponent } from '../../shared/saldo-inicial/saldo-inicial.component';
 
 @Component({
   selector: 'app-empresa-detalhe',
-  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, NotasPendentesComponent, PaginacaoComponent],
+  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe, NotasPendentesComponent, PaginacaoComponent, SaldoInicialComponent],
   templateUrl: './empresa-detalhe.component.html'
 })
 export class EmpresaDetalheComponent {
@@ -32,6 +33,12 @@ export class EmpresaDetalheComponent {
   readonly vencimentosDaPagina = computed(() => paginar(this.vencimentos(), this.pagina(), this.tamanhoPagina()));
 
   constructor() {
+    this.carregarEmpresa();
+    this.previsio.obterVencimentos(this.empresaId, this.dias).subscribe(lista => this.vencimentos.set(lista));
+  }
+
+  /** Os números da empresa vêm do painel da rede (inclui o saldo inicial e o projetado). */
+  carregarEmpresa(): void {
     this.previsio.obterPainel(this.dias).subscribe(resumo => {
       const encontrada = resumo.empresas.find(e => e.empresaId === this.empresaId);
       if (encontrada) {
@@ -40,7 +47,5 @@ export class EmpresaDetalheComponent {
         this.empresa.set(null);
       }
     });
-
-    this.previsio.obterVencimentos(this.empresaId, this.dias).subscribe(lista => this.vencimentos.set(lista));
   }
 }

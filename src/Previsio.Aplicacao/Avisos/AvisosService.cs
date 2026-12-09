@@ -6,6 +6,7 @@ using Previsio.Core.Contratos;
 using Previsio.Aplicacao.Abstracoes;
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.Notas;
+using Previsio.Aplicacao.WhatsApp;
 
 namespace Previsio.Aplicacao.Avisos;
 
@@ -36,6 +37,7 @@ public class AvisosService
     private readonly IRepositorio<NotaFiscal> _notas;
     private readonly IRepositorio<NotaSoPdf> _notasSoPdf;
     private readonly IRepositorio<ContaPagarSincronizada> _contasPagar;
+    private readonly IRepositorio<EnvioWhatsApp> _enviosWhatsApp;
     private readonly IEnvioEmail _email;
     private readonly IConfiguration _configuracao;
     private readonly TimeProvider _relogio;
@@ -48,6 +50,7 @@ public class AvisosService
         IRepositorio<NotaFiscal> notas,
         IRepositorio<NotaSoPdf> notasSoPdf,
         IRepositorio<ContaPagarSincronizada> contasPagar,
+        IRepositorio<EnvioWhatsApp> enviosWhatsApp,
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
@@ -59,6 +62,7 @@ public class AvisosService
         _notas = notas;
         _notasSoPdf = notasSoPdf;
         _contasPagar = contasPagar;
+        _enviosWhatsApp = enviosWhatsApp;
         _email = email;
         _configuracao = configuracao;
         _relogio = relogio;
@@ -344,7 +348,54 @@ public class AvisosService
             problemas.Add(ProblemaDaCaixa("caixa-rede:" + cliente.Id, cliente, null));
         }
 
+        ProblemaAtual? whatsApp = await WhatsAppFalhandoAsync(cliente, cancelamento);
+        if (whatsApp != null)
+        {
+            problemas.Add(whatsApp);
+        }
+
         return problemas;
+    }
+
+    /// <summary>
+    /// Um aviso quando, no último dia com envio, o WhatsApp falhou com todos os destinatários
+    /// (número bloqueado ou desconectado). Some sozinho quando um dia seguinte entrega
+    /// ou quando a rede desliga o WhatsApp. O e-mail dos alertas continua saindo normalmente.
+    /// </summary>
+    private async Task<ProblemaAtual?> WhatsAppFalhandoAsync(Cliente cliente, CancellationToken cancelamento)
+    {
+        if (!SituacaoWhatsAppRede.Ligado(cliente))
+        {
+            return null;
+        }
+        DateTime hoje = PeriodoTeste.HojeBrasil(_relogio.GetUtcNow().UtcDateTime);
+        List<EnvioWhatsApp> envios = await SituacaoWhatsAppRede
+            .Recentes(_enviosWhatsApp.ConsultarSomenteLeitura().Where(e => e.ClienteId == cliente.Id), hoje)
+            .ToListAsync(cancelamento);
+        SituacaoWhatsAppRede? situacao = SituacaoWhatsAppRede.Do(envios);
+        if (situacao == null || !situacao.Falhando)
+        {
+            return null;
+        }
+
+        string mensagens;
+        if (situacao.Falhas == 1)
+        {
+            mensagens = "1 mensagem";
+        }
+        else
+        {
+            mensagens = situacao.Falhas + " mensagens";
+        }
+        var problema = new ProblemaAtual();
+        problema.Tipo = TipoAviso.WhatsAppFalhando;
+        problema.Chave = "whatsapp:" + cliente.Id;
+        problema.Titulo = "WhatsApp sem entregar os alertas";
+        problema.Mensagem = Limitar("Em " + situacao.UltimoDia.ToString("dd/MM/yyyy") + " nenhuma mensagem saiu ("
+            + mensagens + " com falha). Os alertas continuam indo por e-mail. Confira o número do WhatsApp do Previsio. "
+            + (situacao.UltimoErro ?? ""), 500);
+        problema.Link = "/pages/configuracoes";
+        return problema;
     }
 
     /// <summary>

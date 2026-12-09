@@ -23,6 +23,20 @@ public class ResumoPainel
     public decimal TotalReceberVencido { get; set; }
     public int QuantidadeReceberVencido { get; set; }
 
+    // Saldo inicial: soma dos saldos bancários informados das empresas do painel. Empresa sem saldo
+    // informado entra como zero (nada é inventado) e o aviso diz isso.
+    public decimal SaldoInicial { get; set; }
+    // Ao menos uma empresa informou o saldo
+    public bool SaldoInicialInformado { get; set; }
+    public int EmpresasSemSaldoInicial { get; set; }
+    // Data dos saldos quando todas as empresas informadas usam a mesma; nula quando as datas diferem
+    // (cada empresa traz a sua em Empresas) ou quando nenhuma informou
+    public DateTime? SaldoInicialData { get; set; }
+    // Nulo quando todas as empresas informaram o saldo
+    public string? AvisoSaldoInicial { get; set; }
+    // Saldo inicial + entradas - saídas do período: o saldo acumulado da última semana
+    public decimal SaldoAcumuladoFinal { get; set; }
+
     public List<TotalSemana> Semanas { get; set; } = new List<TotalSemana>();
     // Saídas do período por categoria: as maiores, Outras, Sem categoria e A conferir
     public List<TotalCategoria> Categorias { get; set; } = new List<TotalCategoria>();

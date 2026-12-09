@@ -223,6 +223,36 @@
           }
         </div>
 
+        <!-- Saldo projetado: saldo inicial das empresas + entradas - saídas do período.
+             Fora do grid de indicadores, para não mudar a grade de 4 por linha -->
+        <div class="card pv-saldo-projetado">
+          <div class="pv-saldo-projetado__item">
+            <span class="pv-kpi__rotulo">Saldo inicial</span>
+            @if (r.saldoInicialInformado) {
+              <strong class="pv-numero" [class.pv-valor--negativo]="(r.saldoInicial ?? 0) < 0">{{ (r.saldoInicial ?? 0) | currency:'BRL' }}</strong>
+              <span class="pv-tabela__auxiliar">
+                @if (r.saldoInicialData) {
+                  Saldo inicial em {{ r.saldoInicialData | date:'dd/MM/yyyy' }}
+                } @else {
+                  Datas diferentes: veja cada empresa em "Por empresa"
+                }
+              </span>
+            } @else {
+              <strong class="pv-dossie__sem">Não informado</strong>
+            }
+          </div>
+          <div class="pv-saldo-projetado__item">
+            <span class="pv-kpi__rotulo">Saldo em {{ dias() }} dias</span>
+            <strong class="pv-numero" [class.pv-valor--negativo]="(r.saldoAcumuladoFinal ?? 0) < 0">{{ (r.saldoAcumuladoFinal ?? 0) | currency:'BRL' }}</strong>
+            <span class="pv-tabela__auxiliar">Saldo inicial + entradas − saídas em aberto do período</span>
+          </div>
+          @if (r.avisoSaldoInicial) {
+            <p class="pv-saldo-projetado__aviso text-warning" role="note">
+              <i class="material-icons" aria-hidden="true">info</i> {{ r.avisoSaldoInicial }}
+            </p>
+          }
+        </div>
+
         <!-- Notas que ainda não estão no ERP: ficam fora da previsão até serem lançadas -->
         @if (notasParaResolver().length > 0) {
           <div class="card">
@@ -498,6 +528,7 @@
                   }
                   <th class="text-right">Notas fora do {{ erp() }}</th>
                   <th>Próximo a pagar</th>
+                  <th class="text-right">Saldo em {{ dias() }} dias</th>
                 </tr>
               </thead>
               <tbody>
@@ -530,6 +561,14 @@
                         —
                       }
                     </td>
+                    <td class="text-right">
+                      <span class="pv-numero" [class.pv-valor--negativo]="(empresa.saldoAcumulado ?? 0) < 0">{{ (empresa.saldoAcumulado ?? 0) | currency:'BRL' }}</span>
+                      @if (empresa.saldoInicialInformado) {
+                        <span class="pv-tabela__auxiliar">Saldo inicial {{ empresa.saldoInicial | currency:'BRL' }} em {{ empresa.saldoInicialData | date:'dd/MM/yyyy' }}</span>
+                      } @else {
+                        <span class="pv-tabela__auxiliar text-warning">{{ empresa.avisoSaldoInicial }}</span>
+                      }
+                    </td>
                   </tr>
                 }
                 <tr class="pv-tabela__total">
@@ -547,6 +586,7 @@
                     }
                   </td>
                   <td></td>
+                  <td class="text-right pv-numero" [class.pv-valor--negativo]="(r.saldoAcumuladoFinal ?? 0) < 0">{{ (r.saldoAcumuladoFinal ?? 0) | currency:'BRL' }}</td>
                 </tr>
               </tbody>
             </table>

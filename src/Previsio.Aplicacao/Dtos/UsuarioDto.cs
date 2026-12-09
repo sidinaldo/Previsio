@@ -9,6 +9,8 @@ public class UsuarioDto
     public string Perfil { get; set; } = "";
     public bool Ativo { get; set; }
     public DateTime? UltimoAcessoEm { get; set; }
+    // Admin e Gestor informam o saldo inicial das empresas; o Cliente só vê
+    public bool PodeAlterarSaldoInicial { get; set; }
     // Só no login e em /auth/eu: nome do ERP da rede do usuário nos textos do painel; nulo para o admin
     public string? ErpNome { get; set; }
     // Usuário de um cliente final de BPO: só consulta as empresas desse cliente final

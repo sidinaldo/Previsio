@@ -103,6 +103,42 @@ describe('PainelComponent (visual)', () => {
     expect(tela.textContent).toContain('ainda vai olhar no Bling');
   });
 
+  it('saldo inicial informado: mostra o saldo, a data e o projetado já com ele', async () => {
+    const dados = resumo([12000, 0, 0], 0);
+    dados.saldoInicial = 10000;
+    dados.saldoInicialInformado = true;
+    dados.saldoInicialData = '2026-12-08T00:00:00';
+    dados.saldoAcumuladoFinal = -2000;
+    dados.avisoSaldoInicial = null;
+    dados.empresas = [{
+      empresaId: 1, nome: 'Centro', cnpj: '11222333000181', quantidadeContas: 1, valor: 12000, notasPendentes: 0, valorNotasPendentes: 0,
+      proximoVencimento: null, valorProximoVencimento: 0, ultimaSincronizacaoEm: null,
+      saldoInicial: 10000, saldoInicialData: '2026-12-08T00:00:00', saldoInicialInformado: true, avisoSaldoInicial: null, saldoAcumulado: -2000
+    }];
+    const { tela } = await montar(dados);
+    const faixa = tela.querySelector('.pv-saldo-projetado') as HTMLElement;
+    expect(faixa.textContent).toContain('R$10,000.00');
+    expect(faixa.textContent).toContain('Saldo inicial em 08/12/2026');
+    expect(faixa.textContent).toContain('-R$2,000.00');
+    expect(faixa.querySelector('.pv-saldo-projetado__aviso')).toBeNull();
+    // A grade de indicadores continua com 4
+    expect(tela.querySelectorAll('.pv-kpi').length).toBe(4);
+    expect(tela.textContent).toContain('Saldo inicial R$10,000.00 em 08/12/2026');
+  });
+
+  it('sem saldo inicial: avisa que a projeção parte de zero, sem inventar valor', async () => {
+    const dados = resumo([12000, 0, 0], 0);
+    dados.saldoInicial = 0;
+    dados.saldoInicialInformado = false;
+    dados.saldoAcumuladoFinal = -12000;
+    dados.avisoSaldoInicial = 'Saldo inicial não informado — projeção parte de zero';
+    const { tela } = await montar(dados);
+    const faixa = tela.querySelector('.pv-saldo-projetado') as HTMLElement;
+    expect(faixa.textContent).toContain('Não informado');
+    expect(faixa.querySelector('.pv-saldo-projetado__aviso')!.textContent).toContain('Saldo inicial não informado — projeção parte de zero');
+    expect(faixa.textContent).toContain('-R$12,000.00');
+  });
+
   it('sem categorias no resumo o card não aparece', async () => {
     const { tela } = await montar(resumo([1000, 2500, 0], 0));
     expect(tela.querySelector('.pv-categorias-painel')).toBeNull();

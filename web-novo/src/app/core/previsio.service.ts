@@ -14,6 +14,8 @@ import {
   Cliente,
   EmailIgnorado,
   Empresa,
+  SaldoInicial,
+  MeuWhatsApp,
   FiltroContas,
   FiltroFalhas,
   FiltroNotas,
@@ -275,6 +277,20 @@ export class PrevisioService {
     return this.http.post<void>(`${this.api}/clientes/${clienteId}/alertas-vencimento/teste`, {});
   }
 
+  /** O alerta de hoje por WhatsApp, só para quem clicou (com o WhatsApp dele cadastrado e autorizado). */
+  enviarAlertaWhatsAppTeste(clienteId: number): Observable<void> {
+    return this.http.post<void>(`${this.api}/clientes/${clienteId}/alertas-vencimento/whatsapp/teste`, {});
+  }
+
+  /** O WhatsApp do usuário logado (número e consentimento). */
+  obterMeuWhatsApp(): Observable<MeuWhatsApp> {
+    return this.http.get<MeuWhatsApp>(`${this.api}/auth/whatsapp`);
+  }
+
+  alterarMeuWhatsApp(dados: MeuWhatsApp): Observable<MeuWhatsApp> {
+    return this.http.put<MeuWhatsApp>(`${this.api}/auth/whatsapp`, dados);
+  }
+
   /** Notas que chegaram por e-mail só em PDF e ainda precisam do XML. */
   obterNotasSoPdf(empresaId?: number): Observable<NotaSoPdf[]> {
     let params = new HttpParams();
@@ -316,6 +332,16 @@ export class PrevisioService {
   /** Liga ou desliga a busca completa das NF-e da empresa na SEFAZ. */
   alterarBuscaSefaz(empresaId: number, ativa: boolean): Observable<Empresa> {
     return this.http.put<Empresa>(`${this.api}/empresas/${empresaId}/sefaz`, { ativa });
+  }
+
+  /** Informa ou altera o saldo bancário inicial da empresa (Admin e Gestor). Data null = hoje. */
+  alterarSaldoInicial(empresaId: number, saldo: SaldoInicial): Observable<Empresa> {
+    return this.http.put<Empresa>(`${this.api}/empresas/${empresaId}/saldo-inicial`, saldo);
+  }
+
+  /** Apaga o saldo inicial: a projeção da empresa volta a partir de zero. */
+  removerSaldoInicial(empresaId: number): Observable<Empresa> {
+    return this.http.delete<Empresa>(`${this.api}/empresas/${empresaId}/saldo-inicial`);
   }
 
   removerCertificado(empresaId: number): Observable<Empresa> {

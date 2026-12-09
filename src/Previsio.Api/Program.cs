@@ -82,6 +82,7 @@ builder.Services.AddScoped<AvisosJob>();
 builder.Services.AddScoped<ResumoSemanalJob>();
 builder.Services.AddScoped<AvisosTesteJob>();
 builder.Services.AddScoped<AlertaVencimentosJob>();
+builder.Services.AddScoped<AlertaWhatsAppJob>();
 
 // Autenticação: token JWT no header "Authorization: Bearer {token}"
 IConfigurationSection secaoJwt = builder.Configuration.GetSection(JwtOptions.Secao);
@@ -288,6 +289,10 @@ agenda.AddOrUpdate<AvisosTesteJob>(
 // De hora em hora: e-mail das contas que vencem hoje e amanhã, na hora escolhida por cada rede
 agenda.AddOrUpdate<AlertaVencimentosJob>(
     "alerta-vencimentos", j => j.ExecutarAsync(CancellationToken.None), "7 * * * *", opcoesAgenda);
+// De hora em hora: alerta de vencimentos por WhatsApp, só na hora escolhida por cada rede (job à parte
+// do e-mail: falha no provedor do WhatsApp não atrasa o e-mail nem a sincronização)
+agenda.AddOrUpdate<AlertaWhatsAppJob>(
+    "alerta-whatsapp", j => j.ExecutarAsync(CancellationToken.None), "9 * * * *", opcoesAgenda);
 // De hora em hora: o resumo semanal das redes cujo dia e hora chegaram (cada rede escolhe os seus)
 agenda.AddOrUpdate<ResumoSemanalJob>(
     "resumo-semanal", j => j.ExecutarAsync(CancellationToken.None), "2 * * * *", opcoesAgenda);
