@@ -1348,8 +1348,9 @@ namespace Previsio.Data.Migrations
                             Ativo = true,
                             CriadoEm = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
                             LimiteCnpjs = 3,
-                            Nome = "Até 3 CNPJs",
-                            PrecoMensal = 0m
+                            LimiteUsuarios = 3,
+                            Nome = "Essencial",
+                            PrecoMensal = 149m
                         },
                         new
                         {
@@ -1357,16 +1358,47 @@ namespace Previsio.Data.Migrations
                             Ativo = true,
                             CriadoEm = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
                             LimiteCnpjs = 10,
-                            Nome = "Até 10 CNPJs",
-                            PrecoMensal = 0m
+                            LimiteUsuarios = 10,
+                            Nome = "Rede",
+                            PrecoMensal = 349m
                         },
                         new
                         {
                             Id = 3,
                             Ativo = true,
                             CriadoEm = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Nome = "CNPJs sem limite",
-                            PrecoMensal = 0m
+                            Nome = "Rede Plus",
+                            PrecoMensal = 699m
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Ativo = true,
+                            CriadoEm = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            LimiteClientesFinais = 5,
+                            LimiteCnpjs = 15,
+                            LimiteUsuarios = 5,
+                            Nome = "BPO Start",
+                            PrecoMensal = 299m
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Ativo = true,
+                            CriadoEm = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            LimiteClientesFinais = 20,
+                            LimiteCnpjs = 60,
+                            LimiteUsuarios = 20,
+                            Nome = "BPO Pro",
+                            PrecoMensal = 790m
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Ativo = true,
+                            CriadoEm = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Nome = "BPO Escala",
+                            PrecoMensal = 1490m
                         });
                 });
 

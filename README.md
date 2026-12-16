@@ -459,6 +459,19 @@ os usuários da própria rede; "consulta" = também para o usuário de cliente f
 
 **Planos e cobrança**
 
+Planos de lançamento, criados pela migration `PlanosLancamento` (preço e limites podem ser mudados na tela Planos):
+
+| Plano | Público | CNPJs | Usuários | Clientes finais | Preço/mês |
+|---|---|---|---|---|---|
+| Essencial | Rede | até 3 | até 3 | — | R$ 149 |
+| Rede | Rede | até 10 | até 10 | — | R$ 349 |
+| Rede Plus | Rede | sem limite | sem limite | — | R$ 699 |
+| BPO Start | BPO | até 15 | até 5 | até 5 | R$ 299 |
+| BPO Pro | BPO | até 60 | até 20 | até 20 | R$ 790 |
+| BPO Escala | BPO | sem limite | sem limite | sem limite | R$ 1.490 |
+
+Rede sem plano continua no teste grátis de 15 dias, sem limites.
+
 | Método | Rota | Uso |
 |---|---|---|
 | GET/POST | `/api/planos` | Listar / cadastrar planos (só admin) |
