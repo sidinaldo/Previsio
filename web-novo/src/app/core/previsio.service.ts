@@ -10,8 +10,15 @@ import {
   AlteracaoResumoSemanal,
   AlteracaoUsuario,
   AlertasVencimento,
+  CaixaPrevisioConfiguracao,
+  ConfiguracoesSaas,
+  DadosAsaas,
+  DadosCobranca,
+  DadosSmtp,
+  DadosWhatsApp,
   ConferenciaBling,
   Cliente,
+  DadosCaixaPrevisio,
   EmailIgnorado,
   Empresa,
   SaldoInicial,
@@ -415,6 +422,66 @@ export class PrevisioService {
   /** Só admin. Conecta e entra na caixa, sem ler nem gravar nada. */
   testarEmail(dados: TesteEmail): Observable<ResultadoTesteEmail> {
     return this.http.post<ResultadoTesteEmail>(`${this.api}/email/testar`, dados);
+  }
+
+  /** Só admin. Servidor da caixa única do Previsio, sem a senha. */
+  obterCaixaPrevisio(): Observable<CaixaPrevisioConfiguracao> {
+    return this.http.get<CaixaPrevisioConfiguracao>(`${this.api}/caixa-previsio`);
+  }
+
+  /** Só admin. Grava o servidor da caixa do Previsio; tudo vazio desliga. */
+  salvarCaixaPrevisio(dados: DadosCaixaPrevisio): Observable<CaixaPrevisioConfiguracao> {
+    return this.http.put<CaixaPrevisioConfiguracao>(`${this.api}/caixa-previsio`, dados);
+  }
+
+  /** Só admin. Conecta e entra na caixa do Previsio com os dados digitados, sem gravar nada. */
+  testarCaixaPrevisio(dados: DadosCaixaPrevisio): Observable<ResultadoTesteEmail> {
+    return this.http.post<ResultadoTesteEmail>(`${this.api}/caixa-previsio/testar`, dados);
+  }
+
+  /** Endereço completo da entrada da caixa do Previsio, para a variável PREVISIO_URL do Email Worker. */
+  urlEntradaCaixaPrevisio(): string {
+    return new URL(`${this.api}/caixa-previsio/entrada`, window.location.origin).href;
+  }
+
+  /** Só admin. E-mail de saída, Asaas, prazos da cobrança e WhatsApp, sem senhas nem chaves. */
+  obterConfiguracoesSaas(): Observable<ConfiguracoesSaas> {
+    return this.http.get<ConfiguracoesSaas>(`${this.api}/configuracoes-saas`);
+  }
+
+  /** Só admin. Grava o e-mail de saída; vale na hora, por cima do servidor. */
+  salvarConfiguracaoSmtp(dados: DadosSmtp): Observable<ConfiguracoesSaas> {
+    return this.http.put<ConfiguracoesSaas>(`${this.api}/configuracoes-saas/smtp`, dados);
+  }
+
+  /** Só admin. Grava o Asaas (ambiente, chave da API e token do webhook). */
+  salvarConfiguracaoAsaas(dados: DadosAsaas): Observable<ConfiguracoesSaas> {
+    return this.http.put<ConfiguracoesSaas>(`${this.api}/configuracoes-saas/asaas`, dados);
+  }
+
+  /** Só admin. Grava os prazos do bloqueio por inadimplência. */
+  salvarConfiguracaoCobranca(dados: DadosCobranca): Observable<ConfiguracoesSaas> {
+    return this.http.put<ConfiguracoesSaas>(`${this.api}/configuracoes-saas/cobranca`, dados);
+  }
+
+  /** Só admin. Grava a Evolution API do WhatsApp. */
+  salvarConfiguracaoWhatsApp(dados: DadosWhatsApp): Observable<ConfiguracoesSaas> {
+    return this.http.put<ConfiguracoesSaas>(`${this.api}/configuracoes-saas/whatsapp`, dados);
+  }
+
+  /** Só admin. Manda um e-mail de teste para o admin logado com os dados digitados, sem gravar. */
+  testarConfiguracaoSmtp(dados: DadosSmtp): Observable<ResultadoTesteEmail> {
+    return this.http.post<ResultadoTesteEmail>(`${this.api}/configuracoes-saas/smtp/testar`, dados);
+  }
+
+  /** Só admin. Confere a chave do Asaas no ambiente escolhido, sem gravar. */
+  testarConfiguracaoAsaas(dados: DadosAsaas): Observable<ResultadoTesteEmail> {
+    return this.http.post<ResultadoTesteEmail>(`${this.api}/configuracoes-saas/asaas/testar`, dados);
+  }
+
+  /** Só admin. Confere a chave e a instância na Evolution API, sem gravar. */
+  testarConfiguracaoWhatsApp(dados: DadosWhatsApp): Observable<ResultadoTesteEmail> {
+    return this.http.post<ResultadoTesteEmail>(`${this.api}/configuracoes-saas/whatsapp/testar`, dados);
   }
 
   /** Empresas de um cliente específico (tela de detalhe do cliente), não do cliente exibido. */

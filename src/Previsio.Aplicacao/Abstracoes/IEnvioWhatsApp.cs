@@ -6,7 +6,7 @@ namespace Previsio.Aplicacao.Abstracoes;
 /// </summary>
 public interface IEnvioWhatsApp
 {
-    // Endereço, token e instância (o número remetente) definidos nas variáveis de ambiente
+    // Endereço, token e instância (o número remetente) definidos (Configurações do SaaS ou variáveis de ambiente)
     bool Configurado { get; }
 
     /// <summary>

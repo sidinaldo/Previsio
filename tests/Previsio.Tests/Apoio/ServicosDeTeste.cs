@@ -403,7 +403,31 @@ public static class ServicosDeTeste
             agenda,
             relogio,
             new Repositorio<CaixaPrevisio>(db),
-            Options.Create(caixaPrevisio ?? new Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions()));
+            ConfiguracaoCaixaPrevisio(db, new ProtetorSegredos(new EphemeralDataProtectionProvider()), caixaPrevisio, relogio));
+    }
+
+    /// <summary>
+    /// Servidor da caixa do Previsio: a tela (tabela caixa_previsio) ou, enquanto ela nunca foi salva,
+    /// "servidor" (a seção CaixaPrevisio:* da configuração). Com "conexao", a tela também testa.
+    /// </summary>
+    public static Previsio.Aplicacao.LeituraEmail.CaixaPrevisioConfiguracaoService ConfiguracaoCaixaPrevisio(
+        PrevisioDbContext db,
+        IProtetorSegredos protetor,
+        Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions? servidor = null,
+        TimeProvider? relogio = null,
+        IConexaoImap? conexao = null)
+    {
+        Previsio.Aplicacao.Email.TesteEmailService? teste = null;
+        if (conexao != null)
+        {
+            teste = new Previsio.Aplicacao.Email.TesteEmailService(conexao, new Repositorio<Cliente>(db), protetor);
+        }
+        return new Previsio.Aplicacao.LeituraEmail.CaixaPrevisioConfiguracaoService(
+            new Repositorio<CaixaPrevisio>(db),
+            protetor,
+            Options.Create(servidor ?? new Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions()),
+            relogio ?? TimeProvider.System,
+            teste);
     }
 
     public static Previsio.Aplicacao.LeituraEmail.LeituraEmailService LeituraEmailService(
@@ -599,7 +623,7 @@ public static class ServicosDeTeste
             new Repositorio<Empresa>(db),
             new Repositorio<Usuario>(db),
             new Repositorio<ClienteFinal>(db),
-            Options.Create(opcoes ?? new Previsio.Aplicacao.Cobranca.CobrancaOptions()));
+            new OpcoesFixas<Previsio.Aplicacao.Cobranca.CobrancaOptions>(opcoes ?? new Previsio.Aplicacao.Cobranca.CobrancaOptions()));
     }
 
     public static ClientesService ClientesComCobranca(PrevisioDbContext db, ProtetorSegredos protetor)
@@ -625,7 +649,7 @@ public static class ServicosDeTeste
             new Repositorio<Usuario>(db),
             new Repositorio<ClienteFinal>(db),
             gateway,
-            Options.Create(opcoes ?? new Previsio.Aplicacao.Cobranca.CobrancaOptions()),
+            new OpcoesFixas<Previsio.Aplicacao.Cobranca.CobrancaOptions>(opcoes ?? new Previsio.Aplicacao.Cobranca.CobrancaOptions()),
             relogio,
             NullLogger<Previsio.Aplicacao.Cobranca.CobrancaService>.Instance);
     }

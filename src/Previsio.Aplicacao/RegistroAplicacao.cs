@@ -48,6 +48,10 @@ public static class RegistroAplicacao
         // Jobs: uma rede por vez, cada uma no escopo do filtro global
         servicos.AddScoped<Comum.ExecutorPorRede>();
         servicos.AddScoped<LeituraEmail.CaixaPrevisioService>();
+        // Servidor da caixa do Previsio: tela do admin, ou CaixaPrevisio:* enquanto a tela nunca foi salva
+        servicos.AddScoped<LeituraEmail.CaixaPrevisioConfiguracaoService>();
+        // E-mail de saída, Asaas, cobrança e WhatsApp: tela do admin, ou o appsettings enquanto a seção nunca foi salva
+        servicos.AddScoped<ConfiguracoesSaas.ConfiguracoesSaasService>();
         servicos.AddScoped<ClientesService>();
         // Planos, assinatura no gateway, faturas e bloqueio por cobrança
         servicos.AddScoped<Cobranca.PlanosService>();

@@ -97,6 +97,16 @@ export const PAGES_ROUTES: Routes = [
         loadComponent: () => import('./meu-plano/meu-plano.component').then(m => m.MeuPlanoComponent)
       },
       {
+        path: 'caixa-previsio',
+        canActivate: [somenteAdmin],
+        loadComponent: () => import('./caixa-previsio/caixa-previsio.component').then(m => m.CaixaPrevisioComponent)
+      },
+      {
+        path: 'configuracoes-saas',
+        canActivate: [somenteAdmin],
+        loadComponent: () => import('./configuracoes-saas/configuracoes-saas.component').then(m => m.ConfiguracoesSaasComponent)
+      },
+      {
         path: 'saude',
         canActivate: [somenteAdmin],
         loadComponent: () => import('./saude/saude.component').then(m => m.SaudeComponent)

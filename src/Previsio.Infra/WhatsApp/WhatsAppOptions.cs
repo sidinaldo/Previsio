@@ -2,9 +2,9 @@ namespace Previsio.Infra.WhatsApp;
 
 /// <summary>
 /// Seção "WhatsApp": a Evolution API que já atende a Nexora na mesma VPS.
-/// ⚠️ SÓ POR VARIÁVEL DE AMBIENTE (WhatsApp__BaseUrl, WhatsApp__ApiKey, WhatsApp__Instancia):
-/// o token e o número remetente nunca vão para o appsettings versionado. Faltando qualquer um,
-/// o WhatsApp fica desligado e o e-mail segue como sempre.
+/// Vem da tela "Configurações do SaaS" (chave protegida no banco); enquanto ela nunca foi salva, das
+/// variáveis de ambiente WhatsApp__BaseUrl, WhatsApp__ApiKey e WhatsApp__Instancia. O token nunca vai para
+/// o appsettings versionado. Faltando qualquer um, o WhatsApp fica desligado e o e-mail segue como sempre.
 /// </summary>
 public class WhatsAppOptions
 {

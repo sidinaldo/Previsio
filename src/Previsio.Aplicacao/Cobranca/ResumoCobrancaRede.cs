@@ -17,20 +17,20 @@ public class ResumoCobrancaRede
     private readonly IRepositorio<Empresa> _empresas;
     private readonly IRepositorio<Usuario> _usuarios;
     private readonly IRepositorio<ClienteFinal> _clientesFinais;
-    private readonly CobrancaOptions _opcoes;
+    private readonly IOptionsMonitor<CobrancaOptions> _opcoes;
 
     public ResumoCobrancaRede(
         IRepositorio<Plano> planos,
         IRepositorio<Empresa> empresas,
         IRepositorio<Usuario> usuarios,
         IRepositorio<ClienteFinal> clientesFinais,
-        IOptions<CobrancaOptions> opcoes)
+        IOptionsMonitor<CobrancaOptions> opcoes)
     {
         _planos = planos;
         _empresas = empresas;
         _usuarios = usuarios;
         _clientesFinais = clientesFinais;
-        _opcoes = opcoes.Value;
+        _opcoes = opcoes;
     }
 
     public async Task CompletarAsync(List<ClienteDto> redes, DateTime agoraUtc, CancellationToken cancelamento)
@@ -67,7 +67,7 @@ public class ResumoCobrancaRede
             }
             if (rede.BloqueadaDesde.HasValue && rede.Bloqueio != null)
             {
-                rede.SomenteLeituraAte = rede.BloqueadaDesde.Value.AddDays(_opcoes.DiasSomenteLeituraValidos());
+                rede.SomenteLeituraAte = rede.BloqueadaDesde.Value.AddDays(_opcoes.CurrentValue.DiasSomenteLeituraValidos());
                 rede.ExclusaoLiberada = rede.SomenteLeituraAte.Value <= agoraUtc;
             }
             int totalCnpjs = cnpjs.Where(c => c.ClienteId == rede.Id).Select(c => c.Total).FirstOrDefault();

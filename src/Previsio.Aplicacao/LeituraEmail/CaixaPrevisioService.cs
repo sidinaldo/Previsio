@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Previsio.Aplicacao.Abstracoes;
 using Previsio.Aplicacao.Comum;
 using Previsio.Core.Abstracoes;
@@ -10,8 +9,11 @@ using Previsio.Core.Entidades;
 namespace Previsio.Aplicacao.LeituraEmail;
 
 /// <summary>
-/// Lê a caixa única do Previsio (CaixaPrevisio:*), para onde os clientes encaminham as notas:
-/// - cada e-mail vai para a rede do código no endereço (notas+código@...), lido nos cabeçalhos de entrega;
+/// Caixa única do Previsio (tela "Caixa do Previsio", ou CaixaPrevisio:* enquanto a tela nunca foi salva),
+/// para onde os clientes encaminham as notas. Os e-mails chegam pela leitura IMAP da caixa (LerAsync) ou
+/// entregues pelo Email Worker do Cloudflare na API (ReceberAsync), e seguem o mesmo caminho:
+/// - cada e-mail vai para a rede do código no endereço (notas+código@...), lido no destinatário do envelope
+///   (Worker) ou nos cabeçalhos de entrega (IMAP);
 /// - sem código válido, ou com o código de uma rede que não está sendo processada, não vira nota e só
 ///   entra na contagem da tela Saúde (nunca adivinha a rede);
 /// - o e-mail é processado no escopo da rede, pelo mesmo caminho das caixas legadas (dedup pela chave).
@@ -22,8 +24,16 @@ public class CaixaPrevisioService
     public const int TentativasPorEmail = 3;
     private const int TamanhoMaximoErro = 500;
 
+    public const string ResultadoLido = "lido";
+    public const string ResultadoSemCodigo = "sem-codigo";
+    public const string ResultadoRedeParada = "rede-parada";
+    // A caixa está desligada (sem endereço ou sem caminho de entrada): o e-mail entregue não foi lido
+    public const string ResultadoDesligada = "desligada";
+
     private readonly ILeitorImap _imap;
-    private readonly CaixaPrevisioOptions _opcoes;
+    private readonly CaixaPrevisioConfiguracaoService _configuracao;
+    // Servidor em vigor, carregado no início de cada leitura
+    private CaixaPrevisioOptions _opcoes = new CaixaPrevisioOptions();
     private readonly IRepositorio<CaixaPrevisio> _caixas;
     private readonly IRepositorio<Cliente> _clientes;
     private readonly IEscopoDados _escopo;
@@ -33,7 +43,7 @@ public class CaixaPrevisioService
 
     public CaixaPrevisioService(
         ILeitorImap imap,
-        IOptions<CaixaPrevisioOptions> opcoes,
+        CaixaPrevisioConfiguracaoService configuracao,
         IRepositorio<CaixaPrevisio> caixas,
         IRepositorio<Cliente> clientes,
         IEscopoDados escopo,
@@ -42,7 +52,7 @@ public class CaixaPrevisioService
         ILogger<CaixaPrevisioService> logger)
     {
         _imap = imap;
-        _opcoes = opcoes.Value;
+        _configuracao = configuracao;
         _caixas = caixas;
         _clientes = clientes;
         _escopo = escopo;
@@ -53,7 +63,8 @@ public class CaixaPrevisioService
 
     public async Task LerAsync(CancellationToken cancelamento)
     {
-        if (!_opcoes.Configurada)
+        _opcoes = await _configuracao.VigenteAsync(cancelamento);
+        if (!_opcoes.LeImap)
         {
             return;
         }
@@ -70,12 +81,14 @@ public class CaixaPrevisioService
         CaixaPrevisio controle = await ControleAsync(cancelamento);
         using ISessaoImap sessao = _imap.NovaSessao();
         List<long> encontrados;
-        string passo = "conectar ao servidor da caixa do Previsio";
+        string passo = "abrir a senha da caixa do Previsio gravada no Previsio";
         try
         {
+            string senha = await _configuracao.SenhaAsync(cancelamento);
+            passo = "conectar ao servidor da caixa do Previsio";
             await sessao.ConectarAsync(_opcoes.Host.Trim(), _opcoes.Porta, _opcoes.Ssl, cancelamento);
-            passo = "entrar na caixa do Previsio (usuário ou senha da configuração)";
-            await sessao.EntrarAsync(_opcoes.Usuario.Trim(), _opcoes.Senha, cancelamento);
+            passo = "entrar na caixa do Previsio (usuário ou senha)";
+            await sessao.EntrarAsync(_opcoes.Usuario.Trim(), senha, cancelamento);
             passo = "abrir a caixa de entrada";
             await sessao.AbrirCaixaDeEntradaAsync(cancelamento);
             controle.UltimaConexaoEm = Agora();
@@ -172,9 +185,36 @@ public class CaixaPrevisioService
             lidos, semCodigo, redeParada);
     }
 
-    private const string ResultadoLido = "lido";
-    private const string ResultadoSemCodigo = "sem-codigo";
-    private const string ResultadoRedeParada = "rede-parada";
+    /// <summary>
+    /// E-mail entregue pelo Email Worker (o token já foi conferido): vai para a rede do código no
+    /// destinatário do envelope (notas+código@..., o endereço que o Cloudflare recebeu), que vale antes dos
+    /// cabeçalhos do e-mail. Devolve ResultadoLido, ResultadoSemCodigo, ResultadoRedeParada ou
+    /// ResultadoDesligada. Uma exceção sobe: o Worker guarda o e-mail na caixa reserva ou o remetente tenta
+    /// de novo, e a chave da nota evita duplicar.
+    /// </summary>
+    public async Task<string> ReceberAsync(EmailRecebido email, string? destinatario, CancellationToken cancelamento)
+    {
+        _opcoes = await _configuracao.VigenteAsync(cancelamento);
+        if (!_opcoes.Configurada)
+        {
+            return ResultadoDesligada;
+        }
+        string envelope = (destinatario ?? "").Trim().Trim('<', '>').Trim();
+        if (envelope.Contains('@'))
+        {
+            email.Destinatarios.RemoveAll(d => string.Equals(d, envelope, StringComparison.OrdinalIgnoreCase));
+            email.Destinatarios.Insert(0, envelope);
+        }
+        using (_escopo.UsarSistema())
+        {
+            CaixaPrevisio controle = await ControleAsync(cancelamento);
+            string resultado = await EncaminharAsync(email, controle, cancelamento);
+            controle.UltimaEntradaEm = Agora();
+            await _caixas.SalvarAsync(cancelamento);
+            _logger.LogInformation("Caixa do Previsio: e-mail entregue pelo Email Worker ({Resultado})", resultado);
+            return resultado;
+        }
+    }
 
     private async Task<string> EncaminharAsync(EmailRecebido email, CaixaPrevisio controle, CancellationToken cancelamento)
     {

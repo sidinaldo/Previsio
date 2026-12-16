@@ -1,9 +1,10 @@
 namespace Previsio.Infra.Email;
 
 /// <summary>
-/// Servidor que envia os e-mails do Previsio (seção "Smtp" do appsettings).
+/// Servidor que envia os e-mails do Previsio (seção "Smtp"). Vem da tela "Configurações do SaaS";
+/// enquanto ela nunca foi salva, do appsettings ou das variáveis de ambiente Smtp__*.
 /// Serve para Gmail (senha de app), Brevo, Amazon SES ou qualquer SMTP.
-/// A senha fica fora do Git (appsettings.Development.json ou variável de ambiente).
+/// A senha nunca vai para o Git: na tela fica protegida no banco.
 /// </summary>
 public class SmtpOptions
 {

@@ -61,6 +61,7 @@ public class PrevisioDbContext : DbContext
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<ClienteFinal> ClientesFinais => Set<ClienteFinal>();
     public DbSet<CaixaPrevisio> CaixasPrevisio => Set<CaixaPrevisio>();
+    public DbSet<ConfiguracaoSaas> ConfiguracoesSaas => Set<ConfiguracaoSaas>();
     public DbSet<Plano> Planos => Set<Plano>();
     public DbSet<Assinatura> Assinaturas => Set<Assinatura>();
     public DbSet<Fatura> Faturas => Set<Fatura>();
@@ -143,6 +144,16 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("caixa_previsio");
             entidade.Property(c => c.Id).ValueGeneratedNever();
             entidade.Property(c => c.UltimoErroConexao).HasMaxLength(500);
+            entidade.Property(c => c.Endereco).HasMaxLength(200);
+            entidade.Property(c => c.Host).HasMaxLength(200);
+            entidade.Property(c => c.Usuario).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<ConfiguracaoSaas>(entidade =>
+        {
+            entidade.ToTable("configuracoes_saas");
+            entidade.HasKey(c => c.Chave);
+            entidade.Property(c => c.Chave).HasMaxLength(100);
         });
 
         modelBuilder.Entity<Plano>(entidade =>
@@ -489,8 +500,8 @@ public class PrevisioDbContext : DbContext
 
     /// <summary>
     /// Isolamento por rede em toda consulta (defesa em profundidade): cada entidade com ClienteId, ou com
-    /// EmpresaId (pela rede da empresa), só aparece para a rede do escopo. Plano, EventoGateway e CaixaPrevisio não
-    /// pertencem a uma rede e ficam fora. IgnoreQueryFilters não é usado no código: quem precisa ver mais
+    /// EmpresaId (pela rede da empresa), só aparece para a rede do escopo. Plano, EventoGateway, CaixaPrevisio e
+    /// ConfiguracaoSaas não pertencem a uma rede e ficam fora. IgnoreQueryFilters não é usado no código: quem precisa ver mais
     /// de uma rede declara IEscopoDados.UsarSistema.
     /// </summary>
     private void AplicarFiltroDeRede(ModelBuilder modelBuilder)

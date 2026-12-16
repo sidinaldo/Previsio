@@ -21,6 +21,8 @@ using Previsio.Core.Abstracoes;
 using Previsio.Core.Comum;
 using Previsio.Core.Entidades;
 using Previsio.Infra;
+using Previsio.Infra.Configuracao;
+using Previsio.Aplicacao.ConfiguracoesSaas;
 using Previsio.Aplicacao.Categorias;
 using Previsio.Aplicacao.FormasPagamento;
 using Previsio.Aplicacao.Relatorios;
@@ -32,6 +34,12 @@ using Previsio.Aplicacao.Comum;
 using Previsio.Aplicacao;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Última camada da configuração: o que o admin salvou em "Configurações do SaaS" (Smtp, Asaas, Cobranca,
+// WhatsApp). Vale mais que o appsettings e as variáveis de ambiente; é preenchida ao subir e a cada gravação.
+var sobreposicaoSaas = new SobreposicaoConfiguracaoSaas();
+((IConfigurationBuilder)builder.Configuration).Add(sobreposicaoSaas);
+builder.Services.AddSingleton<ISobreposicaoConfiguracao>(sobreposicaoSaas);
 
 string conexao = builder.Configuration.GetConnectionString("Previsio")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:Previsio no appsettings.");
@@ -78,7 +86,8 @@ builder.Services.Configure<BuscaSefazOptions>(builder.Configuration.GetSection(B
 builder.Services.Configure<AlertaVencimentosOptions>(builder.Configuration.GetSection(AlertaVencimentosOptions.Secao));
 builder.Services.Configure<LeituraEmailOptions>(builder.Configuration.GetSection(LeituraEmailOptions.Secao));
 builder.Services.Configure<CobrancaOptions>(builder.Configuration.GetSection(CobrancaOptions.Secao));
-// Caixa única do Previsio para o encaminhamento das notas (CaixaPrevisio__*; vazia = desligada)
+// Caixa única do Previsio para o encaminhamento das notas: vale a tela "Caixa do Previsio" (tabela
+// caixa_previsio); CaixaPrevisio__* só vale enquanto a tela nunca foi salva (vazia = desligada)
 builder.Services.Configure<Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions>(
     builder.Configuration.GetSection(Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions.Secao));
 builder.Services.AddSingleton(new AmbienteAplicacao(builder.Environment.IsDevelopment()));
@@ -247,6 +256,16 @@ using (IServiceScope escopo = app.Services.CreateScope())
         app.Configuration,
         app.Logger,
         CancellationToken.None);
+
+    // Configurações do SaaS gravadas pela tela passam a valer por cima do appsettings
+    try
+    {
+        await escopo.ServiceProvider.GetRequiredService<ConfiguracoesSaasService>().RecarregarAsync(CancellationToken.None);
+    }
+    catch (Exception erro)
+    {
+        app.Logger.LogError(erro, "Não foi possível carregar as Configurações do SaaS; valem o appsettings e as variáveis de ambiente");
+    }
 }
 
 if (app.Environment.IsDevelopment())

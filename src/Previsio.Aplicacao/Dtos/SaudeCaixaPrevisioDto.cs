@@ -5,8 +5,14 @@ namespace Previsio.Aplicacao.Dtos;
 /// </summary>
 public class SaudeCaixaPrevisioDto
 {
-    // Sem CaixaPrevisio:* na configuração a caixa fica desligada (as notas chegam pela SEFAZ e caixas legadas)
+    // Desligada enquanto a tela "Caixa do Previsio" (ou, antes de salvá-la, CaixaPrevisio:*) não tem
+    // endereço e um caminho de entrada (IMAP ou Email Worker): as notas chegam pela SEFAZ e pelas caixas legadas
     public bool Configurada { get; set; }
+    // A caixa é lida por IMAP (servidor e usuário preenchidos)
+    public bool LeImap { get; set; }
+    // Há token do Email Worker: o Cloudflare entrega os e-mails direto na API
+    public bool RecebePeloWorker { get; set; }
+    public DateTime? UltimaEntradaEm { get; set; }
     // Endereço base (notas@...); cada rede usa notas+código@...
     public string Endereco { get; set; } = "";
     public DateTime? UltimaLeituraEm { get; set; }

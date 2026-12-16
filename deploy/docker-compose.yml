@@ -66,7 +66,9 @@ services:
       Bling__ClientId: ${BLING_CLIENT_ID:-}
       Bling__ClientSecret: ${BLING_CLIENT_SECRET:-}
 
-      # ⚠️ VAZIO, O E-MAIL NÃO SAI: avisos de vencimento, resumo semanal e "esqueci a senha".
+      # Smtp, Asaas, Cobranca e WhatsApp abaixo só valem até o admin salvar a seção em
+      # Administração > Configurações do SaaS; depois vale a tela (banco), por cima destas variáveis.
+      # ⚠️ VAZIO (e sem a tela), O E-MAIL NÃO SAI: avisos de vencimento, resumo semanal e "esqueci a senha".
       Smtp__Host: ${SMTP_HOST:-}
       Smtp__Porta: ${SMTP_PORTA:-587}
       Smtp__Ssl: ${SMTP_SSL:-false}
@@ -76,14 +78,18 @@ services:
       Smtp__NomeRemetente: ${SMTP_NOME_REMETENTE:-Previsio}
 
       # Caixa do Previsio: a caixa única da Soft.IO para onde os clientes encaminham as NF-e
-      # (notas+código@...). O servidor precisa aceitar o "+" e entregar na mesma caixa.
+      # (notas+código@...). Os e-mails chegam pelo Email Worker do Cloudflare (TOKEN_ENTRADA, o mesmo
+      # PREVISIO_TOKEN do Worker; ver deploy/cloudflare-email-worker) e/ou pela leitura IMAP (o servidor
+      # precisa aceitar o "+" e entregar na mesma caixa; com o Worker, é a caixa reserva).
       # VAZIO = desligada: as notas chegam pela SEFAZ e pelas caixas IMAP legadas dos clientes.
+      # Só vale até o admin salvar a tela Administração > Caixa do Previsio; depois vale a tela (banco).
       CaixaPrevisio__Endereco: ${CAIXA_PREVISIO_ENDERECO:-}
       CaixaPrevisio__Host: ${CAIXA_PREVISIO_HOST:-}
       CaixaPrevisio__Porta: ${CAIXA_PREVISIO_PORTA:-993}
       CaixaPrevisio__Ssl: ${CAIXA_PREVISIO_SSL:-true}
       CaixaPrevisio__Usuario: ${CAIXA_PREVISIO_USUARIO:-}
       CaixaPrevisio__Senha: ${CAIXA_PREVISIO_SENHA:-}
+      CaixaPrevisio__TokenEntrada: ${CAIXA_PREVISIO_TOKEN_ENTRADA:-}
 
       # Cobrança (Asaas). VAZIO = cobrança desligada: o admin ainda escolhe o plano, sem assinatura.
       # Produção: ASAAS_URL=https://api.asaas.com. O token é o mesmo do webhook no painel do Asaas,
@@ -95,7 +101,8 @@ services:
       Cobranca__DiasSomenteLeitura: ${COBRANCA_DIAS_SOMENTE_LEITURA:-30}
 
       # ⚠️ AS CHAVES QUE CIFRAM TOKENS, SENHAS E CERTIFICADOS. Se o volume sumir, todo Bling
-      # precisa ser reconectado e toda senha de IMAP e certificado A1, recadastrados.
+      # precisa ser reconectado e toda senha de IMAP e certificado A1, recadastrados (e as senhas e
+      # chaves da tela Configurações do SaaS).
       DataProtection__PastaChaves: /app/chaves
 
       # IP real atrás do Cloudflare (ver o banner do topo)

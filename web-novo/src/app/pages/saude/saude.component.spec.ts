@@ -48,7 +48,8 @@ const SAUDE: Saude = {
   ],
   redes: [rede(2, 'Rede Auto Center', true), rede(1, 'Autopeças Piloto', false)],
   caixaPrevisio: {
-    configurada: true, endereco: 'notas@previsio.com.br', ultimaLeituraEm: '2026-11-11T14:55:00Z',
+    configurada: true, leImap: true, recebePeloWorker: true, endereco: 'notas@previsio.com.br',
+    ultimaEntradaEm: '2026-11-11T14:58:00Z', ultimaLeituraEm: '2026-11-11T14:55:00Z',
     ultimaFalhaEm: null, ultimoErro: null, falhando: false,
     emailsSemCodigo: 3, ultimoSemCodigoEm: '2026-11-11T10:00:00Z', emailsRedeParada: 0, ultimoRedeParadaEm: null
   }
@@ -124,7 +125,10 @@ describe('SaudeComponent', () => {
     expect(caixa?.textContent).toContain('Caixa do Previsio');
     expect(caixa?.textContent).toContain('Em dia');
     expect(caixa?.textContent).toContain('notas@previsio.com.br');
+    expect(caixa?.textContent).toContain('Chega pelo Email Worker, com a leitura IMAP da caixa reserva.');
     expect(caixa?.querySelector('.pv-resumo')?.textContent).toContain('3');
+    expect(caixa?.querySelector('.pv-resumo')?.textContent).toContain('Última entrega pelo Worker');
+    expect(caixa?.querySelector('.pv-resumo')?.textContent).toContain('Última leitura IMAP');
   });
 
   it('cada rede mostra o endereço de encaminhamento e esconde a caixa legada vazia', async () => {

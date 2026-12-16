@@ -22,6 +22,28 @@ public class CaixaPrevisioOptionsTests
     }
 
     [Fact]
+    public void So_com_o_email_worker_a_caixa_vale_sem_leitura_imap()
+    {
+        var opcoes = new CaixaPrevisioOptions();
+        opcoes.Endereco = "notas@previsio.softioconsultoria.com.br";
+        opcoes.RecebePeloWorker = true;
+
+        Assert.True(opcoes.Configurada);
+        Assert.False(opcoes.LeImap);
+        Assert.Equal("notas+k7m2q9xrab@previsio.softioconsultoria.com.br", opcoes.EnderecoDaRede("k7m2q9xrab"));
+        Assert.Equal("k7m2q9xrab", opcoes.CodigoDoEndereco("notas+k7m2q9xrab@previsio.softioconsultoria.com.br"));
+    }
+
+    [Fact]
+    public void Worker_sem_endereco_nao_liga_a_caixa()
+    {
+        var opcoes = new CaixaPrevisioOptions();
+        opcoes.RecebePeloWorker = true;
+
+        Assert.False(opcoes.Configurada);
+    }
+
+    [Fact]
     public void Sem_configuracao_nao_ha_endereco()
     {
         Assert.Null(new CaixaPrevisioOptions().EnderecoDaRede("k7m2q9xrab"));

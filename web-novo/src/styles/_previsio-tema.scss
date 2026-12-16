@@ -4549,3 +4549,200 @@ app-paginacao.pv-paginacao {
 .pv-planos td {
   vertical-align: middle;
 }
+
+// ---------- Caixa do Previsio (admin): servidor da caixa única do encaminhamento ----------
+
+.pv-caixa-previsio__formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 8px 0;
+
+  .pv-resumo__campo .pv-campo {
+    width: 240px;
+  }
+
+  .pv-resumo__campo .pv-caixa-previsio__porta {
+    width: 96px;
+  }
+
+  .pv-resumo__campo .pv-caixa-previsio__token {
+    width: 420px;
+    max-width: 100%;
+    font-family: monospace;
+  }
+}
+
+.pv-caixa-previsio__subtitulo {
+  margin: 20px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pv-caixa-previsio__opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+// Configurações do SaaS: no padrão das Configurações (título à esquerda, cartão à direita), campos em
+// duas colunas, instruções recolhidas em "Como preencher" e as ações no rodapé do cartão
+.pv-configuracoes-saas__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+
+  .pv-resumo__campo .pv-campo {
+    width: 100%;
+  }
+
+  .pv-resumo__campo .pv-campo.pv-configuracoes-saas__numero {
+    width: 110px;
+    flex: 0 0 110px;
+  }
+}
+
+.pv-configuracoes-saas__campo--largo {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 575.98px) {
+  .pv-configuracoes-saas__campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Campo com algo ao lado (porta + SSL)
+.pv-configuracoes-saas__linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pv-configuracoes-saas__opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px 0 0;
+  font-size: 13px;
+  color: var(--pv-texto);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pv-configuracoes-saas__ambiente {
+  border: 0;
+  margin: 0;
+  padding: 0;
+
+  legend {
+    width: auto;
+    margin-bottom: 6px;
+  }
+}
+
+// Rótulo com uma ação discreta à direita (Gerar token)
+.pv-configuracoes-saas__rotulo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pv-configuracoes-saas__gerar {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pv-primaria);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--pv-primaria-hover);
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+    text-decoration: none;
+  }
+}
+
+.pv-configuracoes-saas__url {
+  display: block;
+  padding: 8px 10px;
+  border-radius: var(--pv-raio-controle);
+  background-color: var(--pv-fundo);
+  font-family: var(--pv-fonte-mono);
+  font-size: 12px;
+  color: var(--pv-texto);
+  word-break: break-all;
+}
+
+.pv-configuracoes-saas__dica {
+  font-size: 12px;
+  color: var(--pv-texto-auxiliar);
+}
+
+// De onde vem a seção, discreto, abaixo da descrição
+.pv-configuracoes-saas__origem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--pv-texto-auxiliar);
+
+  .material-icons {
+    font-size: 15px;
+  }
+}
+
+.pv-configuracoes-saas__aviso {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--pv-alerta-texto);
+}
+
+// Instruções recolhidas: abrem só quando o admin pede
+.pv-configuracoes-saas__ajuda {
+  margin-top: 16px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pv-texto-secundario);
+
+  summary {
+    width: fit-content;
+    font-weight: 500;
+    color: var(--pv-primaria);
+    cursor: pointer;
+  }
+
+  p {
+    margin: 6px 0 0;
+  }
+}
+
+// Rodapé do cartão: "Desligar" à esquerda, discreto; testar e salvar à direita
+.pv-formulario__acoes .btn.btn-link.pv-configuracoes-saas__desligar {
+  margin-right: auto;
+  padding-left: 0;
+  font-size: 13px;
+  color: var(--pv-texto-secundario);
+
+  &:hover,
+  &:focus {
+    color: var(--pv-erro);
+  }
+}
+
+.pv-configuracoes-saas__confirmar {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--pv-texto-secundario);
+}

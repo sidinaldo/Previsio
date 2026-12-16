@@ -46,6 +46,16 @@ describe('menu lateral', () => {
     expect(caminhos(gruposVisiveis(MENU, false, false))).toContain('/pages/configuracoes');
   });
 
+  it('admin vê "Plano da rede" e o gestor continua com "Meu plano"', () => {
+    const titulo = (visiveis: GrupoMenu[]) =>
+      visiveis.flatMap(g => g.itens).find(i => i.path === '/pages/meu-plano')?.title;
+
+    expect(titulo(gruposVisiveis(MENU, true, true))).toBe('Plano da rede');
+    expect(titulo(gruposVisiveis(MENU, false, true))).toBe('Meu plano');
+    // O menu original não muda
+    expect(MENU.flatMap(g => g.itens).find(i => i.path === '/pages/meu-plano')?.title).toBe('Meu plano');
+  });
+
   it('lista vazia não quebra', () => {
     expect(gruposVisiveis(undefined, false, false)).toEqual([]);
   });
@@ -74,7 +84,10 @@ describe('menu lateral', () => {
   it('menu real do admin termina com o grupo Administração', () => {
     const visiveis = gruposVisiveis(MENU, true, true);
     expect(visiveis.map(g => g.titulo)).toEqual(['Financeiro', 'Notas', 'Configuração', 'Administração']);
-    expect(visiveis[3].itens.map(i => i.path)).toEqual(['/pages/clientes', '/pages/planos', '/pages/saude', '/pages/falhas']);
+    expect(visiveis[3].itens.map(i => i.path)).toEqual([
+      '/pages/clientes', '/pages/planos', '/pages/caixa-previsio', '/pages/configuracoes-saas', '/pages/saude',
+      '/pages/falhas'
+    ]);
   });
 
   it('só Notas pendentes mostra o número', () => {

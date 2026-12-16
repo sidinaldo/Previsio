@@ -50,21 +50,39 @@
             <p class="pv-card__descricao">
               @if (s.caixaPrevisio.configurada) {
                 {{ s.caixaPrevisio.endereco }}: cada rede encaminha para o próprio endereço (notas+código).
+                @if (s.caixaPrevisio.recebePeloWorker && s.caixaPrevisio.leImap) {
+                  Chega pelo Email Worker, com a leitura IMAP da caixa reserva.
+                } @else if (s.caixaPrevisio.recebePeloWorker) {
+                  Chega pelo Email Worker.
+                } @else {
+                  Chega pela leitura IMAP.
+                }
               } @else {
-                Sem CaixaPrevisio__* na configuração: as notas chegam pela SEFAZ e pelas caixas legadas.
+                Desligada: as notas chegam pela SEFAZ e pelas caixas legadas.
               }
+              <a routerLink="/pages/caixa-previsio">Configurar a caixa</a>
             </p>
           </div>
         </div>
         @if (s.caixaPrevisio.configurada) {
           <div class="card-body">
             <dl class="pv-resumo">
-              <div>
-                <dt>Última leitura</dt>
-                <dd>
-                  @if (s.caixaPrevisio.ultimaLeituraEm) { {{ s.caixaPrevisio.ultimaLeituraEm | date:'dd/MM/yyyy HH:mm' }} } @else { Ainda não foi lida }
-                </dd>
-              </div>
+              @if (s.caixaPrevisio.recebePeloWorker) {
+                <div>
+                  <dt>Última entrega pelo Worker</dt>
+                  <dd>
+                    @if (s.caixaPrevisio.ultimaEntradaEm) { {{ s.caixaPrevisio.ultimaEntradaEm | date:'dd/MM/yyyy HH:mm' }} } @else { Nenhum e-mail ainda }
+                  </dd>
+                </div>
+              }
+              @if (s.caixaPrevisio.leImap) {
+                <div>
+                  <dt>Última leitura IMAP</dt>
+                  <dd>
+                    @if (s.caixaPrevisio.ultimaLeituraEm) { {{ s.caixaPrevisio.ultimaLeituraEm | date:'dd/MM/yyyy HH:mm' }} } @else { Ainda não foi lida }
+                  </dd>
+                </div>
+              }
               <div>
                 <dt>Sem código de rede</dt>
                 <dd>

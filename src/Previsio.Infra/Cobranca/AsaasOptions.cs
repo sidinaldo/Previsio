@@ -1,7 +1,8 @@
 namespace Previsio.Infra.Cobranca;
 
 /// <summary>
-/// Seção "Asaas". As chaves vêm de variáveis de ambiente (Asaas__ApiKey, Asaas__WebhookToken), nunca do Git.
+/// Seção "Asaas". Vem da tela "Configurações do SaaS" (chaves protegidas no banco); enquanto ela nunca
+/// foi salva, das variáveis de ambiente Asaas__BaseUrl, Asaas__ApiKey e Asaas__WebhookToken. Nunca do Git.
 /// Sem ApiKey a cobrança fica desligada e as telas mostram isso.
 /// </summary>
 public class AsaasOptions

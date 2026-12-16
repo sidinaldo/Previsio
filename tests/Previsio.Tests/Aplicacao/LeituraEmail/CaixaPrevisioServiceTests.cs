@@ -1,3 +1,5 @@
+using Previsio.Aplicacao.Comum;
+using Previsio.Aplicacao.Dtos;
 using Previsio.Core.Entidades;
 using Previsio.Data;
 using Previsio.Tests.Apoio;
@@ -145,6 +147,62 @@ public class CaixaPrevisioServiceTests : IDisposable
     public async Task Sem_a_caixa_configurada_nada_e_lido()
     {
         _cenario.Opcoes.Host = "";
+        _cenario.Rede("Alfa", CodigoA);
+        _cenario.Caixa.Emails[11] = CenarioEncaminhamento.Email(11, Para(CodigoA));
+
+        await _cenario.LerAsync();
+
+        Assert.Empty(_cenario.Caixa.Pedidos);
+    }
+
+    private static DadosCaixaPrevisioDto GmailDeTeste()
+    {
+        var dados = new DadosCaixaPrevisioDto();
+        dados.Endereco = "teste.previsio@gmail.com";
+        dados.Host = "imap.gmail.com";
+        dados.Porta = 993;
+        dados.Ssl = true;
+        dados.Usuario = "teste.previsio@gmail.com";
+        dados.Senha = "senha-de-app";
+        return dados;
+    }
+
+    [Fact]
+    public async Task Servidor_salvo_na_tela_substitui_o_da_configuracao()
+    {
+        Resultado<CaixaPrevisioConfiguracaoDto> salvo = await _cenario.SalvarTelaAsync(GmailDeTeste());
+        Assert.True(salvo.Sucesso, salvo.Mensagem);
+        Cliente rede = _cenario.Rede("Alfa", CodigoA);
+        _cenario.Caixa.Emails[11] = CenarioEncaminhamento.Email(11, "teste.previsio+" + CodigoA + "@gmail.com");
+
+        await _cenario.LerAsync();
+
+        Assert.Contains("conectar imap.gmail.com:993", _cenario.Caixa.Pedidos);
+        Assert.Contains("entrar teste.previsio@gmail.com senha-de-app", _cenario.Caixa.Pedidos);
+        Assert.DoesNotContain(_cenario.Caixa.Pedidos, p => p.Contains("softio"));
+        using PrevisioDbContext db = _cenario.Sistema();
+        Assert.Equal(rede.Id, db.NotasFiscais.Single().ClienteId);
+    }
+
+    [Fact]
+    public async Task Endereco_antigo_da_configuracao_nao_vale_depois_de_salvar_outro_na_tela()
+    {
+        await _cenario.SalvarTelaAsync(GmailDeTeste());
+        _cenario.Rede("Alfa", CodigoA);
+        _cenario.Caixa.Emails[11] = CenarioEncaminhamento.Email(11, Para(CodigoA));
+
+        await _cenario.LerAsync();
+
+        using PrevisioDbContext db = _cenario.Sistema();
+        Assert.Empty(db.NotasFiscais);
+        Assert.Equal(1, db.CaixasPrevisio.Single().EmailsSemCodigo);
+    }
+
+    [Fact]
+    public async Task Desligada_na_tela_nao_le_nem_com_a_configuracao_do_servidor()
+    {
+        Resultado<CaixaPrevisioConfiguracaoDto> desligada = await _cenario.SalvarTelaAsync(new DadosCaixaPrevisioDto());
+        Assert.True(desligada.Sucesso, desligada.Mensagem);
         _cenario.Rede("Alfa", CodigoA);
         _cenario.Caixa.Emails[11] = CenarioEncaminhamento.Email(11, Para(CodigoA));
 
