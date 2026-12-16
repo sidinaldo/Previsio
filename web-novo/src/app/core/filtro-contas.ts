@@ -19,6 +19,9 @@ const CHAVE_FILTRO = 'previsio.filtro-contas.';
  */
 export function parametrosDasContas(filtro: FiltroContas): HttpParams {
   let params = new HttpParams();
+  if (filtro.clienteFinalId !== null && filtro.clienteFinalId !== undefined) {
+    params = params.set('clienteFinalId', String(filtro.clienteFinalId));
+  }
   if (filtro.empresaId) {
     params = params.set('empresaId', String(filtro.empresaId));
   }

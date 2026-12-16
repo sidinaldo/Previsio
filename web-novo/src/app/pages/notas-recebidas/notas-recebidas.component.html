@@ -39,6 +39,9 @@
       </div>
       <form (ngSubmit)="filtrar()">
         <div class="card-body">
+          @if (bpo.ativo()) {
+            <div class="mb-3"><app-seletor-cliente-final /></div>
+          }
           <div class="pv-filtros__busca">
             <app-busca [(valor)]="busca" placeholder="Buscar por NF, fornecedor, empresa ou CNPJ" />
           </div>
@@ -49,7 +52,7 @@
                 <select id="notas-empresa" class="form-control" name="empresa"
                         [ngModel]="empresaId()" (ngModelChange)="empresaId.set($event)">
                   <option [ngValue]="null">Todas</option>
-                  @for (empresa of empresas(); track empresa.id) {
+                  @for (empresa of empresasVisiveis(); track empresa.id) {
                     <option [ngValue]="empresa.id">{{ empresa.nome }}</option>
                   }
                 </select>

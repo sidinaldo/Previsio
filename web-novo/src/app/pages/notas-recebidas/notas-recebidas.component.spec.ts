@@ -8,6 +8,7 @@ import { PrevisioService } from '../../core/previsio.service';
 import { SessaoService } from '../../core/sessao.service';
 import { NotasRecebidasComponent } from './notas-recebidas.component';
 import { erpDeTeste } from '../../core/erp-de-teste';
+import { provideBpoDeTeste } from '../../core/bpo-de-teste';
 
 function nota(id: number, categoria: string | null, categoriaTipo: string | null): NotaRecebida {
   return {
@@ -41,6 +42,7 @@ describe('NotasRecebidasComponent', () => {
         provideRouter([]),
         { provide: PrevisioService, useValue: api },
         { provide: SessaoService, useValue: { clienteId: signal(2), ehAdmin: signal(false), somenteConsulta: signal(false) } },
+        provideBpoDeTeste(),
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } }
       ]
     });

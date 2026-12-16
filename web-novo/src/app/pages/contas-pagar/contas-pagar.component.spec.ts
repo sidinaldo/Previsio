@@ -8,6 +8,7 @@ import { PrevisioService } from '../../core/previsio.service';
 import { SessaoService } from '../../core/sessao.service';
 import { ContasPagarComponent } from './contas-pagar.component';
 import { erpDeTeste } from '../../core/erp-de-teste';
+import { provideBpoDeTeste } from '../../core/bpo-de-teste';
 
 const CONTAS: ContaPagar[] = [
   { id: 1, erpId: 9001, empresaId: 10, empresaNome: 'Auto Center Centro', vencimento: '2026-11-05T00:00:00', valor: 1250,
@@ -39,6 +40,7 @@ async function montar(parametros: Record<string, string> = {}) {
       provideRouter([]),
       { provide: PrevisioService, useValue: api },
       { provide: SessaoService, useValue: { clienteId: signal(2), somenteConsulta: signal(false) } },
+      provideBpoDeTeste(),
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(parametros) } } }
     ]
   });
