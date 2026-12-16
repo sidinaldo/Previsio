@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Previsio.Aplicacao.Abstracoes;
 using Previsio.Aplicacao.Comum;
+using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.LeituraEmail;
 using Previsio.Core.Abstracoes;
 using Previsio.Core.Entidades;
@@ -45,9 +46,11 @@ public class CenarioEncaminhamento : IDisposable
         servicos.AddScoped(typeof(IRepositorio<>), typeof(Repositorio<>));
         servicos.AddScoped<ExecutorPorRede>();
         servicos.AddScoped(p => ServicosDeTeste.LeituraEmailService(p.GetRequiredService<PrevisioDbContext>(), Caixa, Protetor));
+        servicos.AddScoped(p => new CaixaPrevisioConfiguracaoService(
+            p.GetRequiredService<IRepositorio<CaixaPrevisio>>(), Protetor, Options.Create(Opcoes), Relogio));
         servicos.AddScoped(p => new CaixaPrevisioService(
             Caixa,
-            Options.Create(Opcoes),
+            p.GetRequiredService<CaixaPrevisioConfiguracaoService>(),
             p.GetRequiredService<IRepositorio<CaixaPrevisio>>(),
             p.GetRequiredService<IRepositorio<Cliente>>(),
             p.GetRequiredService<IEscopoDados>(),
@@ -62,6 +65,28 @@ public class CenarioEncaminhamento : IDisposable
     {
         using IServiceScope job = _provedor.CreateScope();
         await job.ServiceProvider.GetRequiredService<CaixaPrevisioService>().LerAsync(CancellationToken.None);
+    }
+
+    /// <summary>Entrega um e-mail como o Email Worker (requisição sem usuário).</summary>
+    public async Task<string> ReceberAsync(EmailRecebido email, string? destinatario)
+    {
+        using IServiceScope requisicao = _provedor.CreateScope();
+        return await requisicao.ServiceProvider.GetRequiredService<CaixaPrevisioService>()
+            .ReceberAsync(email, destinatario, CancellationToken.None);
+    }
+
+    /// <summary>Um escopo como o de uma requisição sem login (para montar controllers).</summary>
+    public IServiceScope NovoEscopo()
+    {
+        return _provedor.CreateScope();
+    }
+
+    /// <summary>Salva o servidor na tela "Caixa do Previsio", como o admin da Soft.IO.</summary>
+    public async Task<Resultado<CaixaPrevisioConfiguracaoDto>> SalvarTelaAsync(DadosCaixaPrevisioDto dados)
+    {
+        using IServiceScope escopo = _provedor.CreateScope();
+        return await escopo.ServiceProvider.GetRequiredService<CaixaPrevisioConfiguracaoService>()
+            .SalvarAsync(dados, CancellationToken.None);
     }
 
     /// <summary>Um contexto em modo sistema para preparar e conferir os dados.</summary>

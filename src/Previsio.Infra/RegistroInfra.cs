@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Previsio.Aplicacao.Abstracoes;
 using Previsio.Infra.Cobranca;
+using Previsio.Infra.Configuracao;
 using Previsio.Infra.Email;
 using Previsio.Infra.Sefaz;
 using Previsio.Infra.Jobs;
@@ -26,14 +27,16 @@ public static class RegistroInfra
         // E-mail: leitura e teste de conexão IMAP, envio SMTP
         servicos.AddScoped<IConexaoImap, ConexaoImapMailKit>();
         servicos.AddSingleton<ILeitorImap, LeitorImapMailKit>();
+        // E-mail bruto entregue pelo Email Worker do Cloudflare (caixa do Previsio)
+        servicos.AddSingleton<ILeitorEmailBruto, LeitorEmailBrutoMimeKit>();
         servicos.Configure<SmtpOptions>(configuracao.GetSection(SmtpOptions.Secao));
         servicos.AddSingleton<IEnvioEmail, EnvioEmailSmtp>();
 
-        // WhatsApp: Evolution API (a mesma da Nexora). Sem as variáveis de ambiente, fica desligado
+        // WhatsApp: Evolution API (a mesma da Nexora). Sem configuração (tela ou variáveis), fica desligado
         servicos.Configure<WhatsAppOptions>(configuracao.GetSection(WhatsAppOptions.Secao));
         servicos.AddHttpClient<IEnvioWhatsApp, EnvioWhatsAppEvolution>((provedor, http) =>
         {
-            WhatsAppOptions opcoes = provedor.GetRequiredService<Microsoft.Extensions.Options.IOptions<WhatsAppOptions>>().Value;
+            WhatsAppOptions opcoes = provedor.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<WhatsAppOptions>>().CurrentValue;
             if (opcoes.Completo)
             {
                 http.BaseAddress = new Uri(opcoes.BaseUrl.TrimEnd('/') + "/");
@@ -50,11 +53,17 @@ public static class RegistroInfra
         servicos.AddSingleton<IExecucaoJobs, ExecucaoJobsHangfire>();
         servicos.AddSingleton<IAgendaJobs, AgendaJobsHangfire>();
 
-        // Cobrança recorrente: Asaas (chaves em variáveis de ambiente Asaas__*)
+        // Cobrança recorrente: Asaas (tela "Configurações do SaaS", ou variáveis Asaas__* enquanto a tela nunca foi salva)
         servicos.Configure<AsaasOptions>(configuracao.GetSection(AsaasOptions.Secao));
         servicos.AddHttpClient<IGatewayCobranca, GatewayAsaas>(cliente =>
         {
             cliente.Timeout = TimeSpan.FromSeconds(30);
+        });
+
+        // Testes da tela "Configurações do SaaS" (e-mail de teste, chave do Asaas, instância do WhatsApp)
+        servicos.AddHttpClient<ITesteServicosSaas, TesteServicosSaas>(cliente =>
+        {
+            cliente.Timeout = TimeSpan.FromSeconds(TesteServicosSaas.SegundosLimite + 5);
         });
 
         return servicos;

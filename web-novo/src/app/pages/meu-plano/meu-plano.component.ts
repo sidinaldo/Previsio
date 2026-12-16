@@ -5,7 +5,8 @@ import { PlanoRedeComponent } from '../../shared/plano-rede/plano-rede.component
 
 /**
  * "Meu plano" do dono da rede (gestor): plano, uso dos limites e faturas com o link de pagamento.
- * O admin vê a da rede escolhida e muda plano e assinatura na tela do cliente.
+ * O admin vê a da rede escolhida, com o item "Plano da rede" no menu, e muda plano e assinatura na
+ * tela do cliente.
  */
 @Component({
   selector: 'app-meu-plano',

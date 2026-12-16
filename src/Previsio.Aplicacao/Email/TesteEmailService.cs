@@ -61,12 +61,23 @@ public class TesteEmailService
             senha = _protetor.Revelar(cliente.ImapSenhaProtegida);
         }
 
+        return Resultado<ResultadoTesteEmailDto>.Ok(
+            await ConectarAsync(host, dados.ImapPorta, dados.ImapSsl, usuario, senha, cancelamento));
+    }
+
+    /// <summary>
+    /// Conecta e entra na caixa com os dados já conferidos, com limite de tempo; a recusa do servidor
+    /// volta como Conectou = false e o motivo (também usado pela tela da caixa do Previsio).
+    /// </summary>
+    public async Task<ResultadoTesteEmailDto> ConectarAsync(
+        string host, int porta, bool ssl, string usuario, string senha, CancellationToken cancelamento)
+    {
         var resposta = new ResultadoTesteEmailDto();
         using var limite = CancellationTokenSource.CreateLinkedTokenSource(cancelamento);
         limite.CancelAfter(TimeSpan.FromSeconds(SegundosLimite));
         try
         {
-            await _conexao.TestarAsync(host, dados.ImapPorta, dados.ImapSsl, usuario, senha, limite.Token);
+            await _conexao.TestarAsync(host, porta, ssl, usuario, senha, limite.Token);
             resposta.Conectou = true;
             resposta.Mensagem = "Conectado. O Previsio conseguiu entrar na caixa " + usuario + ".";
         }
@@ -81,14 +92,13 @@ public class TesteEmailService
         }
         catch (FalhaImapException erro)
         {
-            resposta.Mensagem = MensagemDaFalha(erro, host, dados.ImapPorta);
+            resposta.Mensagem = MensagemDaFalha(erro, host, porta);
         }
         catch (Exception erro)
         {
             resposta.Mensagem = "Não foi possível entrar na caixa: " + erro.Message;
         }
-
-        return Resultado<ResultadoTesteEmailDto>.Ok(resposta);
+        return resposta;
     }
 
     private static string MensagemDaFalha(FalhaImapException erro, string host, int porta)

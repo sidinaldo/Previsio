@@ -3,7 +3,9 @@ namespace Previsio.Aplicacao.LeituraEmail;
 /// <summary>
 /// Seção "CaixaPrevisio": a caixa única do Previsio (servidor da Soft.IO) para onde os clientes
 /// encaminham as notas. Vazia = desligada (as notas chegam pela SEFAZ e pelas caixas legadas).
-/// O servidor precisa aceitar o "+" no endereço (notas+código@...) e entregar na mesma caixa.
+/// Os e-mails chegam por dois caminhos, juntos ou não: a leitura IMAP da caixa (o servidor precisa aceitar
+/// o "+" no endereço, notas+código@..., e entregar na mesma caixa) e o Email Worker do Cloudflare, que
+/// entrega cada e-mail na API com o token de entrada.
 /// </summary>
 public class CaixaPrevisioOptions
 {
@@ -16,12 +18,26 @@ public class CaixaPrevisioOptions
     public bool Ssl { get; set; } = true;
     public string Usuario { get; set; } = "";
     public string Senha { get; set; } = "";
+    // Token do Email Worker na configuração do servidor (CaixaPrevisio:TokenEntrada); a tela grava o dela protegido
+    public string TokenEntrada { get; set; } = "";
+    // Há token de entrada em vigor: marcado ao montar a configuração em vigor, que nunca leva o token
+    public bool RecebePeloWorker { get; set; }
 
-    public bool Configurada
+    /// <summary>Endereço, servidor e usuário preenchidos: o job lê a caixa por IMAP.</summary>
+    public bool LeImap
     {
         get
         {
             return Arroba() > 0 && Host.Trim() != "" && Usuario.Trim() != "";
+        }
+    }
+
+    /// <summary>Endereço preenchido e ao menos um caminho de entrada (IMAP ou Email Worker).</summary>
+    public bool Configurada
+    {
+        get
+        {
+            return Arroba() > 0 && (LeImap || RecebePeloWorker);
         }
     }
 

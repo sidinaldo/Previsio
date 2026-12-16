@@ -5,7 +5,8 @@ namespace Previsio.Aplicacao.Abstracoes;
 /// <summary>
 /// Gateway de pagamento recorrente (Asaas). O Previsio cria o cliente e a assinatura mensal; o pagador
 /// escolhe Pix, boleto ou cartão na página de fatura do gateway, e o Previsio nunca recebe dados de cartão.
-/// Chaves vêm de variáveis de ambiente; sem elas, Configurado é falso e nada é enviado.
+/// Chaves vêm da tela "Configurações do SaaS" (ou das variáveis de ambiente); sem elas, Configurado é falso
+/// e nada é enviado.
 /// </summary>
 public interface IGatewayCobranca
 {

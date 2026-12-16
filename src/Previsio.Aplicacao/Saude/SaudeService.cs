@@ -39,9 +39,9 @@ public class SaudeService
     private readonly IAgendaJobs _agenda;
     private readonly TimeProvider _relogio;
     private readonly IRepositorio<CaixaPrevisio>? _caixaPrevisio;
-    private readonly LeituraEmail.CaixaPrevisioOptions _opcoesCaixa;
+    private readonly LeituraEmail.CaixaPrevisioConfiguracaoService? _configuracaoCaixa;
 
-    // "caixaPrevisio" e "opcoesCaixa" opcionais para os testes antigos
+    // "caixaPrevisio" e "configuracaoCaixa" opcionais para os testes antigos (sem eles, a caixa fica desligada)
     public SaudeService(
         IRepositorio<Cliente> clientes,
         IRepositorio<Aviso> registrosAviso,
@@ -51,17 +51,10 @@ public class SaudeService
         IAgendaJobs agenda,
         TimeProvider relogio,
         IRepositorio<CaixaPrevisio>? caixaPrevisio = null,
-        Microsoft.Extensions.Options.IOptions<LeituraEmail.CaixaPrevisioOptions>? opcoesCaixa = null)
+        LeituraEmail.CaixaPrevisioConfiguracaoService? configuracaoCaixa = null)
     {
         _caixaPrevisio = caixaPrevisio;
-        if (opcoesCaixa != null)
-        {
-            _opcoesCaixa = opcoesCaixa.Value;
-        }
-        else
-        {
-            _opcoesCaixa = new LeituraEmail.CaixaPrevisioOptions();
-        }
+        _configuracaoCaixa = configuracaoCaixa;
         _clientes = clientes;
         _registrosAviso = registrosAviso;
         _notas = notas;
@@ -79,7 +72,12 @@ public class SaudeService
         var saude = new SaudeDto();
         saude.GeradoEm = _relogio.GetUtcNow().UtcDateTime;
         saude.Jobs = Jobs();
-        saude.CaixaPrevisio = await CaixaPrevisioAsync(cancelamento);
+        LeituraEmail.CaixaPrevisioOptions caixa = new LeituraEmail.CaixaPrevisioOptions();
+        if (_configuracaoCaixa != null)
+        {
+            caixa = await _configuracaoCaixa.VigenteAsync(cancelamento);
+        }
+        saude.CaixaPrevisio = await CaixaPrevisioAsync(caixa, cancelamento);
 
         List<Cliente> clientes = await _clientes.ConsultarSomenteLeitura()
             .Include(c => c.Empresas)
@@ -119,7 +117,7 @@ public class SaudeService
             {
                 rede.Caixa = Caixa(cliente);
             }
-            rede.EnderecoNotas = _opcoesCaixa.EnderecoDaRede(cliente.CodigoEncaminhamento);
+            rede.EnderecoNotas = caixa.EnderecoDaRede(cliente.CodigoEncaminhamento);
             if (SituacaoWhatsAppRede.Ligado(cliente))
             {
                 rede.WhatsApp = WhatsApp(enviosWhatsApp.Where(e => e.ClienteId == cliente.Id).ToList());
@@ -251,11 +249,13 @@ public class SaudeService
         return dto;
     }
 
-    private async Task<SaudeCaixaPrevisioDto> CaixaPrevisioAsync(CancellationToken cancelamento)
+    private async Task<SaudeCaixaPrevisioDto> CaixaPrevisioAsync(LeituraEmail.CaixaPrevisioOptions caixa, CancellationToken cancelamento)
     {
         var dto = new SaudeCaixaPrevisioDto();
-        dto.Configurada = _opcoesCaixa.Configurada;
-        dto.Endereco = _opcoesCaixa.Endereco.Trim();
+        dto.Configurada = caixa.Configurada;
+        dto.LeImap = caixa.LeImap;
+        dto.RecebePeloWorker = caixa.RecebePeloWorker;
+        dto.Endereco = caixa.Endereco.Trim();
         if (_caixaPrevisio == null)
         {
             return dto;
@@ -267,8 +267,10 @@ public class SaudeService
             return dto;
         }
         dto.UltimaLeituraEm = controle.UltimaConexaoEm;
+        dto.UltimaEntradaEm = controle.UltimaEntradaEm;
         dto.UltimaFalhaEm = controle.UltimaFalhaConexaoEm;
-        if (controle.UltimaFalhaConexaoEm.HasValue)
+        // A falha é da leitura IMAP; sem ela (só o Email Worker) não há conexão para falhar
+        if (caixa.LeImap && controle.UltimaFalhaConexaoEm.HasValue)
         {
             if (!controle.UltimaConexaoEm.HasValue || controle.UltimaFalhaConexaoEm.Value > controle.UltimaConexaoEm.Value)
             {

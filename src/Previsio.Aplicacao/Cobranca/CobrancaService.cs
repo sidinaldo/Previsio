@@ -36,7 +36,8 @@ public class CobrancaService
     private readonly IRepositorio<Usuario> _usuarios;
     private readonly IRepositorio<ClienteFinal> _clientesFinais;
     private readonly IGatewayCobranca _gateway;
-    private readonly CobrancaOptions _opcoes;
+    // Lido a cada uso: os prazos mudam na tela "Configurações do SaaS" sem reiniciar a API
+    private readonly IOptionsMonitor<CobrancaOptions> _opcoes;
     private readonly TimeProvider _relogio;
     private readonly ILogger<CobrancaService> _logger;
 
@@ -50,7 +51,7 @@ public class CobrancaService
         IRepositorio<Usuario> usuarios,
         IRepositorio<ClienteFinal> clientesFinais,
         IGatewayCobranca gateway,
-        IOptions<CobrancaOptions> opcoes,
+        IOptionsMonitor<CobrancaOptions> opcoes,
         TimeProvider relogio,
         ILogger<CobrancaService> logger)
     {
@@ -63,7 +64,7 @@ public class CobrancaService
         _usuarios = usuarios;
         _clientesFinais = clientesFinais;
         _gateway = gateway;
-        _opcoes = opcoes.Value;
+        _opcoes = opcoes;
         _relogio = relogio;
         _logger = logger;
     }
@@ -137,7 +138,7 @@ public class CobrancaService
         {
             return null;
         }
-        return bloqueadaDesde.Value.AddDays(_opcoes.DiasSomenteLeituraValidos());
+        return bloqueadaDesde.Value.AddDays(_opcoes.CurrentValue.DiasSomenteLeituraValidos());
     }
 
     // ---------------------------------------------------------------- admin
@@ -387,7 +388,7 @@ public class CobrancaService
         foreach (Cliente cliente in clientes)
         {
             Assinatura atual = todas.Where(a => a.ClienteId == cliente.Id).OrderByDescending(a => a.CriadaEm).ThenByDescending(a => a.Id).First();
-            string? motivo = MotivoDoBloqueio(atual, hoje, _opcoes.DiasToleranciaValidos());
+            string? motivo = MotivoDoBloqueio(atual, hoje, _opcoes.CurrentValue.DiasToleranciaValidos());
             if (motivo != null)
             {
                 if (!cliente.CobrancaBloqueadaEm.HasValue || cliente.CobrancaBloqueioMotivo != motivo)

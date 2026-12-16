@@ -117,12 +117,30 @@ Painel do Hangfire: `http://localhost:5080/hangfire` (abre só na própria máqu
   A **Saúde** mostra, por empresa, o certificado (próprio ou da matriz), a UF, a última busca, o último NSU e a
   situação; certificado vencido, falta de UF, certificado que não abre, recusa da SEFAZ e a pausa do 656 abrem o
   aviso "Busca na SEFAZ parada" (tipo `SefazFalhando`), que fecha sozinho quando a busca volta.
-- **Caixa do Previsio (encaminhamento):** uma caixa única da Soft.IO (`CaixaPrevisio:*`). Cada rede ganha um código
-  aleatório e o endereço `notas+<código>@<domínio>` (Clientes, Implantação e Saúde mostram). O código é lido dos
-  cabeçalhos de entrega (`Delivered-To`, `X-Original-To`, `Envelope-To`, `X-Forwarded-To`) e depois do Para/Cc.
+- **Caixa do Previsio (encaminhamento):** uma caixa única da Soft.IO, configurada pelo admin em **Administração →
+  Caixa do Previsio** (endereço, token do Email Worker e, opcional com o Worker, servidor IMAP, porta, SSL, usuário e
+  senha; tabela `caixa_previsio`, senha e token protegidos e nunca devolvidos; "Testar conexão" entra na caixa sem
+  gravar nada). Os e-mails chegam de dois jeitos, juntos ou não: o **Email Worker do Cloudflare**
+  (`deploy/cloudflare-email-worker`) entrega cada e-mail bruto em `POST /api/caixa-previsio/entrada` com o token
+  (`X-Previsio-Token`) e o destinatário do envelope (`X-Previsio-Destinatario`), e a **leitura IMAP** lê a caixa (com o
+  Worker, é a caixa reserva, para onde vai o que a API não aceitou). `CaixaPrevisio:*` só vale enquanto essa tela
+  nunca foi salva; depois vale só a tela, inclusive para desligar. Trocar o servidor ou o usuário exige a senha e
+  recomeça a leitura pelos últimos 30 dias; mudar o endereço muda o de todas as redes. Cada rede ganha um código
+  aleatório e o endereço `notas+<código>@<domínio>` (Clientes, Implantação e Saúde mostram). O código é lido do
+  destinatário do envelope (Worker) ou dos cabeçalhos de entrega (`Delivered-To`, `X-Original-To`, `Envelope-To`,
+  `X-Forwarded-To`) e depois do Para/Cc.
   E-mail sem código conhecido **não é processado** (o Previsio nunca adivinha a rede) e entra na contagem
   "sem código" da Saúde; e-mail de rede parada (teste vencido ou inadimplência) também só é contado.
-  Requisito do servidor: aceitar o `+` no endereço (plus-addressing) e entregar na mesma caixa.
+  Requisito da leitura IMAP: o servidor aceitar o `+` no endereço (plus-addressing) e entregar na mesma caixa; no
+  Cloudflare, ligar o Subaddressing do Email Routing.
+- **Configurações do SaaS:** em **Administração → Configurações do SaaS** o admin configura o e-mail de saída
+  (`Smtp:*`), a cobrança pelo Asaas (sandbox ou produção, chave da API e token do webhook; a tela mostra o endereço do
+  webhook, montado com `Front:Url`), os prazos da cobrança (`Cobranca:*`) e o WhatsApp (`WhatsApp:*`). Cada seção é
+  salva sozinha na tabela `configuracoes_saas` (senhas e chaves protegidas e nunca devolvidas; em branco mantém a
+  gravada) e passa a valer **na hora, por cima** do appsettings e das variáveis de ambiente, inclusive para desligar;
+  seção nunca salva continua com a configuração do servidor. Testes sem gravar nada: e-mail de teste para o admin
+  logado, consulta só leitura no Asaas com a chave e estado da instância na Evolution. Banco, `Jwt`, `DataProtection`,
+  `AdminInicial`, `Front:Url` e o Bling continuam só no servidor.
 - **Categoria da conta:** regra da rede para o fornecedor (pelo nome da categoria) → senão a categoria da última conta
   desse fornecedor no Bling → senão a categoria padrão da rede → senão a automática (`Categorias:PadraoAutomatico`,
   padrão "Compras de Mercadorias"; vazio desliga) → senão vai sem categoria. Configurado na seção **Categorias** em Configurações.
@@ -204,7 +222,11 @@ Crie `src/Previsio.Api/appsettings.Development.json` (fica fora do Git):
 > Para o CORS a API usa só a origem (`http://localhost:4200`).
 
 > A pasta `chaves-dataprotection` guarda as chaves que criptografam tokens e senhas.
-> **Não apague** — se ela sumir, será preciso reconectar o Bling e recadastrar a senha do IMAP.
+> **Não apague** — se ela sumir, será preciso reconectar o Bling e recadastrar a senha do IMAP, a da caixa do Previsio
+> e as senhas e chaves de **Configurações do SaaS**.
+
+> E-mail de saída (`Smtp`), Asaas, prazos da cobrança e WhatsApp podem ficar fora do arquivo: o admin configura em
+> **Administração → Configurações do SaaS**. O que estiver no arquivo só vale enquanto a seção nunca foi salva na tela.
 
 ## 5. Execução
 
@@ -329,6 +351,8 @@ Cloudflare ─► cloudflared (Nexora) ─► previsio-web (nginx: painel + /api
 4. No app do Bling, URL de redirecionamento:
    `https://previsio.softioconsultoria.com.br/api/bling/callback`.
 5. `/opt/previsio/deploy/deploy.sh`
+6. Caixa do Previsio: Email Routing e Email Worker no Cloudflare, passo a passo em
+   `deploy/cloudflare-email-worker/README.md`.
 
 **Atualizar:** `cd /opt/previsio && git pull && deploy/deploy.sh`. As migrations rodam sozinhas
 quando a API sobe.
@@ -467,6 +491,18 @@ os usuários da própria rede; "consulta" = também para o usuário de cliente f
 | PUT | `/api/clientes/{id}/plano` | Plano sem cobrança no Asaas (só admin) |
 | POST/DELETE | `/api/clientes/{id}/assinatura` | Criar / cancelar a assinatura no Asaas (só admin) |
 | POST | `/api/cobranca/webhook/asaas` | Webhook do Asaas (sem login; token no cabeçalho `asaas-access-token`) |
+
+**Configurações da Soft.IO (só admin)**
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET/PUT | `/api/caixa-previsio` | Caixa do Previsio: endereço, token do Email Worker e servidor IMAP (senha e token entram, mas nunca saem; tudo vazio desliga) |
+| POST | `/api/caixa-previsio/testar` | Entra na caixa com os dados digitados, sem gravar |
+| POST | `/api/caixa-previsio/entrada` | E-mail bruto entregue pelo Email Worker do Cloudflare (sem login; token em `X-Previsio-Token`) |
+| GET | `/api/configuracoes-saas` | E-mail de saída, Asaas, prazos da cobrança e WhatsApp, com a origem de cada um (tela, servidor ou nenhuma) |
+| PUT | `/api/configuracoes-saas/{smtp\|asaas\|cobranca\|whatsapp}` | Grava a seção; vale na hora. `desligar: true` apaga as chaves |
+| POST | `/api/configuracoes-saas/smtp/testar` | Manda um e-mail de teste para o admin logado, sem gravar |
+| POST | `/api/configuracoes-saas/{asaas\|whatsapp}/testar` | Confere a chave do Asaas / a chave e a instância da Evolution, sem gravar |
 
 ## Primeiro teste recomendado
 

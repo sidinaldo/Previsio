@@ -24,7 +24,7 @@ namespace Previsio.Aplicacao.Vencimentos;
 /// </summary>
 public class AlertaWhatsAppService
 {
-    public const string MensagemNaoConfigurado = "O envio por WhatsApp não está configurado no servidor.";
+    public const string MensagemNaoConfigurado = "O envio por WhatsApp não está configurado (Administração › Configurações do SaaS).";
     public const string MensagemSemTelefone = "Cadastre o seu WhatsApp e autorize o envio em Configurações para receber o teste.";
     public const string MensagemFalhaEnvio = "Não consegui enviar pelo WhatsApp. Confira o número e tente de novo.";
 

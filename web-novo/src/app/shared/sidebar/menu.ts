@@ -3,6 +3,8 @@
 export interface ItemMenu {
   path: string;
   title: string;
+  // Título para o admin, que vê a tela da rede escolhida na barra do topo (ex.: "Plano da rede")
+  tituloAdmin?: string;
   // Nome do ícone do Material Icons
   icone: string;
   // Escondido de quem não é admin
@@ -42,7 +44,7 @@ export const MENU: GrupoMenu[] = [
     itens: [
       { path: '/pages/empresas', title: 'Empresas', icone: 'store' },
       { path: '/pages/usuarios', title: 'Usuários', icone: 'manage_accounts', somenteGestao: true },
-      { path: '/pages/meu-plano', title: 'Meu plano', icone: 'receipt', somenteGestao: true },
+      { path: '/pages/meu-plano', title: 'Meu plano', tituloAdmin: 'Plano da rede', icone: 'receipt', somenteGestao: true },
       { path: '/pages/configuracoes', title: 'Configurações', icone: 'tune' }
     ]
   },
@@ -52,6 +54,8 @@ export const MENU: GrupoMenu[] = [
     itens: [
       { path: '/pages/clientes', title: 'Clientes', icone: 'groups', somenteAdmin: true },
       { path: '/pages/planos', title: 'Planos', icone: 'sell', somenteAdmin: true },
+      { path: '/pages/caixa-previsio', title: 'Caixa do Previsio', icone: 'move_to_inbox', somenteAdmin: true },
+      { path: '/pages/configuracoes-saas', title: 'Configurações do SaaS', icone: 'settings_applications', somenteAdmin: true },
       { path: '/pages/saude', title: 'Saúde', icone: 'monitor_heart', somenteAdmin: true },
       // Fora do menu do cliente, mas a tela continua aberta: o histórico da nota e o aviso de caixa com erro levam até ela
       { path: '/pages/falhas', title: 'Falhas', icone: 'error_outline', somenteAdmin: true }
@@ -62,7 +66,8 @@ export const MENU: GrupoMenu[] = [
 /**
  * Grupos que o usuário pode ver: os itens somenteAdmin só para o admin, os somenteGestao
  * para o admin e o gestor da rede; com somenteConsulta (usuário de cliente final de BPO, flag da
- * API), só as telas de consulta. Um grupo sem nenhum item visível não aparece.
+ * API), só as telas de consulta. Um grupo sem nenhum item visível não aparece. O admin vê o
+ * tituloAdmin no lugar do title, quando o item tem um.
  */
 export function gruposVisiveis(
   grupos: GrupoMenu[] | undefined, ehAdmin: boolean, gereUsuarios: boolean, somenteConsulta = false
@@ -75,6 +80,13 @@ export function gruposVisiveis(
     let itens = grupo.itens;
     if (!ehAdmin) {
       itens = itens.filter(item => !item.somenteAdmin);
+    } else {
+      itens = itens.map(item => {
+        if (item.tituloAdmin) {
+          return { ...item, title: item.tituloAdmin };
+        }
+        return item;
+      });
     }
     if (!gereUsuarios) {
       itens = itens.filter(item => !item.somenteGestao);

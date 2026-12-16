@@ -318,6 +318,127 @@ export interface ResultadoTesteEmail {
   mensagem: string;
 }
 
+/**
+ * GET/PUT /api/caixa-previsio (só admin): a caixa única do Previsio, para onde as redes encaminham as
+ * notas. Os e-mails chegam pelo Email Worker do Cloudflare (token) e/ou pela leitura IMAP. A senha e o
+ * token nunca vêm: só se há um gravado.
+ * origem: "Tela" (salva na tela), "Servidor" (CaixaPrevisio__* do servidor; a tela nunca foi salva)
+ * ou "Nenhuma" (desligada).
+ */
+export interface CaixaPrevisioConfiguracao {
+  endereco: string;
+  host: string;
+  porta: number;
+  ssl: boolean;
+  usuario: string;
+  senhaInformada: boolean;
+  configurada: boolean;
+  leImap: boolean;
+  tokenEntradaInformado: boolean;
+  ultimaEntradaEm: string | null;
+  origem: 'Tela' | 'Servidor' | 'Nenhuma';
+  alteradaEm: string | null;
+}
+
+/**
+ * Salvar ou testar a caixa do Previsio. Endereço, servidor e usuário vazios desligam; servidor e usuário
+ * vazios com endereço = só o Email Worker. Senha e token vazios mantêm os gravados.
+ */
+export interface DadosCaixaPrevisio {
+  endereco: string;
+  host: string;
+  porta: number;
+  ssl: boolean;
+  usuario: string;
+  senha?: string;
+  tokenEntrada?: string;
+  removerTokenEntrada?: boolean;
+}
+
+/**
+ * Cada seção de GET /api/configuracoes-saas (só admin). origem: "Tela" (salva na tela; vale por cima do
+ * servidor), "Servidor" (appsettings ou variáveis de ambiente; a tela nunca foi salva) ou "Nenhuma".
+ * Senhas e chaves nunca vêm: só se há uma gravada.
+ */
+export interface ConfiguracaoSecao {
+  origem: 'Tela' | 'Servidor' | 'Nenhuma';
+  alteradaEm: string | null;
+  configurada: boolean;
+}
+
+/** E-mail de saída (convites, senha, resumo semanal, alertas). */
+export interface ConfiguracaoSmtp extends ConfiguracaoSecao {
+  host: string;
+  porta: number;
+  ssl: boolean;
+  usuario: string;
+  senhaInformada: boolean;
+  remetente: string;
+  nomeRemetente: string;
+}
+
+/** Cobrança recorrente pelo Asaas; urlWebhook é o endereço a cadastrar no painel do Asaas (nulo sem Front:Url). */
+export interface ConfiguracaoAsaas extends ConfiguracaoSecao {
+  baseUrl: string;
+  producao: boolean;
+  apiKeyInformada: boolean;
+  webhookTokenInformado: boolean;
+  urlWebhook: string | null;
+}
+
+/** Prazos do bloqueio por inadimplência. */
+export interface ConfiguracaoCobranca extends ConfiguracaoSecao {
+  diasToleranciaInadimplencia: number;
+  diasSomenteLeitura: number;
+}
+
+/** WhatsApp pela Evolution API. */
+export interface ConfiguracaoWhatsApp extends ConfiguracaoSecao {
+  baseUrl: string;
+  apiKeyInformada: boolean;
+  instancia: string;
+}
+
+export interface ConfiguracoesSaas {
+  smtp: ConfiguracaoSmtp;
+  asaas: ConfiguracaoAsaas;
+  cobranca: ConfiguracaoCobranca;
+  whatsApp: ConfiguracaoWhatsApp;
+}
+
+/** Salvar ou testar o e-mail de saída. Senha vazia mantém a gravada (se servidor e usuário não mudarem). */
+export interface DadosSmtp {
+  host: string;
+  porta: number;
+  ssl: boolean;
+  usuario: string;
+  senha?: string;
+  remetente: string;
+  nomeRemetente: string;
+  desligar?: boolean;
+}
+
+/** Salvar ou testar o Asaas. Chave vazia mantém a gravada (se o ambiente não mudar). */
+export interface DadosAsaas {
+  producao: boolean;
+  apiKey?: string;
+  webhookToken?: string;
+  desligar?: boolean;
+}
+
+export interface DadosCobranca {
+  diasToleranciaInadimplencia: number;
+  diasSomenteLeitura: number;
+}
+
+/** Salvar ou testar o WhatsApp. Chave vazia mantém a gravada (se o endereço não mudar). */
+export interface DadosWhatsApp {
+  baseUrl: string;
+  apiKey?: string;
+  instancia: string;
+  desligar?: boolean;
+}
+
 export const PERFIL_ADMIN = 'Admin';
 
 export interface Usuario {
@@ -818,7 +939,10 @@ export interface SaudeSefaz {
 // Caixa única do Previsio (encaminhamento)
 export interface SaudeCaixaPrevisio {
   configurada: boolean;
+  leImap: boolean;
+  recebePeloWorker: boolean;
   endereco: string;
+  ultimaEntradaEm: string | null;
   ultimaLeituraEm: string | null;
   ultimaFalhaEm: string | null;
   ultimoErro: string | null;

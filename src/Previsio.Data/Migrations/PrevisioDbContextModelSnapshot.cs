@@ -150,14 +150,41 @@ namespace Previsio.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("ConfiguracaoAlteradaEm")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("EmailsRedeParada")
                         .HasColumnType("integer");
 
                     b.Property<int>("EmailsSemCodigo")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Endereco")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Porta")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SenhaProtegida")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Ssl")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("TentativasUidComFalha")
                         .HasColumnType("integer");
+
+                    b.Property<string>("TokenEntradaProtegido")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<long?>("UidComFalha")
                         .HasColumnType("bigint");
@@ -166,6 +193,9 @@ namespace Previsio.Data.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<DateTime?>("UltimaConexaoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UltimaEntradaEm")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("UltimaFalhaConexaoEm")
@@ -183,6 +213,11 @@ namespace Previsio.Data.Migrations
 
                     b.Property<long?>("UltimoUid")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 
@@ -426,6 +461,27 @@ namespace Previsio.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("clientes_finais", (string)null);
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.ConfiguracaoSaas", b =>
+                {
+                    b.Property<string>("Chave")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("AlteradaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Protegido")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Chave");
+
+                    b.ToTable("configuracoes_saas", (string)null);
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.ContaPagarSincronizada", b =>

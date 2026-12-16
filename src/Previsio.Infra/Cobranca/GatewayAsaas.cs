@@ -16,19 +16,20 @@ namespace Previsio.Infra.Cobranca;
 public class GatewayAsaas : IGatewayCobranca
 {
     private readonly HttpClient _http;
-    private readonly AsaasOptions _opcoes;
+    // Lido a cada uso: a tela "Configurações do SaaS" muda o Asaas sem reiniciar a API
+    private readonly IOptionsMonitor<AsaasOptions> _opcoes;
     private readonly ILogger<GatewayAsaas> _logger;
 
-    public GatewayAsaas(HttpClient http, IOptions<AsaasOptions> opcoes, ILogger<GatewayAsaas> logger)
+    public GatewayAsaas(HttpClient http, IOptionsMonitor<AsaasOptions> opcoes, ILogger<GatewayAsaas> logger)
     {
         _http = http;
-        _opcoes = opcoes.Value;
+        _opcoes = opcoes;
         _logger = logger;
     }
 
     public bool Configurado
     {
-        get { return !string.IsNullOrWhiteSpace(_opcoes.ApiKey); }
+        get { return !string.IsNullOrWhiteSpace(_opcoes.CurrentValue.ApiKey); }
     }
 
     public async Task<string> CriarClienteAsync(string nome, string documento, string email, string referencia, CancellationToken cancelamento)
@@ -64,11 +65,12 @@ public class GatewayAsaas : IGatewayCobranca
 
     public bool TokenWebhookValido(string? token)
     {
-        if (string.IsNullOrEmpty(_opcoes.WebhookToken) || string.IsNullOrEmpty(token))
+        string configurado = _opcoes.CurrentValue.WebhookToken;
+        if (string.IsNullOrEmpty(configurado) || string.IsNullOrEmpty(token))
         {
             return false;
         }
-        byte[] esperado = Encoding.UTF8.GetBytes(_opcoes.WebhookToken);
+        byte[] esperado = Encoding.UTF8.GetBytes(configurado);
         byte[] recebido = Encoding.UTF8.GetBytes(token);
         return CryptographicOperations.FixedTimeEquals(esperado, recebido);
     }
@@ -171,8 +173,9 @@ public class GatewayAsaas : IGatewayCobranca
         {
             throw new GatewayCobrancaException(CobrancaService.MensagemSemGateway);
         }
-        using var pedido = new HttpRequestMessage(metodo, _opcoes.BaseUrl.TrimEnd('/') + caminho);
-        pedido.Headers.Add("access_token", _opcoes.ApiKey);
+        AsaasOptions opcoes = _opcoes.CurrentValue;
+        using var pedido = new HttpRequestMessage(metodo, opcoes.BaseUrl.TrimEnd('/') + caminho);
+        pedido.Headers.Add("access_token", opcoes.ApiKey);
         pedido.Headers.Add("User-Agent", "Previsio");
         if (corpo != null)
         {
@@ -239,7 +242,7 @@ public class GatewayAsaas : IGatewayCobranca
         }
         if (status == 401)
         {
-            return "Asaas recusou a chave de acesso (confira Asaas__ApiKey).";
+            return "Asaas recusou a chave de acesso (confira em Administração › Configurações do SaaS).";
         }
         return "Asaas recusou o pedido (HTTP " + status + ").";
     }

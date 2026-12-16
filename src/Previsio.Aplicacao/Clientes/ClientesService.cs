@@ -22,21 +22,14 @@ public class ClientesService
     private readonly IProtetorSegredos _protetor;
     private readonly Cobranca.ResumoCobrancaRede? _cobranca;
 
-    private readonly LeituraEmail.CaixaPrevisioOptions _caixaPrevisio;
+    private readonly LeituraEmail.CaixaPrevisioConfiguracaoService? _caixaPrevisio;
 
     // "cobranca" completa plano, prazo de leitura e aviso de limite; "caixaPrevisio" monta o endereço de
-    // encaminhamento da rede (os dois opcionais para os testes antigos)
+    // encaminhamento da rede (os dois opcionais para os testes antigos; sem ele, a caixa fica desligada)
     public ClientesService(IRepositorio<Cliente> clientes, IRepositorio<Empresa> empresas, IProtetorSegredos protetor,
-        Cobranca.ResumoCobrancaRede? cobranca = null, Microsoft.Extensions.Options.IOptions<LeituraEmail.CaixaPrevisioOptions>? caixaPrevisio = null)
+        Cobranca.ResumoCobrancaRede? cobranca = null, LeituraEmail.CaixaPrevisioConfiguracaoService? caixaPrevisio = null)
     {
-        if (caixaPrevisio != null)
-        {
-            _caixaPrevisio = caixaPrevisio.Value;
-        }
-        else
-        {
-            _caixaPrevisio = new LeituraEmail.CaixaPrevisioOptions();
-        }
+        _caixaPrevisio = caixaPrevisio;
         _clientes = clientes;
         _empresas = empresas;
         _protetor = protetor;
@@ -54,12 +47,13 @@ public class ClientesService
             .Select(e => new { e.ClienteId, e.Erp })
             .ToListAsync(cancelamento);
         DateTime agora = DateTime.UtcNow;
+        LeituraEmail.CaixaPrevisioOptions caixa = await CaixaPrevisioAsync(cancelamento);
         var lista = new List<ClienteDto>();
         foreach (Cliente cliente in clientes)
         {
             IEnumerable<TipoErp> daRede = erps.Where(e => e.ClienteId == cliente.Id).Select(e => e.Erp);
             ClienteDto dto = ClienteMapeamento.ParaDto(cliente, daRede, agora);
-            dto.EnderecoNotas = _caixaPrevisio.EnderecoDaRede(cliente.CodigoEncaminhamento);
+            dto.EnderecoNotas = caixa.EnderecoDaRede(cliente.CodigoEncaminhamento);
             lista.Add(dto);
         }
         if (_cobranca != null)
@@ -67,6 +61,16 @@ public class ClientesService
             await _cobranca.CompletarAsync(lista, agora, cancelamento);
         }
         return lista;
+    }
+
+    // Caixa do Previsio em vigor (tela ou configuração do servidor), para o endereço de cada rede
+    private async Task<LeituraEmail.CaixaPrevisioOptions> CaixaPrevisioAsync(CancellationToken cancelamento)
+    {
+        if (_caixaPrevisio == null)
+        {
+            return new LeituraEmail.CaixaPrevisioOptions();
+        }
+        return await _caixaPrevisio.VigenteAsync(cancelamento);
     }
 
     private async Task<ClienteDto> ParaDtoAsync(Cliente cliente, CancellationToken cancelamento)
@@ -77,7 +81,8 @@ public class ClientesService
             .ToListAsync(cancelamento);
         DateTime agora = DateTime.UtcNow;
         ClienteDto dto = ClienteMapeamento.ParaDto(cliente, erps, agora);
-        dto.EnderecoNotas = _caixaPrevisio.EnderecoDaRede(cliente.CodigoEncaminhamento);
+        LeituraEmail.CaixaPrevisioOptions caixa = await CaixaPrevisioAsync(cancelamento);
+        dto.EnderecoNotas = caixa.EnderecoDaRede(cliente.CodigoEncaminhamento);
         if (_cobranca != null)
         {
             var lista = new List<ClienteDto>();

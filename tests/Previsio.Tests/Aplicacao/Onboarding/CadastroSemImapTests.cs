@@ -41,7 +41,8 @@ public class CadastroSemImapTests
 
     private ClientesService Clientes()
     {
-        return new ClientesService(new Repositorio<Cliente>(_db), new Repositorio<Empresa>(_db), _protetor, null, Options.Create(Caixa()));
+        return new ClientesService(new Repositorio<Cliente>(_db), new Repositorio<Empresa>(_db), _protetor, null,
+            ServicosDeTeste.ConfiguracaoCaixaPrevisio(_db, _protetor, Caixa()));
     }
 
     private BuscaCompletaSefazService Sefaz()

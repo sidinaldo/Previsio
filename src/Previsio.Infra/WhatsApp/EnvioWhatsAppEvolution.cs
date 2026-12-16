@@ -17,28 +17,29 @@ public class EnvioWhatsAppEvolution : IEnvioWhatsApp
     public const string MensagemSemWhatsApp = "Este número não tem WhatsApp. Confira o cadastro.";
 
     private readonly HttpClient _http;
-    private readonly WhatsAppOptions _opcoes;
+    // Lido a cada uso: a tela "Configurações do SaaS" muda o WhatsApp sem reiniciar a API
+    private readonly IOptionsMonitor<WhatsAppOptions> _opcoes;
     private readonly ILogger<EnvioWhatsAppEvolution> _logger;
 
-    public EnvioWhatsAppEvolution(HttpClient http, IOptions<WhatsAppOptions> opcoes, ILogger<EnvioWhatsAppEvolution> logger)
+    public EnvioWhatsAppEvolution(HttpClient http, IOptionsMonitor<WhatsAppOptions> opcoes, ILogger<EnvioWhatsAppEvolution> logger)
     {
         _http = http;
-        _opcoes = opcoes.Value;
+        _opcoes = opcoes;
         _logger = logger;
     }
 
     public bool Configurado
     {
-        get { return _opcoes.Completo; }
+        get { return _opcoes.CurrentValue.Completo; }
     }
 
     public async Task EnviarTextoAsync(string telefone, string texto, CancellationToken cancelamento)
     {
         if (!Configurado)
         {
-            throw new EnvioWhatsAppException("O envio por WhatsApp não está configurado no servidor.");
+            throw new EnvioWhatsAppException("O envio por WhatsApp não está configurado (Administração › Configurações do SaaS).");
         }
-        string instancia = Uri.EscapeDataString(_opcoes.Instancia);
+        string instancia = Uri.EscapeDataString(_opcoes.CurrentValue.Instancia);
         string numero = await ResolverNumeroAsync(instancia, telefone, cancelamento);
 
         HttpResponseMessage resposta;

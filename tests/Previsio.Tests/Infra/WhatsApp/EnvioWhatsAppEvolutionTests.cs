@@ -1,6 +1,5 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Previsio.Infra.WhatsApp;
 using Previsio.Tests.Apoio;
 using Xunit;
@@ -21,7 +20,7 @@ public class EnvioWhatsAppEvolutionTests
     private static EnvioWhatsAppEvolution Criar(RespostasFixas respostas, WhatsAppOptions? opcoes = null)
     {
         var http = new HttpClient(respostas) { BaseAddress = new Uri("http://evolution:8080/") };
-        return new EnvioWhatsAppEvolution(http, Options.Create(opcoes ?? Opcoes), NullLogger<EnvioWhatsAppEvolution>.Instance);
+        return new EnvioWhatsAppEvolution(http, new OpcoesFixas<WhatsAppOptions>(opcoes ?? Opcoes), NullLogger<EnvioWhatsAppEvolution>.Instance);
     }
 
     [Fact]

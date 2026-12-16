@@ -1,0 +1,11 @@
+# Email Worker da caixa do Previsio (ver README.md desta pasta).
+# Publicar: npx wrangler deploy        Token: npx wrangler secret put PREVISIO_TOKEN
+name = "previsio-caixa"
+main = "worker.mjs"
+compatibility_date = "2025-06-01"
+
+[vars]
+PREVISIO_URL = "https://previsio.softioconsultoria.com.br"
+# Caixa reserva: endereço verificado em Email Routing › Destination addresses. Recebe o que a API não
+# aceitou e as confirmações de encaminhamento do Gmail. Vazio = sem reserva (erro temporário ao remetente).
+CAIXA_RESERVA = ""

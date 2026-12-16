@@ -166,7 +166,7 @@ import { CarregandoDirective } from '../carregando.directive';
                 A rede vira "Contratado" quando o primeiro pagamento for confirmado.
               </p>
             } @else if (!d.gatewayConfigurado) {
-              <p class="pv-formulario__ajuda">A cobrança pelo Asaas não está configurada neste servidor (Asaas__ApiKey).</p>
+              <p class="pv-formulario__ajuda">A cobrança pelo Asaas não está configurada (Administração › Configurações do SaaS).</p>
             }
             @if (d.podeCancelarAssinatura) {
               <div class="pv-formulario__acoes">

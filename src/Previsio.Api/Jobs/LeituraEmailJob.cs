@@ -40,7 +40,8 @@ public class LeituraEmailJob
             erroDasCaixasLegadas = erro;
         }
 
-        // Caixa do Previsio: cada e-mail vai para a rede do código no endereço (desligada sem CaixaPrevisio:*)
+        // Caixa do Previsio: cada e-mail vai para a rede do código no endereço (desligada sem servidor na
+        // tela "Caixa do Previsio")
         await _caixaPrevisio.LerAsync(cancelamento);
 
         if (erroDasCaixasLegadas != null)

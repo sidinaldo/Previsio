@@ -1,6 +1,5 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Previsio.Aplicacao.Cobranca;
 using Previsio.Infra.Cobranca;
 using Previsio.Tests.Apoio;
@@ -28,7 +27,7 @@ public class GatewayAsaasTests
         var opcoes = new AsaasOptions();
         opcoes.ApiKey = apiKey;
         opcoes.WebhookToken = "token-secreto";
-        return new GatewayAsaas(new HttpClient(handler), Options.Create(opcoes), NullLogger<GatewayAsaas>.Instance);
+        return new GatewayAsaas(new HttpClient(handler), new OpcoesFixas<AsaasOptions>(opcoes), NullLogger<GatewayAsaas>.Instance);
     }
 
     [Fact]
