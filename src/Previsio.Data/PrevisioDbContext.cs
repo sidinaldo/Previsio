@@ -162,13 +162,16 @@ public class PrevisioDbContext : DbContext
             entidade.Property(p => p.Nome).HasMaxLength(100).IsRequired();
             entidade.Property(p => p.PrecoMensal).HasPrecision(18, 2);
             entidade.HasIndex(p => p.Nome).IsUnique();
-            // Exemplos com os limites de CNPJs combinados (3, 10 e sem limite); preço e demais
-            // limites são confirmados pelo dono na tela de planos antes de publicar
+            // Planos de lançamento: 3 para redes (empresas com várias lojas) e 3 para BPOs financeiros.
+            // Preços e limites podem ser ajustados pelo admin na tela de planos.
             DateTime criado = new DateTime(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
             entidade.HasData(
-                new Plano { Id = 1, Nome = "Até 3 CNPJs", PrecoMensal = 0m, LimiteCnpjs = 3, Ativo = true, CriadoEm = criado },
-                new Plano { Id = 2, Nome = "Até 10 CNPJs", PrecoMensal = 0m, LimiteCnpjs = 10, Ativo = true, CriadoEm = criado },
-                new Plano { Id = 3, Nome = "CNPJs sem limite", PrecoMensal = 0m, LimiteCnpjs = null, Ativo = true, CriadoEm = criado });
+                new Plano { Id = 1, Nome = "Essencial", PrecoMensal = 149m, LimiteCnpjs = 3, LimiteUsuarios = 3, Ativo = true, CriadoEm = criado },
+                new Plano { Id = 2, Nome = "Rede", PrecoMensal = 349m, LimiteCnpjs = 10, LimiteUsuarios = 10, Ativo = true, CriadoEm = criado },
+                new Plano { Id = 3, Nome = "Rede Plus", PrecoMensal = 699m, Ativo = true, CriadoEm = criado },
+                new Plano { Id = 4, Nome = "BPO Start", PrecoMensal = 299m, LimiteCnpjs = 15, LimiteUsuarios = 5, LimiteClientesFinais = 5, Ativo = true, CriadoEm = criado },
+                new Plano { Id = 5, Nome = "BPO Pro", PrecoMensal = 790m, LimiteCnpjs = 60, LimiteUsuarios = 20, LimiteClientesFinais = 20, Ativo = true, CriadoEm = criado },
+                new Plano { Id = 6, Nome = "BPO Escala", PrecoMensal = 1490m, Ativo = true, CriadoEm = criado });
         });
 
         modelBuilder.Entity<Assinatura>(entidade =>

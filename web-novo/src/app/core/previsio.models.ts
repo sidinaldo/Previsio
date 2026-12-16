@@ -741,6 +741,8 @@ export interface FiltroContas {
   forma?: string;
   ordem?: string;
   pagina?: number;
+  /** BPO: só as empresas daquele cliente final (0 = sem cliente final; nulo = todos). */
+  clienteFinalId?: number | null;
   /** Itens por página (10 a 100); sem ele a API usa 25. */
   tamanho?: number;
 }
@@ -759,6 +761,8 @@ export interface FiltroNotas {
   pagina?: number;
   /** Itens por página (10 a 100); sem ele a API usa 25. */
   tamanho?: number;
+  /** BPO: só as empresas daquele cliente final (0 = sem cliente final; nulo = todos). */
+  clienteFinalId?: number | null;
 }
 
 /** Jobs em segundo plano que o admin pode rodar na hora. */

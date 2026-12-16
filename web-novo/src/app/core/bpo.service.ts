@@ -1,12 +1,26 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
-import { ClienteFinal } from './previsio.models';
+import { ClienteFinal, Empresa } from './previsio.models';
 import { ClientesService } from './clientes.service';
 import { PrevisioService } from './previsio.service';
 import { SessaoService } from './sessao.service';
 
 /** Valor do filtro para as empresas do BPO ainda sem cliente final (o mesmo da API). */
 export const SEM_CLIENTE_FINAL = 0;
+
+/**
+ * Empresas do cliente final escolhido (nulo = todas; SEM_CLIENTE_FINAL = as que ainda não têm dono),
+ * para o filtro de empresa das listas não oferecer CNPJ de outro cliente final.
+ */
+export function empresasDoClienteFinal(empresas: Empresa[], clienteFinalId: number | null): Empresa[] {
+  if (clienteFinalId === null) {
+    return empresas;
+  }
+  if (clienteFinalId === SEM_CLIENTE_FINAL) {
+    return empresas.filter(empresa => empresa.clienteFinalId === null || empresa.clienteFinalId === undefined);
+  }
+  return empresas.filter(empresa => empresa.clienteFinalId === clienteFinalId);
+}
 
 /**
  * Modo BPO no painel: se a rede aberta é BPO, a lista dos clientes finais dela e qual o

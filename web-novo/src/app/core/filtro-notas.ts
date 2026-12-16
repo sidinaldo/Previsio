@@ -7,6 +7,9 @@ import { DESCRICAO_STATUS, FiltroNotas } from './previsio.models';
  */
 export function parametrosDasNotas(filtro: FiltroNotas): HttpParams {
   let params = new HttpParams();
+  if (filtro.clienteFinalId !== null && filtro.clienteFinalId !== undefined) {
+    params = params.set('clienteFinalId', String(filtro.clienteFinalId));
+  }
 
   if (filtro.empresaId) {
     params = params.set('empresaId', String(filtro.empresaId));

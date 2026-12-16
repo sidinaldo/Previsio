@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +21,8 @@ import { ColunaOrdenavelComponent } from '../../shared/coluna-ordenavel/coluna-o
 import { ExportarComponent } from '../../shared/exportar/exportar.component';
 import { Ordenacao, alternarOrdenacao, parametroOrdem } from '../../core/ordenacao';
 import { ErpService, comErp } from '../../core/erp.service';
+import { BpoService, empresasDoClienteFinal } from '../../core/bpo.service';
+import { SeletorClienteFinalComponent } from '../../shared/seletor-cliente-final/seletor-cliente-final.component';
 
 /** Opção do filtro de situação. */
 interface OpcaoSituacao {
@@ -37,7 +39,7 @@ type AcaoLista = 'filtrar' | 'limpar' | 'anterior' | 'proxima' | 'atualizar' | n
  */
 @Component({
   selector: 'app-notas-recebidas',
-  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, MenuAcoesComponent, ResolucaoManualComponent, CarregandoDirective, PaginacaoComponent, BuscaComponent, ColunaOrdenavelComponent, ExportarComponent],
+  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, MenuAcoesComponent, ResolucaoManualComponent, CarregandoDirective, PaginacaoComponent, BuscaComponent, ColunaOrdenavelComponent, ExportarComponent, SeletorClienteFinalComponent],
   templateUrl: './notas-recebidas.component.html'
 })
 export class NotasRecebidasComponent {
@@ -45,6 +47,7 @@ export class NotasRecebidasComponent {
   protected readonly erp = inject(ErpService).nome;
 
   private readonly previsio = inject(PrevisioService);
+  protected readonly bpo = inject(BpoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly rota = inject(ActivatedRoute);
 
@@ -67,6 +70,8 @@ export class NotasRecebidasComponent {
   ];
 
   readonly empresas = signal<Empresa[]>([]);
+  /** Só as empresas do cliente final escolhido pelo BPO (rede comum: todas). */
+  readonly empresasVisiveis = computed(() => empresasDoClienteFinal(this.empresas(), this.bpo.escolhido()));
 
   // Filtros
   readonly empresaId = signal<number | null>(null);
@@ -115,6 +120,26 @@ export class NotasRecebidasComponent {
       next: empresas => this.empresas.set(empresas),
       error: () => this.empresas.set([])
     });
+    this.carregar();
+    // BPO: trocou o cliente final (aqui ou em outra tela), volta para a primeira página só com as empresas dele
+    let primeira = true;
+    effect(() => {
+      this.bpo.escolhido();
+      if (primeira) {
+        primeira = false;
+        return;
+      }
+      untracked(() => this.trocarClienteFinal());
+    });
+  }
+
+  private trocarClienteFinal(): void {
+    const empresaId = this.empresaId();
+    if (empresaId !== null && !this.empresasVisiveis().some(empresa => empresa.id === empresaId)) {
+      this.empresaId.set(null);
+    }
+    this.acaoLista.set('filtrar');
+    this.pagina.set(1);
     this.carregar();
   }
 
@@ -288,7 +313,8 @@ export class NotasRecebidasComponent {
       busca: this.busca(),
       ordem: parametroOrdem(this.ordenacao()),
       pagina: this.pagina(),
-      tamanho: this.tamanhoPagina()
+      tamanho: this.tamanhoPagina(),
+      clienteFinalId: this.bpo.escolhido()
     };
     this.filtroAplicado = filtro;
 

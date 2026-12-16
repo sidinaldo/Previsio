@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -16,6 +16,8 @@ import { ExportarComponent } from '../../shared/exportar/exportar.component';
 import { PaginacaoComponent } from '../../shared/paginacao/paginacao.component';
 import { SincronizarBlingComponent } from '../../shared/sincronizar-bling/sincronizar-bling.component';
 import { ErpService } from '../../core/erp.service';
+import { BpoService, empresasDoClienteFinal } from '../../core/bpo.service';
+import { SeletorClienteFinalComponent } from '../../shared/seletor-cliente-final/seletor-cliente-final.component';
 
 /** Opção de um select de filtro. */
 interface Opcao {
@@ -36,7 +38,7 @@ const SITUACOES_VALIDAS = ['Abertas', 'Vencidas', 'Recebidas', 'Canceladas', 'To
 @Component({
   selector: 'app-contas-receber',
   imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, CarregandoDirective, PaginacaoComponent, BuscaComponent,
-    ColunaOrdenavelComponent, ExportarComponent, SincronizarBlingComponent],
+    ColunaOrdenavelComponent, ExportarComponent, SincronizarBlingComponent, SeletorClienteFinalComponent],
   templateUrl: './contas-receber.component.html'
 })
 export class ContasReceberComponent {
@@ -44,6 +46,7 @@ export class ContasReceberComponent {
   protected readonly erp = inject(ErpService).nome;
 
   private readonly previsio = inject(PrevisioService);
+  protected readonly bpo = inject(BpoService);
 
   readonly situacoes: Opcao[] = [
     { valor: 'Abertas', texto: 'Em aberto (inclui vencidas)' },
@@ -54,6 +57,8 @@ export class ContasReceberComponent {
   ];
 
   readonly empresas = signal<Empresa[]>([]);
+  /** Só as empresas do cliente final escolhido pelo BPO (rede comum: todas). */
+  readonly empresasVisiveis = computed(() => empresasDoClienteFinal(this.empresas(), this.bpo.escolhido()));
 
   // Filtros
   readonly empresaId = signal<number | null>(null);
@@ -100,6 +105,26 @@ export class ContasReceberComponent {
       next: empresas => this.empresas.set(empresas),
       error: () => this.empresas.set([])
     });
+    this.carregar();
+    // BPO: trocou o cliente final (aqui ou em outra tela), volta para a primeira página só com as empresas dele
+    let primeira = true;
+    effect(() => {
+      this.bpo.escolhido();
+      if (primeira) {
+        primeira = false;
+        return;
+      }
+      untracked(() => this.trocarClienteFinal());
+    });
+  }
+
+  private trocarClienteFinal(): void {
+    const empresaId = this.empresaId();
+    if (empresaId !== null && !this.empresasVisiveis().some(empresa => empresa.id === empresaId)) {
+      this.empresaId.set(null);
+    }
+    this.acaoLista.set('filtrar');
+    this.pagina.set(1);
     this.carregar();
   }
 
@@ -165,7 +190,8 @@ export class ContasReceberComponent {
       busca: this.busca(),
       ordem: parametroOrdem(this.ordenacao()),
       pagina: this.pagina(),
-      tamanho: this.tamanhoPagina()
+      tamanho: this.tamanhoPagina(),
+      clienteFinalId: this.bpo.escolhido()
     };
     this.filtroAplicado = filtro;
 
