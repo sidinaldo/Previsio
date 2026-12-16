@@ -150,41 +150,14 @@ namespace Previsio.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime?>("ConfiguracaoAlteradaEm")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<int>("EmailsRedeParada")
                         .HasColumnType("integer");
 
                     b.Property<int>("EmailsSemCodigo")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Endereco")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("Host")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<int>("Porta")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("SenhaProtegida")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("Ssl")
-                        .HasColumnType("boolean");
-
                     b.Property<int>("TentativasUidComFalha")
                         .HasColumnType("integer");
-
-                    b.Property<string>("TokenEntradaProtegido")
-                        .IsRequired()
-                        .HasColumnType("text");
 
                     b.Property<long?>("UidComFalha")
                         .HasColumnType("bigint");
@@ -213,11 +186,6 @@ namespace Previsio.Data.Migrations
 
                     b.Property<long?>("UltimoUid")
                         .HasColumnType("bigint");
-
-                    b.Property<string>("Usuario")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 

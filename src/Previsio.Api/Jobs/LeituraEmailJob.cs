@@ -41,7 +41,7 @@ public class LeituraEmailJob
         }
 
         // Caixa do Previsio: cada e-mail vai para a rede do código no endereço (desligada sem servidor na
-        // tela "Caixa do Previsio")
+        // seção "Entrada de notas" das Configurações do SaaS)
         await _caixaPrevisio.LerAsync(cancelamento);
 
         if (erroDasCaixasLegadas != null)

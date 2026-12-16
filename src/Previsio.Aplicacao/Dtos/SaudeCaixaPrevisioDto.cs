@@ -5,7 +5,7 @@ namespace Previsio.Aplicacao.Dtos;
 /// </summary>
 public class SaudeCaixaPrevisioDto
 {
-    // Desligada enquanto a tela "Caixa do Previsio" (ou, antes de salvá-la, CaixaPrevisio:*) não tem
+    // Desligada enquanto a seção "Entrada de notas" das Configurações do SaaS (ou, antes de salvá-la, CaixaPrevisio:*) não tem
     // endereço e um caminho de entrada (IMAP ou Email Worker): as notas chegam pela SEFAZ e pelas caixas legadas
     public bool Configurada { get; set; }
     // A caixa é lida por IMAP (servidor e usuário preenchidos)

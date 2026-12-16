@@ -1,9 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 
 import { ConfiguracoesSaasComponent } from './configuracoes-saas.component';
-import { ConfiguracoesSaas } from '../../core/previsio.models';
+import { CaixaPrevisioConfiguracao, ConfiguracoesSaas } from '../../core/previsio.models';
+
+const CAIXA: CaixaPrevisioConfiguracao = {
+  endereco: 'notas@previsio.softioconsultoria.com.br', host: '', porta: 993, ssl: true, usuario: '',
+  senhaInformada: false, configurada: true, leImap: false, tokenEntradaInformado: true, ultimaEntradaEm: null,
+  origem: 'Tela', alteradaEm: '2026-12-16T12:00:00Z'
+};
 
 function doServidor(): ConfiguracoesSaas {
   return {
@@ -31,12 +38,13 @@ describe('ConfiguracoesSaasComponent', () => {
   async function abrir(configuracoes: ConfiguracoesSaas) {
     TestBed.configureTestingModule({
       imports: [ConfiguracoesSaasComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
     });
     const fixture = TestBed.createComponent(ConfiguracoesSaasComponent);
     fixture.autoDetectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(r => r.method === 'GET' && r.url.endsWith('/configuracoes-saas')).flush(configuracoes);
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/configuracoes-saas/caixa-previsio')).flush(CAIXA);
     await fixture.whenStable();
     const tela = fixture.nativeElement as HTMLElement;
     const campo = (seletor: string) => tela.querySelector(seletor) as HTMLInputElement;
@@ -53,6 +61,12 @@ describe('ConfiguracoesSaasComponent', () => {
 
   it('mostra de onde vem cada seção, sem senhas nem chaves', async () => {
     const { campo, secao, tela } = await abrir(doServidor());
+
+    // A caixa do Previsio é a primeira seção da tela (não tem mais tela própria)
+    const secoes = Array.from(tela.querySelectorAll('section.pv-secao')).map(s => s.id);
+    expect(secoes[0]).toBe('secao-entrada-notas');
+    expect(secao('entrada-notas')).toContain('Entrada de notas');
+    expect(secao('entrada-notas')).toContain('Ligada');
 
     expect(secao('smtp')).toContain('Valendo a configuração do servidor (Smtp__*');
     expect(secao('asaas')).toContain('Desligada');

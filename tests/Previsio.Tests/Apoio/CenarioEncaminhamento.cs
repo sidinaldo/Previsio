@@ -47,7 +47,9 @@ public class CenarioEncaminhamento : IDisposable
         servicos.AddScoped<ExecutorPorRede>();
         servicos.AddScoped(p => ServicosDeTeste.LeituraEmailService(p.GetRequiredService<PrevisioDbContext>(), Caixa, Protetor));
         servicos.AddScoped(p => new CaixaPrevisioConfiguracaoService(
-            p.GetRequiredService<IRepositorio<CaixaPrevisio>>(), Protetor, Options.Create(Opcoes), Relogio));
+            p.GetRequiredService<IRepositorio<CaixaPrevisio>>(),
+            p.GetRequiredService<IRepositorio<ConfiguracaoSaas>>(),
+            Protetor, Options.Create(Opcoes), Relogio));
         servicos.AddScoped(p => new CaixaPrevisioService(
             Caixa,
             p.GetRequiredService<CaixaPrevisioConfiguracaoService>(),

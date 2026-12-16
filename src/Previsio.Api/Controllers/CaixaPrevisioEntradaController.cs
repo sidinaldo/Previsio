@@ -9,7 +9,7 @@ namespace Previsio.Api.Controllers;
 /// <summary>
 /// Entrada da caixa do Previsio pelo Email Worker do Cloudflare (deploy/cloudflare-email-worker): o Worker
 /// recebe o e-mail mandado para notas+código@... e o entrega aqui, bruto, com o token gravado na tela
-/// "Caixa do Previsio". Sem login. Qualquer resposta diferente de 2xx faz o Worker mandar o e-mail para a
+/// "Entrada de notas" das Configurações do SaaS. Sem login. Qualquer resposta diferente de 2xx faz o Worker mandar o e-mail para a
 /// caixa reserva (ou devolver erro temporário ao remetente, que tenta de novo).
 /// </summary>
 [ApiController]

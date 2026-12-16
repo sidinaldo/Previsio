@@ -9,39 +9,34 @@ import { PrevisioService } from '../../core/previsio.service';
 import { CarregandoDirective } from '../../shared/carregando.directive';
 
 /**
- * Caixa do Previsio (só o admin da Soft.IO): a caixa única para onde as redes encaminham as notas. Cada
+ * Seção "Entrada de notas" das Configurações do SaaS (só o admin da Soft.IO): a caixa do Previsio, a caixa única para onde as redes encaminham as notas. Cada
  * rede usa o próprio endereço (local+código@domínio). Os e-mails chegam pelo Email Worker do Cloudflare
  * (token gerado aqui) e/ou pela leitura IMAP (com o Worker, a caixa reserva). Senha e token entram, mas
  * nunca voltam: em branco mantêm os gravados (a senha, desde que o servidor e o usuário não mudem).
- * Enquanto a tela nunca foi salva, vale CaixaPrevisio__* do servidor; depois, vale só a tela.
+ * Enquanto a seção nunca foi salva, vale CaixaPrevisio__* do servidor; depois, vale só a tela.
  */
 @Component({
-  selector: 'app-caixa-previsio',
+  selector: 'app-secao-entrada-notas',
   imports: [DatePipe, FormsModule, RouterLink, CarregandoDirective],
   template: `
-    <div class="main-content">
-      <div class="container-fluid">
-        <div class="card">
-          <div class="pv-card__cabecalho">
-            <div>
-              <h1 class="pv-card__titulo">
-                Caixa do Previsio
-                @if (carregada(); as c) {
-                  @if (c.configurada) {
-                    <span class="badge badge-success ml-1">Ligada</span>
-                  } @else {
-                    <span class="badge badge-default ml-1">Desligada</span>
-                  }
-                }
-              </h1>
-              <p class="pv-card__descricao">
-                A caixa única para onde as redes encaminham as notas. Cada rede encaminha para o próprio endereço
-                (<span class="pv-codigo-inline">endereço+código</span>); o Email Worker do Cloudflare entrega cada e-mail
-                no Previsio, e a leitura IMAP é opcional (a caixa reserva). A situação aparece em
-                <a routerLink="/pages/saude">Saúde</a>.
-              </p>
-            </div>
-          </div>
+    <section class="pv-secao" id="secao-entrada-notas">
+      <div class="pv-secao__cabecalho">
+        <h2 class="pv-card__titulo">
+          Entrada de notas
+          @if (carregada(); as c) {
+            <span class="badge ml-1" [class.badge-success]="c.configurada" [class.badge-default]="!c.configurada">
+              {{ c.configurada ? 'Ligada' : 'Desligada' }}
+            </span>
+          }
+        </h2>
+        <p class="pv-card__descricao">
+          A caixa do Previsio, para onde as redes encaminham as notas. Cada rede encaminha para o próprio endereço
+          (<span class="pv-codigo-inline">endereço+código</span>); o Email Worker do Cloudflare entrega cada e-mail
+          no Previsio, e a leitura IMAP é opcional (a caixa reserva). A situação aparece em
+          <a routerLink="/pages/saude">Saúde</a>.
+        </p>
+      </div>
+      <div class="card pv-secao__card">
           <div class="card-body">
             @if (carregada(); as c) {
               @if (c.origem === 'Servidor') {
@@ -207,12 +202,11 @@ import { CarregandoDirective } from '../../shared/carregando.directive';
               </div>
             }
           </div>
-        </div>
       </div>
-    </div>
+    </section>
   `
 })
-export class CaixaPrevisioComponent {
+export class SecaoEntradaNotasComponent {
   private readonly previsio = inject(PrevisioService);
 
   readonly carregada = signal<CaixaPrevisioConfiguracao | null>(null);

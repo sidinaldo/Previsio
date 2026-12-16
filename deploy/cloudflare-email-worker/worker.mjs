@@ -2,7 +2,7 @@
 //
 // O Cloudflare recebe o e-mail mandado para notas+código@<domínio> e chama email(). O Worker entrega o
 // e-mail bruto na API do Previsio (POST /api/caixa-previsio/entrada) com o token da tela
-// Administração › Caixa do Previsio e o destinatário do envelope, onde está o código da rede.
+// Administração › Configurações do SaaS › Entrada de notas e o destinatário do envelope, onde está o código da rede.
 //
 // Se a API não aceitar (fora do ar, token errado, caixa desligada), o e-mail vai para a caixa reserva
 // (CAIXA_RESERVA, um endereço verificado no Email Routing) com X-Original-To: notas+código@..., que a

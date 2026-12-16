@@ -426,17 +426,17 @@ export class PrevisioService {
 
   /** Só admin. Servidor da caixa única do Previsio, sem a senha. */
   obterCaixaPrevisio(): Observable<CaixaPrevisioConfiguracao> {
-    return this.http.get<CaixaPrevisioConfiguracao>(`${this.api}/caixa-previsio`);
+    return this.http.get<CaixaPrevisioConfiguracao>(`${this.api}/configuracoes-saas/caixa-previsio`);
   }
 
   /** Só admin. Grava o servidor da caixa do Previsio; tudo vazio desliga. */
   salvarCaixaPrevisio(dados: DadosCaixaPrevisio): Observable<CaixaPrevisioConfiguracao> {
-    return this.http.put<CaixaPrevisioConfiguracao>(`${this.api}/caixa-previsio`, dados);
+    return this.http.put<CaixaPrevisioConfiguracao>(`${this.api}/configuracoes-saas/caixa-previsio`, dados);
   }
 
   /** Só admin. Conecta e entra na caixa do Previsio com os dados digitados, sem gravar nada. */
   testarCaixaPrevisio(dados: DadosCaixaPrevisio): Observable<ResultadoTesteEmail> {
-    return this.http.post<ResultadoTesteEmail>(`${this.api}/caixa-previsio/testar`, dados);
+    return this.http.post<ResultadoTesteEmail>(`${this.api}/configuracoes-saas/caixa-previsio/testar`, dados);
   }
 
   /** Endereço completo da entrada da caixa do Previsio, para a variável PREVISIO_URL do Email Worker. */

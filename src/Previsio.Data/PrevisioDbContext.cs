@@ -144,9 +144,6 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("caixa_previsio");
             entidade.Property(c => c.Id).ValueGeneratedNever();
             entidade.Property(c => c.UltimoErroConexao).HasMaxLength(500);
-            entidade.Property(c => c.Endereco).HasMaxLength(200);
-            entidade.Property(c => c.Host).HasMaxLength(200);
-            entidade.Property(c => c.Usuario).HasMaxLength(200);
         });
 
         modelBuilder.Entity<ConfiguracaoSaas>(entidade =>

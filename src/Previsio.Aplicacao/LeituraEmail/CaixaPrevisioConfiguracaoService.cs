@@ -12,8 +12,10 @@ using Previsio.Core.Entidades;
 namespace Previsio.Aplicacao.LeituraEmail;
 
 /// <summary>
-/// Servidor da caixa única do Previsio, configurado pelo admin da Soft.IO na tela "Caixa do Previsio"
-/// e gravado na tabela caixa_previsio (senha e token do Email Worker protegidos, nunca devolvidos).
+/// Servidor da caixa única do Previsio, configurado pelo admin da Soft.IO na seção "Entrada de notas" da tela
+/// "Configurações do SaaS" e gravado, como as outras seções, na tabela configuracoes_saas (chaves
+/// CaixaPrevisio:*; senha e token do Email Worker protegidos, nunca devolvidos). A tabela caixa_previsio fica
+/// só com o controle da leitura (UID, falhas e contadores).
 /// A caixa recebe por leitura IMAP, pelo Email Worker do Cloudflare ou pelos dois (o IMAP vira a caixa
 /// reserva, para onde o Worker manda o que a API não aceitou).
 /// Enquanto a tela nunca foi salva, vale a seção CaixaPrevisio:* da configuração do servidor; depois
@@ -34,7 +36,17 @@ public class CaixaPrevisioConfiguracaoService
     private const int TamanhoMaximo = 200;
     private const int TamanhoMinimoToken = 32;
 
+    public const string Secao = CaixaPrevisioOptions.Secao;
+    public const string ChaveEndereco = Secao + ":Endereco";
+    public const string ChaveHost = Secao + ":Host";
+    public const string ChavePorta = Secao + ":Porta";
+    public const string ChaveSsl = Secao + ":Ssl";
+    public const string ChaveUsuario = Secao + ":Usuario";
+    public const string ChaveSenha = Secao + ":Senha";
+    public const string ChaveTokenEntrada = Secao + ":TokenEntrada";
+
     private readonly IRepositorio<CaixaPrevisio> _caixas;
+    private readonly IRepositorio<ConfiguracaoSaas> _configuracoes;
     private readonly IProtetorSegredos _protetor;
     private readonly CaixaPrevisioOptions _servidor;
     private readonly TimeProvider _relogio;
@@ -43,12 +55,14 @@ public class CaixaPrevisioConfiguracaoService
     // "teste" opcional: só a tela testa a conexão
     public CaixaPrevisioConfiguracaoService(
         IRepositorio<CaixaPrevisio> caixas,
+        IRepositorio<ConfiguracaoSaas> configuracoes,
         IProtetorSegredos protetor,
         IOptions<CaixaPrevisioOptions> servidor,
         TimeProvider relogio,
         TesteEmailService? teste = null)
     {
         _caixas = caixas;
+        _configuracoes = configuracoes;
         _protetor = protetor;
         _servidor = servidor.Value;
         _relogio = relogio;
@@ -58,8 +72,8 @@ public class CaixaPrevisioConfiguracaoService
     /// <summary>Endereço e servidor em vigor, sem a senha (endereços das redes, Saúde e leitura).</summary>
     public async Task<CaixaPrevisioOptions> VigenteAsync(CancellationToken cancelamento)
     {
-        CaixaPrevisio? caixa = await LinhaAsync(cancelamento);
-        return Vigente(caixa);
+        TelaCaixa? tela = await TelaAsync(cancelamento);
+        return Vigente(tela);
     }
 
     /// <summary>
@@ -68,22 +82,23 @@ public class CaixaPrevisioConfiguracaoService
     /// </summary>
     public async Task<string> SenhaAsync(CancellationToken cancelamento)
     {
-        CaixaPrevisio? caixa = await LinhaAsync(cancelamento);
-        if (!DaTela(caixa))
+        TelaCaixa? tela = await TelaAsync(cancelamento);
+        if (tela == null)
         {
             return _servidor.Senha;
         }
-        if (caixa!.SenhaProtegida == "")
+        if (tela.SenhaProtegida == "")
         {
             return "";
         }
-        return _protetor.Revelar(caixa.SenhaProtegida);
+        return _protetor.Revelar(tela.SenhaProtegida);
     }
 
     public async Task<CaixaPrevisioConfiguracaoDto> ObterAsync(CancellationToken cancelamento)
     {
+        TelaCaixa? tela = await TelaAsync(cancelamento);
         CaixaPrevisio? caixa = await LinhaAsync(cancelamento);
-        return ParaDto(caixa);
+        return ParaDto(tela, caixa);
     }
 
     /// <summary>
@@ -109,8 +124,8 @@ public class CaixaPrevisioConfiguracaoService
             }
         }
 
-        CaixaPrevisio? caixa = await _caixas.Consultar().FirstOrDefaultAsync(c => c.Id == CaixaPrevisio.IdUnico, cancelamento);
-        CaixaPrevisioOptions atual = Vigente(caixa);
+        TelaCaixa? tela = await TelaAsync(cancelamento);
+        CaixaPrevisioOptions atual = Vigente(tela);
         bool mudouCaixa = MudouCaixa(atual, nova);
         string senhaDigitada = dados.Senha ?? "";
 
@@ -127,7 +142,7 @@ public class CaixaPrevisioConfiguracaoService
                 {
                     return Resultado<CaixaPrevisioConfiguracaoDto>.Invalido(MensagemSenhaCaixaNova);
                 }
-                senhaProtegida = SenhaProtegidaAtual(caixa);
+                senhaProtegida = SenhaProtegidaAtual(tela);
                 if (senhaProtegida == "")
                 {
                     return Resultado<CaixaPrevisioConfiguracaoDto>.Invalido(MensagemSemSenha);
@@ -153,7 +168,7 @@ public class CaixaPrevisioConfiguracaoService
             }
             else
             {
-                tokenProtegido = TokenProtegidoAtual(caixa);
+                tokenProtegido = TokenProtegidoAtual(tela);
             }
             if (!leImap && tokenProtegido == "")
             {
@@ -164,19 +179,24 @@ public class CaixaPrevisioConfiguracaoService
         bool mudouConexao = mudouCaixa || desligar || senhaDigitada.Trim() != ""
             || atual.Porta != nova.Porta || atual.Ssl != nova.Ssl;
 
+        DateTime agora = _relogio.GetUtcNow().UtcDateTime;
+        List<ConfiguracaoSaas> linhas = await _configuracoes.Consultar()
+            .Where(c => c.Chave.StartsWith(Secao + ":"))
+            .ToListAsync(cancelamento);
+        Gravar(linhas, ChaveEndereco, nova.Endereco, false, agora);
+        Gravar(linhas, ChaveHost, nova.Host, false, agora);
+        Gravar(linhas, ChavePorta, nova.Porta.ToString(System.Globalization.CultureInfo.InvariantCulture), false, agora);
+        Gravar(linhas, ChaveSsl, nova.Ssl ? "true" : "false", false, agora);
+        Gravar(linhas, ChaveUsuario, nova.Usuario, false, agora);
+        Gravar(linhas, ChaveSenha, senhaProtegida, true, agora);
+        Gravar(linhas, ChaveTokenEntrada, tokenProtegido, true, agora);
+
+        CaixaPrevisio? caixa = await _caixas.Consultar().FirstOrDefaultAsync(c => c.Id == CaixaPrevisio.IdUnico, cancelamento);
         if (caixa == null)
         {
             caixa = new CaixaPrevisio();
             _caixas.Adicionar(caixa);
         }
-        caixa.Endereco = nova.Endereco;
-        caixa.Host = nova.Host;
-        caixa.Porta = nova.Porta;
-        caixa.Ssl = nova.Ssl;
-        caixa.Usuario = nova.Usuario;
-        caixa.SenhaProtegida = senhaProtegida;
-        caixa.TokenEntradaProtegido = tokenProtegido;
-        caixa.ConfiguracaoAlteradaEm = _relogio.GetUtcNow().UtcDateTime;
         if (mudouCaixa)
         {
             // Outra caixa: o UID da anterior não vale nela
@@ -191,8 +211,9 @@ public class CaixaPrevisioConfiguracaoService
             caixa.UltimaFalhaConexaoEm = null;
             caixa.UltimoErroConexao = null;
         }
+        // As duas tabelas estão no mesmo contexto: um SalvarAsync grava tudo junto
         await _caixas.SalvarAsync(cancelamento);
-        return Resultado<CaixaPrevisioConfiguracaoDto>.Ok(ParaDto(caixa));
+        return Resultado<CaixaPrevisioConfiguracaoDto>.Ok(ParaDto(await TelaAsync(cancelamento), caixa));
     }
 
     /// <summary>
@@ -218,8 +239,8 @@ public class CaixaPrevisioConfiguracaoService
         string senha = dados.Senha ?? "";
         if (senha.Trim() == "")
         {
-            CaixaPrevisio? caixa = await LinhaAsync(cancelamento);
-            if (MudouCaixa(Vigente(caixa), nova))
+            TelaCaixa? tela = await TelaAsync(cancelamento);
+            if (MudouCaixa(Vigente(tela), nova))
             {
                 return Resultado<ResultadoTesteEmailDto>.Invalido(MensagemSenhaCaixaNova);
             }
@@ -251,17 +272,17 @@ public class CaixaPrevisioConfiguracaoService
         {
             return false;
         }
-        CaixaPrevisio? caixa = await LinhaAsync(cancelamento);
+        TelaCaixa? tela = await TelaAsync(cancelamento);
         string esperado;
-        if (DaTela(caixa))
+        if (tela != null)
         {
-            if (caixa!.TokenEntradaProtegido == "")
+            if (tela.TokenProtegido == "")
             {
                 return false;
             }
             try
             {
-                esperado = _protetor.Revelar(caixa.TokenEntradaProtegido);
+                esperado = _protetor.Revelar(tela.TokenProtegido);
             }
             catch (CryptographicException)
             {
@@ -284,23 +305,66 @@ public class CaixaPrevisioConfiguracaoService
         return _caixas.ConsultarSomenteLeitura().FirstOrDefaultAsync(c => c.Id == CaixaPrevisio.IdUnico, cancelamento);
     }
 
-    private static bool DaTela(CaixaPrevisio? caixa)
+    // O que a tela gravou (chaves CaixaPrevisio:* de configuracoes_saas); nulo = a seção nunca foi salva
+    private async Task<TelaCaixa?> TelaAsync(CancellationToken cancelamento)
     {
-        return caixa != null && caixa.ConfiguracaoAlteradaEm.HasValue;
+        List<ConfiguracaoSaas> linhas = await _configuracoes.ConsultarSomenteLeitura()
+            .Where(c => c.Chave.StartsWith(Secao + ":"))
+            .ToListAsync(cancelamento);
+        if (linhas.Count == 0)
+        {
+            return null;
+        }
+        var tela = new TelaCaixa();
+        tela.Endereco = ValorDe(linhas, ChaveEndereco);
+        tela.Host = ValorDe(linhas, ChaveHost);
+        int porta;
+        tela.Porta = int.TryParse(ValorDe(linhas, ChavePorta), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out porta) ? porta : 993;
+        tela.Ssl = !string.Equals(ValorDe(linhas, ChaveSsl), "false", StringComparison.OrdinalIgnoreCase);
+        tela.Usuario = ValorDe(linhas, ChaveUsuario);
+        tela.SenhaProtegida = ValorDe(linhas, ChaveSenha);
+        tela.TokenProtegido = ValorDe(linhas, ChaveTokenEntrada);
+        tela.AlteradaEm = linhas.Max(l => l.AlteradaEm);
+        return tela;
+    }
+
+    private static string ValorDe(List<ConfiguracaoSaas> linhas, string chave)
+    {
+        ConfiguracaoSaas? linha = linhas.FirstOrDefault(l => l.Chave == chave);
+        if (linha == null)
+        {
+            return "";
+        }
+        return linha.Valor;
+    }
+
+    private void Gravar(List<ConfiguracaoSaas> linhas, string chave, string valor, bool protegido, DateTime agora)
+    {
+        ConfiguracaoSaas? linha = linhas.FirstOrDefault(l => l.Chave == chave);
+        if (linha == null)
+        {
+            linha = new ConfiguracaoSaas();
+            linha.Chave = chave;
+            _configuracoes.Adicionar(linha);
+        }
+        linha.Valor = valor;
+        linha.Protegido = protegido;
+        linha.AlteradaEm = agora;
     }
 
     // O que está valendo, sempre sem a senha
-    private CaixaPrevisioOptions Vigente(CaixaPrevisio? caixa)
+    private CaixaPrevisioOptions Vigente(TelaCaixa? tela)
     {
         var opcoes = new CaixaPrevisioOptions();
-        if (DaTela(caixa))
+        if (tela != null)
         {
-            opcoes.Endereco = caixa!.Endereco;
-            opcoes.Host = caixa.Host;
-            opcoes.Porta = caixa.Porta;
-            opcoes.Ssl = caixa.Ssl;
-            opcoes.Usuario = caixa.Usuario;
-            opcoes.RecebePeloWorker = caixa.TokenEntradaProtegido != "";
+            opcoes.Endereco = tela.Endereco;
+            opcoes.Host = tela.Host;
+            opcoes.Porta = tela.Porta;
+            opcoes.Ssl = tela.Ssl;
+            opcoes.Usuario = tela.Usuario;
+            opcoes.RecebePeloWorker = tela.TokenProtegido != "";
         }
         else
         {
@@ -315,11 +379,11 @@ public class CaixaPrevisioConfiguracaoService
     }
 
     // O token em vigor, protegido para gravar: o da tela, ou o da configuração do servidor
-    private string TokenProtegidoAtual(CaixaPrevisio? caixa)
+    private string TokenProtegidoAtual(TelaCaixa? tela)
     {
-        if (DaTela(caixa))
+        if (tela != null)
         {
-            return caixa!.TokenEntradaProtegido;
+            return tela.TokenProtegido;
         }
         string doServidor = _servidor.TokenEntrada.Trim();
         if (doServidor == "")
@@ -330,11 +394,11 @@ public class CaixaPrevisioConfiguracaoService
     }
 
     // A senha em vigor, protegida para gravar: a da tela, ou a da configuração do servidor
-    private string SenhaProtegidaAtual(CaixaPrevisio? caixa)
+    private string SenhaProtegidaAtual(TelaCaixa? tela)
     {
-        if (DaTela(caixa))
+        if (tela != null)
         {
-            return caixa!.SenhaProtegida;
+            return tela.SenhaProtegida;
         }
         if (_servidor.Senha == "")
         {
@@ -343,9 +407,9 @@ public class CaixaPrevisioConfiguracaoService
         return _protetor.Proteger(_servidor.Senha);
     }
 
-    private CaixaPrevisioConfiguracaoDto ParaDto(CaixaPrevisio? caixa)
+    private CaixaPrevisioConfiguracaoDto ParaDto(TelaCaixa? tela, CaixaPrevisio? caixa)
     {
-        CaixaPrevisioOptions vigente = Vigente(caixa);
+        CaixaPrevisioOptions vigente = Vigente(tela);
         var dto = new CaixaPrevisioConfiguracaoDto();
         dto.Endereco = vigente.Endereco;
         dto.Host = vigente.Host;
@@ -359,11 +423,11 @@ public class CaixaPrevisioConfiguracaoService
         {
             dto.UltimaEntradaEm = caixa.UltimaEntradaEm;
         }
-        if (DaTela(caixa))
+        if (tela != null)
         {
             dto.Origem = OrigemTela;
-            dto.SenhaInformada = caixa!.SenhaProtegida != "";
-            dto.AlteradaEm = caixa.ConfiguracaoAlteradaEm;
+            dto.SenhaInformada = tela.SenhaProtegida != "";
+            dto.AlteradaEm = tela.AlteradaEm;
         }
         else if (vigente.Configurada)
         {
@@ -456,5 +520,18 @@ public class CaixaPrevisioConfiguracaoService
             return false;
         }
         return token.All(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_');
+    }
+
+    // A seção CaixaPrevisio:* como a tela gravou (senha e token ainda protegidos)
+    private sealed class TelaCaixa
+    {
+        public string Endereco { get; set; } = "";
+        public string Host { get; set; } = "";
+        public int Porta { get; set; } = 993;
+        public bool Ssl { get; set; } = true;
+        public string Usuario { get; set; } = "";
+        public string SenhaProtegida { get; set; } = "";
+        public string TokenProtegido { get; set; } = "";
+        public DateTime AlteradaEm { get; set; }
     }
 }

@@ -13,6 +13,7 @@ import {
 } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
 import { CarregandoDirective } from '../../shared/carregando.directive';
+import { SecaoEntradaNotasComponent } from './secao-entrada-notas.component';
 
 type Secao = 'smtp' | 'asaas' | 'cobranca' | 'whatsApp';
 
@@ -36,14 +37,14 @@ export class EstadoSecao {
 }
 
 /**
- * Configurações do SaaS (só o admin da Soft.IO): e-mail de saída, cobrança pelo Asaas, prazos do
- * bloqueio e WhatsApp. Cada cartão salva sozinho e vale na hora, por cima do appsettings e das
+ * Configurações do SaaS (só o admin da Soft.IO): entrada de notas (caixa do Previsio e Email Worker),
+ * e-mail de saída, cobrança pelo Asaas, prazos do bloqueio e WhatsApp. Cada cartão salva sozinho e vale na hora, por cima do appsettings e das
  * variáveis de ambiente; cartão nunca salvo continua com a configuração do servidor.
  * Senhas e chaves entram, mas nunca voltam: em branco mantém a gravada.
  */
 @Component({
   selector: 'app-configuracoes-saas',
-  imports: [DatePipe, NgTemplateOutlet, FormsModule, CarregandoDirective],
+  imports: [DatePipe, NgTemplateOutlet, FormsModule, CarregandoDirective, SecaoEntradaNotasComponent],
   template: `
     <ng-template #origem let-secao let-variaveis="variaveis">
       @if (secao.origem === 'Servidor') {
@@ -85,6 +86,8 @@ export class EstadoSecao {
           @if (erroCarga()) {
             <div class="alert alert-danger" role="alert"><span>{{ erroCarga() }}</span></div>
           }
+          <!-- Entrada de notas: carrega e salva sozinha (a caixa do Previsio) -->
+          <app-secao-entrada-notas />
           @if (carregadas(); as c) {
             <!-- E-mail de saída -->
             <section class="pv-secao" id="secao-smtp">

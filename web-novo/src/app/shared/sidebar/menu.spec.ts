@@ -85,7 +85,7 @@ describe('menu lateral', () => {
     const visiveis = gruposVisiveis(MENU, true, true);
     expect(visiveis.map(g => g.titulo)).toEqual(['Financeiro', 'Notas', 'Configuração', 'Administração']);
     expect(visiveis[3].itens.map(i => i.path)).toEqual([
-      '/pages/clientes', '/pages/planos', '/pages/caixa-previsio', '/pages/configuracoes-saas', '/pages/saude',
+      '/pages/clientes', '/pages/planos', '/pages/configuracoes-saas', '/pages/saude',
       '/pages/falhas'
     ]);
   });

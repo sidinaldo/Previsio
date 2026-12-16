@@ -54,7 +54,6 @@ export const MENU: GrupoMenu[] = [
     itens: [
       { path: '/pages/clientes', title: 'Clientes', icone: 'groups', somenteAdmin: true },
       { path: '/pages/planos', title: 'Planos', icone: 'sell', somenteAdmin: true },
-      { path: '/pages/caixa-previsio', title: 'Caixa do Previsio', icone: 'move_to_inbox', somenteAdmin: true },
       { path: '/pages/configuracoes-saas', title: 'Configurações do SaaS', icone: 'settings_applications', somenteAdmin: true },
       { path: '/pages/saude', title: 'Saúde', icone: 'monitor_heart', somenteAdmin: true },
       // Fora do menu do cliente, mas a tela continua aberta: o histórico da nota e o aviso de caixa com erro levam até ela

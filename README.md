@@ -117,13 +117,14 @@ Painel do Hangfire: `http://localhost:5080/hangfire` (abre só na própria máqu
   A **Saúde** mostra, por empresa, o certificado (próprio ou da matriz), a UF, a última busca, o último NSU e a
   situação; certificado vencido, falta de UF, certificado que não abre, recusa da SEFAZ e a pausa do 656 abrem o
   aviso "Busca na SEFAZ parada" (tipo `SefazFalhando`), que fecha sozinho quando a busca volta.
-- **Caixa do Previsio (encaminhamento):** uma caixa única da Soft.IO, configurada pelo admin em **Administração →
-  Caixa do Previsio** (endereço, token do Email Worker e, opcional com o Worker, servidor IMAP, porta, SSL, usuário e
-  senha; tabela `caixa_previsio`, senha e token protegidos e nunca devolvidos; "Testar conexão" entra na caixa sem
+- **Caixa do Previsio (encaminhamento):** uma caixa única da Soft.IO, configurada pelo admin na seção **Entrada de notas** de
+  **Administração → Configurações do SaaS** (endereço, token do Email Worker e, opcional com o Worker, servidor IMAP,
+  porta, SSL, usuário e senha; chaves `CaixaPrevisio:*` da tabela `configuracoes_saas`, lidas só pela caixa e fora da
+  sobreposição do appsettings; a tabela `caixa_previsio` guarda só o controle da leitura; senha e token protegidos e nunca devolvidos; "Testar conexão" entra na caixa sem
   gravar nada). Os e-mails chegam de dois jeitos, juntos ou não: o **Email Worker do Cloudflare**
   (`deploy/cloudflare-email-worker`) entrega cada e-mail bruto em `POST /api/caixa-previsio/entrada` com o token
   (`X-Previsio-Token`) e o destinatário do envelope (`X-Previsio-Destinatario`), e a **leitura IMAP** lê a caixa (com o
-  Worker, é a caixa reserva, para onde vai o que a API não aceitou). `CaixaPrevisio:*` só vale enquanto essa tela
+  Worker, é a caixa reserva, para onde vai o que a API não aceitou). `CaixaPrevisio:*` do servidor só vale enquanto essa seção
   nunca foi salva; depois vale só a tela, inclusive para desligar. Trocar o servidor ou o usuário exige a senha e
   recomeça a leitura pelos últimos 30 dias; mudar o endereço muda o de todas as redes. Cada rede ganha um código
   aleatório e o endereço `notas+<código>@<domínio>` (Clientes, Implantação e Saúde mostram). O código é lido do
@@ -133,7 +134,7 @@ Painel do Hangfire: `http://localhost:5080/hangfire` (abre só na própria máqu
   "sem código" da Saúde; e-mail de rede parada (teste vencido ou inadimplência) também só é contado.
   Requisito da leitura IMAP: o servidor aceitar o `+` no endereço (plus-addressing) e entregar na mesma caixa; no
   Cloudflare, ligar o Subaddressing do Email Routing.
-- **Configurações do SaaS:** em **Administração → Configurações do SaaS** o admin configura o e-mail de saída
+- **Configurações do SaaS:** em **Administração → Configurações do SaaS** o admin configura a entrada de notas (a caixa do Previsio, acima), o e-mail de saída
   (`Smtp:*`), a cobrança pelo Asaas (sandbox ou produção, chave da API e token do webhook; a tela mostra o endereço do
   webhook, montado com `Front:Url`), os prazos da cobrança (`Cobranca:*`) e o WhatsApp (`WhatsApp:*`). Cada seção é
   salva sozinha na tabela `configuracoes_saas` (senhas e chaves protegidas e nunca devolvidas; em branco mantém a
@@ -509,8 +510,8 @@ Rede sem plano continua no teste grátis de 15 dias, sem limites.
 
 | Método | Rota | Uso |
 |---|---|---|
-| GET/PUT | `/api/caixa-previsio` | Caixa do Previsio: endereço, token do Email Worker e servidor IMAP (senha e token entram, mas nunca saem; tudo vazio desliga) |
-| POST | `/api/caixa-previsio/testar` | Entra na caixa com os dados digitados, sem gravar |
+| GET/PUT | `/api/configuracoes-saas/caixa-previsio` | Entrada de notas (caixa do Previsio): endereço, token do Email Worker e servidor IMAP (senha e token entram, mas nunca saem; tudo vazio desliga) |
+| POST | `/api/configuracoes-saas/caixa-previsio/testar` | Entra na caixa com os dados digitados, sem gravar |
 | POST | `/api/caixa-previsio/entrada` | E-mail bruto entregue pelo Email Worker do Cloudflare (sem login; token em `X-Previsio-Token`) |
 | GET | `/api/configuracoes-saas` | E-mail de saída, Asaas, prazos da cobrança e WhatsApp, com a origem de cada um (tela, servidor ou nenhuma) |
 | PUT | `/api/configuracoes-saas/{smtp\|asaas\|cobranca\|whatsapp}` | Grava a seção; vale na hora. `desligar: true` apaga as chaves |

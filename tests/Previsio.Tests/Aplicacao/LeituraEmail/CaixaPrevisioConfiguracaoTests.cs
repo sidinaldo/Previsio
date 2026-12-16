@@ -12,8 +12,8 @@ using Xunit;
 namespace Previsio.Tests.Aplicacao.LeituraEmail;
 
 /// <summary>
-/// Tela "Caixa do Previsio" (admin da Soft.IO): o servidor gravado na tabela passa a valer no lugar de
-/// CaixaPrevisio:*, a senha entra protegida e nunca volta, e trocar de caixa recomeça a leitura.
+/// Seção "Entrada de notas" das Configurações do SaaS: o que a tela grava em configuracoes_saas passa a valer
+/// no lugar de CaixaPrevisio:* do servidor, a senha entra protegida e nunca volta, e trocar de caixa recomeça a leitura.
 /// </summary>
 public class CaixaPrevisioConfiguracaoTests : IDisposable
 {
@@ -53,6 +53,14 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
     {
         _db.ChangeTracker.Clear();
         return _db.CaixasPrevisio.Single();
+    }
+
+    // Valor gravado pela tela em configuracoes_saas ("" quando a chave não existe)
+    private string Gravado(string chave)
+    {
+        _db.ChangeTracker.Clear();
+        ConfiguracaoSaas? linha = _db.ConfiguracoesSaas.SingleOrDefault(c => c.Chave == chave);
+        return linha == null ? "" : linha.Valor;
     }
 
     [Fact]
@@ -96,9 +104,8 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
         Assert.Equal("imap.gmail.com", salvo.Valor.Host);
         Assert.True(salvo.Valor.SenhaInformada);
         Assert.Equal(_relogio.Agora.UtcDateTime, salvo.Valor.AlteradaEm);
-        CaixaPrevisio linha = Linha();
-        Assert.NotEqual("", linha.SenhaProtegida);
-        Assert.DoesNotContain("abcd", linha.SenhaProtegida);
+        Assert.NotEqual("", Gravado(CaixaPrevisioConfiguracaoService.ChaveSenha));
+        Assert.DoesNotContain("abcd", Gravado(CaixaPrevisioConfiguracaoService.ChaveSenha));
         Assert.Equal("abcd efgh ijkl mnop", await servico.SenhaAsync(CancellationToken.None));
         CaixaPrevisioOptions vigente = await servico.VigenteAsync(CancellationToken.None);
         Assert.Equal("teste.previsio+k7m2q9xrab@gmail.com", vigente.EnderecoDaRede("k7m2q9xrab"));
@@ -117,7 +124,7 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
         Assert.False(desligada.Valor.Configurada);
         Assert.False(desligada.Valor.SenhaInformada);
         Assert.False((await servico.VigenteAsync(CancellationToken.None)).Configurada);
-        Assert.Equal("", Linha().SenhaProtegida);
+        Assert.Equal("", Gravado(CaixaPrevisioConfiguracaoService.ChaveSenha));
     }
 
     [Fact]
@@ -298,11 +305,10 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
         Assert.False(salvo.Valor.LeImap);
         Assert.True(salvo.Valor.TokenEntradaInformado);
         Assert.False(salvo.Valor.SenhaInformada);
-        CaixaPrevisio linha = Linha();
-        Assert.NotEqual("", linha.TokenEntradaProtegido);
-        Assert.DoesNotContain(Token, linha.TokenEntradaProtegido);
-        Assert.Equal("", linha.Host);
-        Assert.Equal("", linha.SenhaProtegida);
+        Assert.NotEqual("", Gravado(CaixaPrevisioConfiguracaoService.ChaveTokenEntrada));
+        Assert.DoesNotContain(Token, Gravado(CaixaPrevisioConfiguracaoService.ChaveTokenEntrada));
+        Assert.Equal("", Gravado(CaixaPrevisioConfiguracaoService.ChaveHost));
+        Assert.Equal("", Gravado(CaixaPrevisioConfiguracaoService.ChaveSenha));
         CaixaPrevisioOptions vigente = await servico.VigenteAsync(CancellationToken.None);
         Assert.True(vigente.Configurada);
         Assert.False(vigente.LeImap);
@@ -380,7 +386,7 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
         Assert.True(desligada.Sucesso, desligada.Mensagem);
         Assert.False(desligada.Valor!.Configurada);
         Assert.False(desligada.Valor.TokenEntradaInformado);
-        Assert.Equal("", Linha().TokenEntradaProtegido);
+        Assert.Equal("", Gravado(CaixaPrevisioConfiguracaoService.ChaveTokenEntrada));
         Assert.False(await servico.TokenEntradaValidoAsync(Token, CancellationToken.None));
     }
 
@@ -405,7 +411,7 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
         CaixaPrevisio linha = Linha();
         Assert.Null(linha.UltimoUid);
         Assert.Null(linha.UltimoErroConexao);
-        Assert.Equal("", linha.SenhaProtegida);
+        Assert.Equal("", Gravado(CaixaPrevisioConfiguracaoService.ChaveSenha));
     }
 
     [Fact]
@@ -427,7 +433,7 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
         Assert.True(salvo.Sucesso, salvo.Mensagem);
         Assert.Equal(CaixaPrevisioConfiguracaoService.OrigemTela, salvo.Valor!.Origem);
         Assert.True(salvo.Valor.TokenEntradaInformado);
-        Assert.DoesNotContain(Token, Linha().TokenEntradaProtegido);
+        Assert.DoesNotContain(Token, Gravado(CaixaPrevisioConfiguracaoService.ChaveTokenEntrada));
         Assert.True(await servico.TokenEntradaValidoAsync(Token, CancellationToken.None));
     }
 
@@ -457,8 +463,8 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
     {
         CaixaPrevisioConfiguracaoService servico = Servico();
         await servico.SalvarAsync(SoWorker(), CancellationToken.None);
-        CaixaPrevisio gravada = _db.CaixasPrevisio.Single();
-        gravada.TokenEntradaProtegido = new ProtetorSegredos(new EphemeralDataProtectionProvider()).Proteger(Token);
+        ConfiguracaoSaas gravada = _db.ConfiguracoesSaas.Single(c => c.Chave == CaixaPrevisioConfiguracaoService.ChaveTokenEntrada);
+        gravada.Valor = new ProtetorSegredos(new EphemeralDataProtectionProvider()).Proteger(Token);
         _db.SaveChanges();
 
         Assert.False(await servico.TokenEntradaValidoAsync(Token, CancellationToken.None));
@@ -473,7 +479,7 @@ public class CaixaPrevisioConfiguracaoTests : IDisposable
         string json = JsonSerializer.Serialize(await servico.ObterAsync(CancellationToken.None));
 
         Assert.DoesNotContain(Token, json);
-        Assert.DoesNotContain(Linha().TokenEntradaProtegido, json);
+        Assert.DoesNotContain(Gravado(CaixaPrevisioConfiguracaoService.ChaveTokenEntrada), json);
     }
 
     public void Dispose()

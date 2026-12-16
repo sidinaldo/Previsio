@@ -97,9 +97,9 @@ export const PAGES_ROUTES: Routes = [
         loadComponent: () => import('./meu-plano/meu-plano.component').then(m => m.MeuPlanoComponent)
       },
       {
+        // A caixa do Previsio virou a seção "Entrada de notas" das Configurações do SaaS
         path: 'caixa-previsio',
-        canActivate: [somenteAdmin],
-        loadComponent: () => import('./caixa-previsio/caixa-previsio.component').then(m => m.CaixaPrevisioComponent)
+        redirectTo: 'configuracoes-saas'
       },
       {
         path: 'configuracoes-saas',

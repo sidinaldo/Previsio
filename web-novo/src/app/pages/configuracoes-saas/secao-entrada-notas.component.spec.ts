@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { CaixaPrevisioComponent, exemploEnderecoRede } from './caixa-previsio.component';
+import { SecaoEntradaNotasComponent, exemploEnderecoRede } from './secao-entrada-notas.component';
 import { CaixaPrevisioConfiguracao } from '../../core/previsio.models';
 
 const DO_SERVIDOR: CaixaPrevisioConfiguracao = {
@@ -36,16 +36,16 @@ const SO_WORKER: CaixaPrevisioConfiguracao = {
   alteradaEm: '2026-12-16T12:00:00Z'
 };
 
-describe('CaixaPrevisioComponent', () => {
+describe('SecaoEntradaNotasComponent', () => {
   async function abrir(caixa: CaixaPrevisioConfiguracao) {
     TestBed.configureTestingModule({
-      imports: [CaixaPrevisioComponent],
+      imports: [SecaoEntradaNotasComponent],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
     });
-    const fixture = TestBed.createComponent(CaixaPrevisioComponent);
+    const fixture = TestBed.createComponent(SecaoEntradaNotasComponent);
     fixture.autoDetectChanges();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/caixa-previsio')).flush(caixa);
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/configuracoes-saas/caixa-previsio')).flush(caixa);
     await fixture.whenStable();
     const tela = fixture.nativeElement as HTMLElement;
     const digitar = async (seletor: string, valor: string) => {
@@ -76,7 +76,7 @@ describe('CaixaPrevisioComponent', () => {
 
     (tela.querySelector('form button[type=submit]') as HTMLButtonElement).click();
 
-    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/caixa-previsio'));
+    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/configuracoes-saas/caixa-previsio'));
     expect(salvar.request.body).toEqual({
       endereco: 'softio.consultoria@gmail.com',
       host: 'imap.gmail.com',
@@ -100,7 +100,7 @@ describe('CaixaPrevisioComponent', () => {
 
     const botaoTestar = Array.from(tela.querySelectorAll('button')).find(b => b.textContent!.includes('Testar conexão'))!;
     botaoTestar.click();
-    const testar = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/caixa-previsio/testar'));
+    const testar = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/configuracoes-saas/caixa-previsio/testar'));
     expect(testar.request.body).toEqual({
       endereco: 'teste.previsio@gmail.com',
       host: 'imap.gmail.com',
@@ -123,7 +123,7 @@ describe('CaixaPrevisioComponent', () => {
     http.expectNone(r => r.method === 'PUT');
     botao('Confirmar: desligar a caixa').click();
 
-    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/caixa-previsio'));
+    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/configuracoes-saas/caixa-previsio'));
     expect(salvar.request.body).toEqual({ endereco: '', host: '', porta: 993, ssl: true, usuario: '' });
     salvar.flush({
       endereco: '', host: '', porta: 993, ssl: true, usuario: '', senhaInformada: false, configurada: false,
@@ -148,7 +148,7 @@ describe('CaixaPrevisioComponent', () => {
     expect(tela.textContent).not.toContain('/api/caixa-previsio/entrada');
 
     (tela.querySelector('form button[type=submit]') as HTMLButtonElement).click();
-    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/caixa-previsio'));
+    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/configuracoes-saas/caixa-previsio'));
     // Servidor em branco: o usuário "igual ao endereço" não vai, senão a API pediria o servidor IMAP
     expect(salvar.request.body).toEqual({
       endereco: 'notas@previsio.softioconsultoria.com.br',
@@ -174,7 +174,7 @@ describe('CaixaPrevisioComponent', () => {
     expect(tela.textContent).not.toContain('Remover o token do Worker');
 
     (tela.querySelector('form button[type=submit]') as HTMLButtonElement).click();
-    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/caixa-previsio'));
+    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/configuracoes-saas/caixa-previsio'));
     expect(salvar.request.body.tokenEntrada).toBeUndefined();
     expect(salvar.request.body.usuario).toBe('');
   });
@@ -189,7 +189,7 @@ describe('CaixaPrevisioComponent', () => {
     http.expectNone(r => r.method === 'PUT');
     botao('Confirmar: remover o token').click();
 
-    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/caixa-previsio'));
+    const salvar = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/configuracoes-saas/caixa-previsio'));
     expect(salvar.request.body).toEqual({
       endereco: 'softio.consultoria@gmail.com',
       host: 'imap.gmail.com',

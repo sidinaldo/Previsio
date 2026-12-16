@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Mvc;
 using Previsio.Aplicacao.Autenticacao;
 using Previsio.Aplicacao.ConfiguracoesSaas;
 using Previsio.Aplicacao.Dtos;
+using Previsio.Aplicacao.LeituraEmail;
 
 namespace Previsio.Api.Controllers;
 
 /// <summary>
-/// Configurações do SaaS: e-mail de saída, Asaas, prazos da cobrança e WhatsApp. Só o admin da Soft.IO.
+/// Configurações do SaaS: entrada de notas (caixa do Previsio), e-mail de saída, Asaas, prazos da cobrança e
+/// WhatsApp. Só o admin da Soft.IO.
 /// Cada seção é salva sozinha; senhas e chaves entram, mas nunca saem.
 /// </summary>
 [ApiController]
@@ -17,10 +19,36 @@ namespace Previsio.Api.Controllers;
 public class ConfiguracoesSaasController : PrevisioControllerBase
 {
     private readonly ConfiguracoesSaasService _configuracoes;
+    private readonly CaixaPrevisioConfiguracaoService _caixa;
 
-    public ConfiguracoesSaasController(ConfiguracoesSaasService configuracoes)
+    public ConfiguracoesSaasController(ConfiguracoesSaasService configuracoes, CaixaPrevisioConfiguracaoService caixa)
     {
         _configuracoes = configuracoes;
+        _caixa = caixa;
+    }
+
+    /// <summary>Entrada de notas: a caixa do Previsio (endereço, IMAP e token do Email Worker).</summary>
+    [HttpGet("caixa-previsio")]
+    public Task<CaixaPrevisioConfiguracaoDto> ObterCaixaPrevisio(CancellationToken cancelamento)
+    {
+        return _caixa.ObterAsync(cancelamento);
+    }
+
+    /// <summary>Grava a caixa; endereço, servidor e usuário vazios desligam. Senha e token entram, mas nunca saem.</summary>
+    [HttpPut("caixa-previsio")]
+    public async Task<ActionResult<CaixaPrevisioConfiguracaoDto>> SalvarCaixaPrevisio(DadosCaixaPrevisioDto dados, CancellationToken cancelamento)
+    {
+        return Responder(await _caixa.SalvarAsync(dados, cancelamento));
+    }
+
+    /// <summary>
+    /// Entra na caixa com os dados digitados, sem ler nem gravar nada.
+    /// Responde 200 com Conectou = false e o motivo quando o servidor recusa.
+    /// </summary>
+    [HttpPost("caixa-previsio/testar")]
+    public async Task<ActionResult<ResultadoTesteEmailDto>> TestarCaixaPrevisio(DadosCaixaPrevisioDto dados, CancellationToken cancelamento)
+    {
+        return Responder(await _caixa.TestarAsync(dados, cancelamento));
     }
 
     [HttpGet]

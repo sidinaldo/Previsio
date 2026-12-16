@@ -1,31 +1,17 @@
 namespace Previsio.Core.Entidades;
 
 /// <summary>
-/// Caixa única do Previsio (notas@...), que recebe o que os clientes encaminham: o servidor IMAP e o token
-/// do Email Worker, gravados pelo admin da Soft.IO na tela "Caixa do Previsio", e o controle de leitura.
-/// Uma linha só.
-/// Enquanto a tela nunca foi salva (ConfiguracaoAlteradaEm nulo), vale a seção CaixaPrevisio:* da
-/// configuração do servidor. Não pertence a uma rede: cada e-mail vai para a rede do código no endereço.
+/// Controle de leitura da caixa única do Previsio (notas@...), que recebe o que os clientes encaminham:
+/// UID, falhas de conexão e contadores. Uma linha só.
+/// O servidor, o usuário, a senha e o token do Email Worker ficam em configuracoes_saas (chaves CaixaPrevisio:*,
+/// seção "Entrada de notas" da tela Configurações do SaaS) ou, enquanto a seção nunca foi salva, na configuração
+/// do servidor. Não pertence a uma rede: cada e-mail vai para a rede do código no endereço.
 /// </summary>
 public class CaixaPrevisio
 {
     public const int IdUnico = 1;
 
     public int Id { get; set; } = IdUnico;
-
-    // Servidor da caixa (tela "Caixa do Previsio"); tudo vazio = caixa desligada
-    public string Endereco { get; set; } = "";
-    public string Host { get; set; } = "";
-    public int Porta { get; set; } = 993;
-    public bool Ssl { get; set; } = true;
-    public string Usuario { get; set; } = "";
-    // Senha protegida pelo IProtetorSegredos, como a das caixas legadas; nunca volta para a tela
-    public string SenhaProtegida { get; set; } = "";
-    // Token do Email Worker (Cloudflare), que entrega os e-mails direto na API, protegido como a senha;
-    // vazio = sem entrada pelo Worker. Nunca volta para a tela
-    public string TokenEntradaProtegido { get; set; } = "";
-    // Quando o admin salvou a tela pela última vez; nulo = vale a configuração do servidor
-    public DateTime? ConfiguracaoAlteradaEm { get; set; }
 
     // Controle por UID, como nas caixas legadas: independe de "lido/não lido"
     public long? UidValidity { get; set; }

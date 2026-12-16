@@ -23,7 +23,7 @@ cliente encaminha ──► Cloudflare Email Routing ──► Worker ──► 
 ## Configuração (uma vez)
 
 ### 1. Token no Previsio
-Em **Administração › Caixa do Previsio**:
+Em **Administração › Configurações do SaaS › Entrada de notas**:
 
 1. Preencha o endereço `notas@previsio.softioconsultoria.com.br`.
 2. Clique em **Gerar token** e copie o token antes de salvar. Depois de salvo, ele não aparece mais.

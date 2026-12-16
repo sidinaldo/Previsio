@@ -9,7 +9,7 @@ using Previsio.Core.Entidades;
 namespace Previsio.Aplicacao.LeituraEmail;
 
 /// <summary>
-/// Caixa única do Previsio (tela "Caixa do Previsio", ou CaixaPrevisio:* enquanto a tela nunca foi salva),
+/// Caixa única do Previsio (seção "Entrada de notas" das Configurações do SaaS, ou CaixaPrevisio:* enquanto a tela nunca foi salva),
 /// para onde os clientes encaminham as notas. Os e-mails chegam pela leitura IMAP da caixa (LerAsync) ou
 /// entregues pelo Email Worker do Cloudflare na API (ReceberAsync), e seguem o mesmo caminho:
 /// - cada e-mail vai para a rede do código no endereço (notas+código@...), lido no destinatário do envelope

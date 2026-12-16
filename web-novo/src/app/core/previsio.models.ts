@@ -319,7 +319,7 @@ export interface ResultadoTesteEmail {
 }
 
 /**
- * GET/PUT /api/caixa-previsio (só admin): a caixa única do Previsio, para onde as redes encaminham as
+ * GET/PUT /api/configuracoes-saas/caixa-previsio (só admin): a caixa única do Previsio, para onde as redes encaminham as
  * notas. Os e-mails chegam pelo Email Worker do Cloudflare (token) e/ou pela leitura IMAP. A senha e o
  * token nunca vêm: só se há um gravado.
  * origem: "Tela" (salva na tela), "Servidor" (CaixaPrevisio__* do servidor; a tela nunca foi salva)

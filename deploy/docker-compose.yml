@@ -82,7 +82,7 @@ services:
       # PREVISIO_TOKEN do Worker; ver deploy/cloudflare-email-worker) e/ou pela leitura IMAP (o servidor
       # precisa aceitar o "+" e entregar na mesma caixa; com o Worker, é a caixa reserva).
       # VAZIO = desligada: as notas chegam pela SEFAZ e pelas caixas IMAP legadas dos clientes.
-      # Só vale até o admin salvar a tela Administração > Caixa do Previsio; depois vale a tela (banco).
+      # Só vale até o admin salvar a tela Administração > Configurações do SaaS > Entrada de notas; depois vale a tela (banco).
       CaixaPrevisio__Endereco: ${CAIXA_PREVISIO_ENDERECO:-}
       CaixaPrevisio__Host: ${CAIXA_PREVISIO_HOST:-}
       CaixaPrevisio__Porta: ${CAIXA_PREVISIO_PORTA:-993}

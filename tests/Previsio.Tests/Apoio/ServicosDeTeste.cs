@@ -424,6 +424,7 @@ public static class ServicosDeTeste
         }
         return new Previsio.Aplicacao.LeituraEmail.CaixaPrevisioConfiguracaoService(
             new Repositorio<CaixaPrevisio>(db),
+            new Repositorio<ConfiguracaoSaas>(db),
             protetor,
             Options.Create(servidor ?? new Previsio.Aplicacao.LeituraEmail.CaixaPrevisioOptions()),
             relogio ?? TimeProvider.System,
