@@ -137,4 +137,71 @@ public class FormaPagamentoLancamentoServiceTests
 
         Assert.Null(await Escolher(new FormasPagamentoOptions { PadraoAutomatico = "" }));
     }
+
+    private async Task<ClienteFinal> ClienteFinalDaEmpresa(string? padrao)
+    {
+        _rede.EhBpo = true;
+        var clienteFinal = new ClienteFinal { ClienteId = _rede.Id, Nome = "Alfa", FormaPagamentoPadrao = padrao };
+        _db.ClientesFinais.Add(clienteFinal);
+        await _db.SaveChangesAsync();
+        _empresa.ClienteFinalId = clienteFinal.Id;
+        await _db.SaveChangesAsync();
+        return clienteFinal;
+    }
+
+    private void Regra(int? clienteFinalId, string nome)
+    {
+        _db.RegrasFormaPagamento.Add(new RegraFormaPagamento { ClienteId = _rede.Id, ClienteFinalId = clienteFinalId, CnpjFornecedor = "12345678000199", Forma = nome });
+    }
+
+    [Fact]
+    public async Task Regra_do_cliente_final_vem_antes_da_geral_e_a_de_outro_nao_vale()
+    {
+        await Cadastrar(null, null);
+        ClienteFinal alfa = await ClienteFinalDaEmpresa(null);
+        var beta = new ClienteFinal { ClienteId = _rede.Id, Nome = "Beta" };
+        _db.ClientesFinais.Add(beta);
+        await _db.SaveChangesAsync();
+        Regra(null, "Pix");
+        Regra(beta.Id, "Transferência");
+        await _db.SaveChangesAsync();
+        Assert.Equal(2, await Escolher());
+
+        Regra(alfa.Id, "Transferência");
+        await _db.SaveChangesAsync();
+        Assert.Equal(4, await Escolher());
+    }
+
+    [Fact]
+    public async Task Regra_do_cliente_final_que_a_empresa_nao_tem_usa_a_geral()
+    {
+        await Cadastrar(null, null);
+        ClienteFinal alfa = await ClienteFinalDaEmpresa(null);
+        Regra(alfa.Id, "Cheque antigo");
+        Regra(null, "Transferência");
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(4, await Escolher());
+    }
+
+    [Fact]
+    public async Task Padrao_do_cliente_final_vem_antes_do_padrao_da_rede_e_depois_do_historico()
+    {
+        await Cadastrar("Pix", null);
+        await ClienteFinalDaEmpresa("Transferência");
+        Assert.Equal(4, await Escolher());
+
+        _db.ContasPagar.Add(new ContaPagarSincronizada { EmpresaId = _empresa.Id, ErpId = 70, ErpContatoId = Contato, FormaPagamentoErpId = 2 });
+        await _db.SaveChangesAsync();
+        Assert.Equal(2, await Escolher());
+    }
+
+    [Fact]
+    public async Task Padrao_do_cliente_final_que_a_empresa_nao_tem_usa_o_da_rede()
+    {
+        await Cadastrar("Pix", null);
+        await ClienteFinalDaEmpresa("Cheque antigo");
+
+        Assert.Equal(2, await Escolher());
+    }
 }

@@ -18,6 +18,11 @@ public class ClienteFinal
     // Para quem vão o alerta de vencimentos e o resumo semanal com os dados deste cliente final
     public DestinoAlertasBpo DestinoAlertas { get; set; } = DestinoAlertasBpo.Bpo;
 
+    // Categoria e forma de pagamento (nomes) das notas deste cliente final sem regra e sem histórico;
+    // vazio = as da rede do BPO
+    public string? CategoriaPadrao { get; set; }
+    public string? FormaPagamentoPadrao { get; set; }
+
     public bool Ativo { get; set; } = true;
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 

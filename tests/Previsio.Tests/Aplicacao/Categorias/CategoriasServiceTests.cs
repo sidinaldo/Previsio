@@ -79,9 +79,9 @@ public class CategoriasServiceTests
         await Cadastrar();
         CategoriasService servico = Servico();
 
-        await servico.SalvarRegraAsync(_rede.Id, new NovaRegraCategoriaDto { CnpjFornecedor = "12.345.678/0001-99", Categoria = "fretes" }, CancellationToken.None);
+        await servico.SalvarRegraAsync(_rede.Id, null, new NovaRegraCategoriaDto { CnpjFornecedor = "12.345.678/0001-99", Categoria = "fretes" }, CancellationToken.None);
         Resultado<ConfiguracaoCategoriasDto> resultado = await servico.SalvarRegraAsync(
-            _rede.Id, new NovaRegraCategoriaDto { CnpjFornecedor = "12345678000199", Categoria = "compras" }, CancellationToken.None);
+            _rede.Id, null, new NovaRegraCategoriaDto { CnpjFornecedor = "12345678000199", Categoria = "compras" }, CancellationToken.None);
 
         Assert.True(resultado.Sucesso);
         RegraCategoriaDto regra = Assert.Single(resultado.Valor!.Regras);
@@ -99,11 +99,11 @@ public class CategoriasServiceTests
         CategoriasService servico = Servico();
 
         Resultado<ConfiguracaoCategoriasDto> receita = await servico.SalvarRegraAsync(
-            _rede.Id, new NovaRegraCategoriaDto { CnpjFornecedor = "12345678000199", Categoria = "Vendas" }, CancellationToken.None);
+            _rede.Id, null, new NovaRegraCategoriaDto { CnpjFornecedor = "12345678000199", Categoria = "Vendas" }, CancellationToken.None);
         Resultado<ConfiguracaoCategoriasDto> desconectada = await servico.SalvarRegraAsync(
-            _rede.Id, new NovaRegraCategoriaDto { CnpjFornecedor = "12345678000199", Categoria = "Aluguel" }, CancellationToken.None);
+            _rede.Id, null, new NovaRegraCategoriaDto { CnpjFornecedor = "12345678000199", Categoria = "Aluguel" }, CancellationToken.None);
         Resultado<ConfiguracaoCategoriasDto> cnpj = await servico.SalvarRegraAsync(
-            _rede.Id, new NovaRegraCategoriaDto { CnpjFornecedor = "123", Categoria = "Fretes" }, CancellationToken.None);
+            _rede.Id, null, new NovaRegraCategoriaDto { CnpjFornecedor = "123", Categoria = "Fretes" }, CancellationToken.None);
 
         Assert.Equal(TipoResultado.Invalido, receita.Tipo);
         Assert.Equal(TipoResultado.Invalido, desconectada.Tipo);
@@ -118,11 +118,11 @@ public class CategoriasServiceTests
         CategoriasService servico = Servico();
 
         Resultado<ConfiguracaoCategoriasDto> resultado = await servico.AlterarPadraoAsync(
-            _rede.Id, new CategoriaPadraoDto { Categoria = " fretes " }, CancellationToken.None);
+            _rede.Id, null, new CategoriaPadraoDto { Categoria = " fretes " }, CancellationToken.None);
         Assert.Equal("Fretes", resultado.Valor!.CategoriaPadrao);
         Assert.Empty(resultado.Valor.PadraoAusenteEm);
 
-        resultado = await servico.AlterarPadraoAsync(_rede.Id, new CategoriaPadraoDto { Categoria = "" }, CancellationToken.None);
+        resultado = await servico.AlterarPadraoAsync(_rede.Id, null, new CategoriaPadraoDto { Categoria = "" }, CancellationToken.None);
         Assert.Null(resultado.Valor!.CategoriaPadrao);
     }
 

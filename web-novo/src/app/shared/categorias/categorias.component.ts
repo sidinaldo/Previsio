@@ -1,10 +1,12 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Subscription } from 'rxjs';
 
 import { formatarCnpj } from '../../core/implantacao';
 import { mensagemDaApi } from '../../core/mensagem-erro';
 import { ConfiguracaoCategorias, FornecedorDaRede, RegraCategoria } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
 import { CarregandoDirective } from '../carregando.directive';
+import { EscopoRegrasComponent } from '../escopo-regras/escopo-regras.component';
 import { ErpService } from '../../core/erp.service';
 
 /**
@@ -14,7 +16,7 @@ import { ErpService } from '../../core/erp.service';
  */
 @Component({
   selector: 'app-categorias',
-  imports: [CarregandoDirective],
+  imports: [CarregandoDirective, EscopoRegrasComponent],
   template: `
     <section class="pv-secao">
       <div class="pv-secao__cabecalho">
@@ -25,6 +27,7 @@ import { ErpService } from '../../core/erp.service';
         </p>
       </div>
       <div class="card pv-secao__card">
+      <app-escopo-regras campoId="categorias-escopo" [clienteId]="clienteId()" [(clienteFinalId)]="clienteFinalId" [desabilitado]="acao() !== null" />
       @if (dados(); as atual) {
         <div class="card-body pv-resumo">
           @if (mensagem()) {
@@ -59,7 +62,11 @@ import { ErpService } from '../../core/erp.service';
             </div>
             @if (atual.padraoAusenteEm.length > 0) {
               <p class="pv-formulario__ajuda pv-categorias__aviso">
-                Não existe no {{ erp() }} de {{ atual.padraoAusenteEm.join(', ') }}: as notas dessas empresas vão sem categoria.
+                @if (clienteFinalId() !== null && atual.categoriaPadrao) {
+                  Não existe no {{ erp() }} de {{ atual.padraoAusenteEm.join(', ') }}: nessas empresas vale a geral do BPO, se existir lá.
+                } @else {
+                  Não existe no {{ erp() }} de {{ atual.padraoAusenteEm.join(', ') }}: as notas dessas empresas vão sem categoria.
+                }
               </p>
             }
             <!-- O Salvar vale só para a categoria padrão; as regras valem na hora -->
@@ -69,7 +76,9 @@ import { ErpService } from '../../core/erp.service';
             </div>
 
             <h3 class="pv-categorias__subtitulo">Regras por fornecedor</h3>
-            @if (atual.regras.length === 0) {
+            @if (atual.regras.length === 0 && clienteFinalId() !== null) {
+              <p class="pv-formulario__ajuda">Nenhuma regra própria: valem as regras gerais do BPO.</p>
+            } @else if (atual.regras.length === 0) {
               <p class="pv-formulario__ajuda">Nenhuma regra. Crie uma quando quiser fixar a categoria de um fornecedor.</p>
             } @else {
               <ul class="pv-categorias__regras">
@@ -147,6 +156,8 @@ export class CategoriasComponent {
   private readonly api = inject(PrevisioService);
 
   readonly clienteId = input.required<number>();
+  /** Cliente final do BPO em configuração; nulo = geral da rede. */
+  readonly clienteFinalId = signal<number | null>(null);
 
   readonly dados = signal<ConfiguracaoCategorias | null>(null);
   readonly padrao = signal('');
@@ -160,6 +171,9 @@ export class CategoriasComponent {
 
   /** Primeira opção da categoria padrão: a automática (quando ligada) ou sem categoria. */
   readonly rotuloSemPadrao = computed(() => {
+    if (this.clienteFinalId() !== null) {
+      return 'A geral do BPO (' + (this.dados()?.padraoGeral || 'nenhuma') + ')';
+    }
     const automatica = this.dados()?.padraoAutomatico;
     if (automatica) {
       return 'Automática (' + automatica + ')';
@@ -168,9 +182,17 @@ export class CategoriasComponent {
   });
 
   constructor() {
+    // Trocou de rede: volta para o geral
     effect(() => {
+      this.clienteId();
+      untracked(() => this.clienteFinalId.set(null));
+    });
+    effect(aoLimpar => {
       const id = this.clienteId();
-      untracked(() => this.carregar(id));
+      const clienteFinalId = this.clienteFinalId();
+      const busca = untracked(() => this.carregar(id, clienteFinalId));
+      // Troca rápida: a resposta da escolha anterior não entra na tela da nova
+      aoLimpar(() => busca.unsubscribe());
     });
   }
 
@@ -187,7 +209,10 @@ export class CategoriasComponent {
   }
 
   salvarPadrao(): void {
-    this.executar('padrao', this.api.alterarCategoriaPadrao(this.clienteId(), this.padrao()), () => {
+    this.executar('padrao', this.api.alterarCategoriaPadrao(this.clienteId(), this.padrao(), this.clienteFinalId()), () => {
+      if (this.padrao() === '' && this.clienteFinalId() !== null) {
+        return 'Sem categoria padrão própria: este cliente final usa a geral do BPO.';
+      }
       if (this.padrao() === '') {
         const automatica = this.dados()?.padraoAutomatico;
         if (automatica) {
@@ -201,7 +226,7 @@ export class CategoriasComponent {
 
   adicionar(): void {
     const regra = { cnpjFornecedor: this.fornecedor(), categoria: this.categoriaRegra() };
-    this.executar('regra', this.api.salvarRegraCategoria(this.clienteId(), regra), () => {
+    this.executar('regra', this.api.salvarRegraCategoria(this.clienteId(), regra, this.clienteFinalId()), () => {
       this.fornecedor.set('');
       this.categoriaRegra.set('');
       return 'Regra salva. Vale para as próximas notas lançadas.';
@@ -238,11 +263,13 @@ export class CategoriasComponent {
     this.padrao.set(dados.categoriaPadrao ?? '');
   }
 
-  private carregar(clienteId: number): void {
+  private carregar(clienteId: number, clienteFinalId: number | null): Subscription {
     this.dados.set(null);
+    this.fornecedor.set('');
+    this.categoriaRegra.set('');
     this.mensagem.set('');
     this.erro.set('');
-    this.api.obterCategorias(clienteId).subscribe({
+    return this.api.obterCategorias(clienteId, clienteFinalId).subscribe({
       next: dados => this.aplicar(dados),
       error: erro => this.erro.set(mensagemDaApi(erro, 'Não consegui carregar as categorias.'))
     });

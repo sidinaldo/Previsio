@@ -39,15 +39,33 @@ public class CategoriasService
         _notas = notas;
     }
 
-    public async Task<Resultado<ConfiguracaoCategoriasDto>> ObterAsync(int clienteId, CancellationToken cancelamento)
+    public Task<Resultado<ConfiguracaoCategoriasDto>> ObterAsync(int clienteId, CancellationToken cancelamento)
+    {
+        return ObterAsync(clienteId, null, cancelamento);
+    }
+
+    /// <summary>Nulo = as gerais da rede; com clienteFinalId, só as deste cliente final do BPO.</summary>
+    public async Task<Resultado<ConfiguracaoCategoriasDto>> ObterAsync(
+        int clienteId, int? clienteFinalId, CancellationToken cancelamento)
     {
         Cliente? cliente = await _clientes.ConsultarSomenteLeitura().FirstOrDefaultAsync(c => c.Id == clienteId, cancelamento);
         if (cliente == null)
         {
             return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(ClientesService.MensagemNaoEncontrado);
         }
+        ClienteFinal? clienteFinal = null;
+        if (clienteFinalId.HasValue)
+        {
+            int id = clienteFinalId.Value;
+            clienteFinal = await Bpo.EscopoRegras.DaRede(_clientes.ConsultarSomenteLeitura(), clienteId)
+                .FirstOrDefaultAsync(f => f.Id == id, cancelamento);
+            if (clienteFinal == null)
+            {
+                return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(Bpo.EscopoClienteFinalService.MensagemNaoEncontrado);
+            }
+        }
 
-        CategoriasDaRede rede = await CarregarRedeAsync(clienteId, cancelamento);
+        CategoriasDaRede rede = await CarregarRedeAsync(clienteId, clienteFinalId, cancelamento);
         var dto = new ConfiguracaoCategoriasDto();
         dto.CategoriaPadrao = cliente.CategoriaPadrao;
         dto.PadraoAutomatico = _opcoes.PadraoAutomaticoValido();
@@ -59,15 +77,26 @@ public class CategoriasService
         {
             padraoEmUso = dto.PadraoAutomatico;
         }
+        if (clienteFinal != null)
+        {
+            // Sem padrão próprio, o cliente final herda o geral
+            dto.CategoriaPadrao = clienteFinal.CategoriaPadrao;
+            dto.PadraoGeral = padraoEmUso;
+            if (!string.IsNullOrWhiteSpace(clienteFinal.CategoriaPadrao))
+            {
+                padraoEmUso = clienteFinal.CategoriaPadrao;
+            }
+        }
         if (padraoEmUso != null)
         {
             dto.PadraoAusenteEm = rede.AusenteEm(padraoEmUso);
         }
 
         List<RegraCategoria> regras = await _regras.ConsultarSomenteLeitura()
-            .Where(r => r.ClienteId == clienteId)
+            .Where(r => r.ClienteId == clienteId && r.ClienteFinalId == clienteFinalId)
             .ToListAsync(cancelamento);
-        List<FornecedorDaRedeDto> fornecedores = await FornecedoresDaRede.ListarAsync(_notas.ConsultarSomenteLeitura(), clienteId, cancelamento);
+        List<FornecedorDaRedeDto> fornecedores = await FornecedoresDaRede.ListarAsync(
+            Bpo.FiltroClienteFinal.Notas(_notas.ConsultarSomenteLeitura(), clienteFinalId), clienteId, cancelamento);
         var nomesFornecedores = new Dictionary<string, string>();
         foreach (FornecedorDaRedeDto fornecedor in fornecedores)
         {
@@ -94,40 +123,60 @@ public class CategoriasService
     }
 
     public async Task<Resultado<ConfiguracaoCategoriasDto>> AlterarPadraoAsync(
-        int clienteId, CategoriaPadraoDto dados, CancellationToken cancelamento)
+        int clienteId, int? clienteFinalId, CategoriaPadraoDto dados, CancellationToken cancelamento)
     {
         Cliente? cliente = await _clientes.Consultar().FirstOrDefaultAsync(c => c.Id == clienteId, cancelamento);
         if (cliente == null)
         {
             return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(ClientesService.MensagemNaoEncontrado);
         }
+        ClienteFinal? clienteFinal = null;
+        if (clienteFinalId.HasValue)
+        {
+            int id = clienteFinalId.Value;
+            clienteFinal = await Bpo.EscopoRegras.DaRede(_clientes.Consultar(), clienteId)
+                .FirstOrDefaultAsync(f => f.Id == id, cancelamento);
+            if (clienteFinal == null)
+            {
+                return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(Bpo.EscopoClienteFinalService.MensagemNaoEncontrado);
+            }
+        }
 
         string categoria = (dados.Categoria ?? "").Trim();
-        if (categoria == "")
+        string? escolhido = null;
+        if (categoria != "")
         {
-            cliente.CategoriaPadrao = null;
-        }
-        else
-        {
-            CategoriasDaRede rede = await CarregarRedeAsync(clienteId, cancelamento);
+            CategoriasDaRede rede = await CarregarRedeAsync(clienteId, clienteFinalId, cancelamento);
             string? nome = rede.NomeExistente(categoria);
             if (nome == null)
             {
-                return Resultado<ConfiguracaoCategoriasDto>.Invalido(MensagemCategoriaInexistente(categoria));
+                return Resultado<ConfiguracaoCategoriasDto>.Invalido(MensagemCategoriaInexistente(clienteFinalId, categoria));
             }
-            cliente.CategoriaPadrao = nome;
+            escolhido = nome;
+        }
+        if (clienteFinal != null)
+        {
+            clienteFinal.CategoriaPadrao = escolhido;
+        }
+        else
+        {
+            cliente.CategoriaPadrao = escolhido;
         }
         await _clientes.SalvarAsync(cancelamento);
-        return await ObterAsync(clienteId, cancelamento);
+        return await ObterAsync(clienteId, clienteFinalId, cancelamento);
     }
 
     public async Task<Resultado<ConfiguracaoCategoriasDto>> SalvarRegraAsync(
-        int clienteId, NovaRegraCategoriaDto dados, CancellationToken cancelamento)
+        int clienteId, int? clienteFinalId, NovaRegraCategoriaDto dados, CancellationToken cancelamento)
     {
         bool existe = await _clientes.ExisteAsync(c => c.Id == clienteId, cancelamento);
         if (!existe)
         {
             return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(ClientesService.MensagemNaoEncontrado);
+        }
+        if (!await Bpo.EscopoRegras.ExisteAsync(_clientes.ConsultarSomenteLeitura(), clienteId, clienteFinalId, cancelamento))
+        {
+            return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(Bpo.EscopoClienteFinalService.MensagemNaoEncontrado);
         }
 
         string cnpj = RegrasCategoria.ApenasDigitos(dados.CnpjFornecedor);
@@ -140,26 +189,27 @@ public class CategoriasService
         {
             return Resultado<ConfiguracaoCategoriasDto>.Invalido("Escolha a categoria.");
         }
-        CategoriasDaRede rede = await CarregarRedeAsync(clienteId, cancelamento);
+        CategoriasDaRede rede = await CarregarRedeAsync(clienteId, clienteFinalId, cancelamento);
         string? nome = rede.NomeExistente(categoria);
         if (nome == null)
         {
-            return Resultado<ConfiguracaoCategoriasDto>.Invalido(MensagemCategoriaInexistente(categoria));
+            return Resultado<ConfiguracaoCategoriasDto>.Invalido(MensagemCategoriaInexistente(clienteFinalId, categoria));
         }
 
         // Uma regra por fornecedor: se já existe, troca a categoria
         RegraCategoria? regra = await _regras.Consultar()
-            .FirstOrDefaultAsync(r => r.ClienteId == clienteId && r.CnpjFornecedor == cnpj, cancelamento);
+            .FirstOrDefaultAsync(r => r.ClienteId == clienteId && r.ClienteFinalId == clienteFinalId && r.CnpjFornecedor == cnpj, cancelamento);
         if (regra == null)
         {
             regra = new RegraCategoria();
             regra.ClienteId = clienteId;
+            regra.ClienteFinalId = clienteFinalId;
             regra.CnpjFornecedor = cnpj;
             _regras.Adicionar(regra);
         }
         regra.Categoria = nome;
         await _regras.SalvarAsync(cancelamento);
-        return await ObterAsync(clienteId, cancelamento);
+        return await ObterAsync(clienteId, clienteFinalId, cancelamento);
     }
 
     public async Task<Resultado<ConfiguracaoCategoriasDto>> RemoverRegraAsync(
@@ -171,19 +221,20 @@ public class CategoriasService
         {
             return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(MensagemRegraNaoEncontrada);
         }
+        int? clienteFinalId = regra.ClienteFinalId;
         _regras.Remover(regra);
         await _regras.SalvarAsync(cancelamento);
-        return await ObterAsync(clienteId, cancelamento);
+        return await ObterAsync(clienteId, clienteFinalId, cancelamento);
     }
 
-    private static string MensagemCategoriaInexistente(string categoria)
+    private static string MensagemCategoriaInexistente(int? clienteFinalId, string categoria)
     {
-        return "A categoria \"" + categoria + "\" não existe no Bling de nenhuma empresa da rede.";
+        return "A categoria \"" + categoria + "\" não existe no Bling de nenhuma empresa " + (clienteFinalId.HasValue ? "deste cliente final." : "da rede.");
     }
 
-    private async Task<CategoriasDaRede> CarregarRedeAsync(int clienteId, CancellationToken cancelamento)
+    private async Task<CategoriasDaRede> CarregarRedeAsync(int clienteId, int? clienteFinalId, CancellationToken cancelamento)
     {
-        List<Empresa> empresas = await _empresas.ConsultarSomenteLeitura()
+        List<Empresa> empresas = await Bpo.FiltroClienteFinal.Empresas(_empresas.ConsultarSomenteLeitura(), clienteFinalId)
             .Where(e => e.ClienteId == clienteId && e.Ativo && e.ErpRefreshTokenProtegido != null)
             .OrderBy(e => e.Nome)
             .ToListAsync(cancelamento);

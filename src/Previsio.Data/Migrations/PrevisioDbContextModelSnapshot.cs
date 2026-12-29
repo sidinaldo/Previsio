@@ -409,6 +409,10 @@ namespace Previsio.Data.Migrations
                     b.Property<bool>("Ativo")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("CategoriaPadrao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int>("ClienteId")
                         .HasColumnType("integer");
 
@@ -417,6 +421,10 @@ namespace Previsio.Data.Migrations
 
                     b.Property<int>("DestinoAlertas")
                         .HasColumnType("integer");
+
+                    b.Property<string>("FormaPagamentoPadrao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("Nome")
                         .IsRequired()
@@ -1442,6 +1450,9 @@ namespace Previsio.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int?>("ClienteFinalId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ClienteId")
                         .HasColumnType("integer");
 
@@ -1455,8 +1466,12 @@ namespace Previsio.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClienteId", "CnpjFornecedor")
+                    b.HasIndex("ClienteFinalId", "CnpjFornecedor")
                         .IsUnique();
+
+                    b.HasIndex("ClienteId", "CnpjFornecedor")
+                        .IsUnique()
+                        .HasFilter("\"ClienteFinalId\" IS NULL");
 
                     b.ToTable("regras_categoria", (string)null);
                 });
@@ -1468,6 +1483,9 @@ namespace Previsio.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ClienteFinalId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("ClienteId")
                         .HasColumnType("integer");
@@ -1487,8 +1505,12 @@ namespace Previsio.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClienteId", "CnpjFornecedor")
+                    b.HasIndex("ClienteFinalId", "CnpjFornecedor")
                         .IsUnique();
+
+                    b.HasIndex("ClienteId", "CnpjFornecedor")
+                        .IsUnique()
+                        .HasFilter("\"ClienteFinalId\" IS NULL");
 
                     b.ToTable("regras_forma_pagamento", (string)null);
                 });
@@ -1809,6 +1831,11 @@ namespace Previsio.Data.Migrations
 
             modelBuilder.Entity("Previsio.Core.Entidades.RegraCategoria", b =>
                 {
+                    b.HasOne("Previsio.Core.Entidades.ClienteFinal", "ClienteFinal")
+                        .WithMany()
+                        .HasForeignKey("ClienteFinalId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Previsio.Core.Entidades.Cliente", "Cliente")
                         .WithMany()
                         .HasForeignKey("ClienteId")
@@ -1816,10 +1843,17 @@ namespace Previsio.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("ClienteFinal");
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.RegraFormaPagamento", b =>
                 {
+                    b.HasOne("Previsio.Core.Entidades.ClienteFinal", "ClienteFinal")
+                        .WithMany()
+                        .HasForeignKey("ClienteFinalId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Previsio.Core.Entidades.Cliente", "Cliente")
                         .WithMany()
                         .HasForeignKey("ClienteId")
@@ -1827,6 +1861,8 @@ namespace Previsio.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("ClienteFinal");
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.Usuario", b =>

@@ -1,7 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { ConfiguracaoFormasPagamento } from '../../core/previsio.models';
+import { bpoDeTeste, provideBpoDeTeste } from '../../core/bpo-de-teste';
+import { SessaoService } from '../../core/sessao.service';
+import { ClienteFinal } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
 import { FormasPagamentoComponent } from './formas-pagamento.component';
 import { erpDeTeste } from '../../core/erp-de-teste';
@@ -25,14 +29,14 @@ function configuracao(parcial: Partial<ConfiguracaoFormasPagamento> = {}): Confi
 }
 
 describe('FormasPagamentoComponent', () => {
-  async function montar(dados: ConfiguracaoFormasPagamento) {
+  async function montar(dados: ConfiguracaoFormasPagamento, bpo = bpoDeTeste()) {
     const api = {
       obterFormasPagamento: vi.fn(() => of(dados)),
       alterarFormaPagamentoPadrao: vi.fn((_: number, forma: string) => of({ ...dados, formaPadrao: forma || null })),
       salvarRegraFormaPagamento: vi.fn(() => of(dados)),
       removerRegraFormaPagamento: vi.fn(() => of({ ...dados, regras: [] }))
     };
-    TestBed.configureTestingModule({ imports: [FormasPagamentoComponent], providers: [erpDeTeste(), { provide: PrevisioService, useValue: api }] });
+    TestBed.configureTestingModule({ imports: [FormasPagamentoComponent], providers: [erpDeTeste(), provideBpoDeTeste(bpo), { provide: SessaoService, useValue: { clienteId: signal(7) } }, { provide: PrevisioService, useValue: api }] });
     const fixture = TestBed.createComponent(FormasPagamentoComponent);
     fixture.componentRef.setInput('clienteId', 7);
     fixture.autoDetectChanges();
@@ -48,7 +52,7 @@ describe('FormasPagamentoComponent', () => {
 
   it('mostra a automática, o grupo de cada forma e as regras com o que sai sozinho', async () => {
     const { tela, api } = await montar(configuracao());
-    expect(api.obterFormasPagamento).toHaveBeenCalledWith(7);
+    expect(api.obterFormasPagamento).toHaveBeenCalledWith(7, null);
     const padrao = tela.querySelector('#forma-padrao') as HTMLSelectElement;
     expect(padrao.value).toBe('');
     expect(padrao.options[0].textContent).toContain('Automática (Boleto)');
@@ -65,7 +69,7 @@ describe('FormasPagamentoComponent', () => {
     escolher(tela, '#forma-padrao', 'Pix');
     (tela.querySelector('.pv-config__acoes .btn-info') as HTMLButtonElement).click();
     await fixture.whenStable();
-    expect(api.alterarFormaPagamentoPadrao).toHaveBeenCalledWith(7, 'Pix');
+    expect(api.alterarFormaPagamentoPadrao).toHaveBeenCalledWith(7, 'Pix', null);
     expect(tela.querySelector('.alert-success')?.textContent).toContain('Forma padrão salva');
 
     const adicionar = Array.from(tela.querySelectorAll('button')).find(b => b.textContent?.includes('Adicionar regra')) as HTMLButtonElement;
@@ -75,7 +79,7 @@ describe('FormasPagamentoComponent', () => {
     fixture.detectChanges();
     adicionar.click();
     await fixture.whenStable();
-    expect(api.salvarRegraFormaPagamento).toHaveBeenCalledWith(7, { cnpjFornecedor: '98765432000155', forma: 'Boleto' });
+    expect(api.salvarRegraFormaPagamento).toHaveBeenCalledWith(7, { cnpjFornecedor: '98765432000155', forma: 'Boleto' }, null);
   });
 
   it('remove a regra e avisa a empresa sem formas', async () => {
@@ -85,5 +89,33 @@ describe('FormasPagamentoComponent', () => {
     await fixture.whenStable();
     expect(api.removerRegraFormaPagamento).toHaveBeenCalledWith(7, 3);
     expect(tela.textContent).toContain('Regra removida');
+  });
+
+  it('rede comum não mostra a escolha de cliente final', async () => {
+    const { tela } = await montar(configuracao());
+    expect(tela.querySelector('#formas-escopo')).toBeNull();
+  });
+
+  it('no BPO, escolher um cliente final carrega e grava só o dele', async () => {
+    const alfa = { id: 21, nome: 'Alfa', ativo: true } as ClienteFinal;
+    const { fixture, tela, api } = await montar(configuracao({ padraoGeral: 'Boleto', regras: [] }), bpoDeTeste(true, [alfa]));
+    expect(api.obterFormasPagamento).toHaveBeenLastCalledWith(7, null);
+    escolher(tela, '#formas-escopo', '21');
+    await fixture.whenStable();
+    expect(api.obterFormasPagamento).toHaveBeenLastCalledWith(7, 21);
+    expect((tela.querySelector('#forma-padrao') as HTMLSelectElement).options[0].textContent).toContain('A geral do BPO (Boleto)');
+    expect(tela.textContent).toContain('valem as regras gerais do BPO');
+
+    escolher(tela, '#forma-padrao', 'Pix');
+    (tela.querySelector('.pv-config__acoes .btn-info') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(api.alterarFormaPagamentoPadrao).toHaveBeenCalledWith(7, 'Pix', 21);
+
+    escolher(tela, '#regra-forma-fornecedor', '98765432000155');
+    escolher(tela, '#regra-forma', 'Pix');
+    await fixture.whenStable();
+    (Array.from(tela.querySelectorAll('button')).find(b => b.textContent?.includes('Adicionar regra')) as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(api.salvarRegraFormaPagamento).toHaveBeenCalledWith(7, { cnpjFornecedor: '98765432000155', forma: 'Pix' }, 21);
   });
 });

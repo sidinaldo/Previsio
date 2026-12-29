@@ -656,6 +656,8 @@ export interface ConfiguracaoCategorias {
   categoriaPadrao: string | null;
   /** Usada quando a rede não escolhe (appsettings Categorias:PadraoAutomatico); nulo = desligada. */
   padraoAutomatico?: string | null;
+  /** No cliente final do BPO: a que vale quando ele não tem a própria. */
+  padraoGeral?: string | null;
   /** Empresas cujo Bling não tem a categoria padrão. */
   padraoAusenteEm: string[];
   /** Categorias de despesa do Bling das empresas da rede. */
@@ -691,6 +693,8 @@ export interface ConfiguracaoFormasPagamento {
   formaPadrao: string | null;
   /** Usada quando a rede não escolhe (appsettings FormasPagamento:PadraoAutomatico); nulo = desligada. */
   padraoAutomatico: string | null;
+  /** No cliente final do BPO: a que vale quando ele não tem a própria. */
+  padraoGeral?: string | null;
   /** Empresas cujo Bling não tem a forma padrão em uso. */
   padraoAusenteEm: string[];
   /** Formas ativas no Bling das empresas da rede, com o grupo do Previsio. */

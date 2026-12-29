@@ -8,10 +8,10 @@ namespace Previsio.Aplicacao.FormasPagamento;
 
 /// <summary>
 /// Escolhe a forma de pagamento do Bling para as contas de uma nota, nesta ordem:
-/// 1) regra da rede para o fornecedor (pelo nome da forma);
+/// 1) regra do fornecedor (pelo nome da forma): a do cliente final do BPO e depois a geral da rede;
 /// 2) a forma da última conta desse fornecedor no Bling da empresa (aprende com quem corrigiu lá);
 /// 3) o meio de pagamento do XML (tPag), pela forma do Bling com o mesmo tipo;
-/// 4) a forma padrão da rede ou, sem ela, o padrão automático (FormasPagamento:PadraoAutomatico).
+/// 4) a forma padrão do cliente final, a da rede ou, sem ela, o padrão automático (FormasPagamento:PadraoAutomatico).
 /// Só valem formas ativas no Bling da empresa. Se um passo não acha a forma lá, tenta o seguinte;
 /// se nenhum acha, a conta vai sem forma.
 /// </summary>
@@ -57,14 +57,18 @@ public class FormaPagamentoLancamentoService
             return null;
         }
 
-        // 1) Regra da rede para o fornecedor
+        // 1) Regra do fornecedor: a do cliente final (BPO) e depois a geral da rede
         string cnpj = new string((nota.CnpjFornecedor ?? "").Where(char.IsDigit).ToArray());
         int clienteId = nota.ClienteId;
-        string? regra = await _regras.ConsultarSomenteLeitura()
-            .Where(r => r.ClienteId == clienteId && r.CnpjFornecedor == cnpj)
+        ClienteFinal? clienteFinal = await ClienteFinalDaEmpresaAsync(empresa, cancelamento);
+        int? clienteFinalId = clienteFinal?.Id;
+        List<string> regras = await _regras.ConsultarSomenteLeitura()
+            .Where(r => r.ClienteId == clienteId && r.CnpjFornecedor == cnpj
+                && (r.ClienteFinalId == null || r.ClienteFinalId == clienteFinalId))
+            .OrderBy(r => r.ClienteFinalId == null ? 1 : 0)
             .Select(r => r.Forma)
-            .FirstOrDefaultAsync(cancelamento);
-        if (regra != null)
+            .ToListAsync(cancelamento);
+        foreach (string regra in regras)
         {
             FormaPagamento? daRegra = PorNome(ativas, regra);
             if (daRegra != null)
@@ -99,7 +103,15 @@ public class FormaPagamentoLancamentoService
             }
         }
 
-        // 4) Forma padrão da rede (sem ela, a automática)
+        // 4) Forma padrão do cliente final (BPO); sem ela, ou se a empresa não a tem, a da rede ou a automática
+        if (clienteFinal != null && !string.IsNullOrWhiteSpace(clienteFinal.FormaPagamentoPadrao))
+        {
+            FormaPagamento? doClienteFinal = PorNome(ativas, clienteFinal.FormaPagamentoPadrao);
+            if (doClienteFinal != null)
+            {
+                return doClienteFinal.ErpId;
+            }
+        }
         string? padrao = await _clientes.ConsultarSomenteLeitura()
             .Where(c => c.Id == clienteId)
             .Select(c => c.FormaPagamentoPadrao)
@@ -118,6 +130,18 @@ public class FormaPagamentoLancamentoService
             return null;
         }
         return daPadrao.ErpId;
+    }
+
+    /// <summary>O cliente final dono da empresa; nulo fora do modo BPO ou sem vínculo.</summary>
+    private async Task<ClienteFinal?> ClienteFinalDaEmpresaAsync(Empresa empresa, CancellationToken cancelamento)
+    {
+        if (!empresa.ClienteFinalId.HasValue)
+        {
+            return null;
+        }
+        int id = empresa.ClienteFinalId.Value;
+        return await Bpo.EscopoRegras.DaRede(_clientes.ConsultarSomenteLeitura(), empresa.ClienteId)
+            .FirstOrDefaultAsync(f => f.Id == id, cancelamento);
     }
 
     private static FormaPagamento? PorNome(List<FormaPagamento> formas, string nome)

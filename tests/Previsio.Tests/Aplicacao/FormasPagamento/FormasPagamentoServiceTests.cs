@@ -80,15 +80,15 @@ public class FormasPagamentoServiceTests
         FormasPagamentoService servico = Servico();
 
         Resultado<ConfiguracaoFormasPagamentoDto> invalida = await servico.AlterarPadraoAsync(
-            _rede.Id, new FormaPagamentoPadraoDto { Forma = "Cheque" }, CancellationToken.None);
+            _rede.Id, null, new FormaPagamentoPadraoDto { Forma = "Cheque" }, CancellationToken.None);
         Assert.False(invalida.Sucesso);
 
         ConfiguracaoFormasPagamentoDto comPadrao = (await servico.AlterarPadraoAsync(
-            _rede.Id, new FormaPagamentoPadraoDto { Forma = "PIX" }, CancellationToken.None)).Valor!;
+            _rede.Id, null, new FormaPagamentoPadraoDto { Forma = "PIX" }, CancellationToken.None)).Valor!;
         Assert.Equal("Pix", comPadrao.FormaPadrao);
         Assert.Equal(new[] { "Centro" }, comPadrao.PadraoAusenteEm.ToArray());
 
-        ConfiguracaoFormasPagamentoDto comRegra = (await servico.SalvarRegraAsync(_rede.Id,
+        ConfiguracaoFormasPagamentoDto comRegra = (await servico.SalvarRegraAsync(_rede.Id, null,
             new NovaRegraFormaPagamentoDto { CnpjFornecedor = "12.345.678/0001-99", Forma = "debito automatico" }, CancellationToken.None)).Valor!;
         RegraFormaPagamentoDto regra = Assert.Single(comRegra.Regras);
         Assert.Equal("Débito automático", regra.Forma);
@@ -96,14 +96,14 @@ public class FormasPagamentoServiceTests
         Assert.Equal(new[] { "Norte" }, regra.AusenteEm.ToArray());
 
         // Mesmo fornecedor: troca a forma
-        await servico.SalvarRegraAsync(_rede.Id, new NovaRegraFormaPagamentoDto { CnpjFornecedor = "12345678000199", Forma = "Boleto" }, CancellationToken.None);
+        await servico.SalvarRegraAsync(_rede.Id, null, new NovaRegraFormaPagamentoDto { CnpjFornecedor = "12345678000199", Forma = "Boleto" }, CancellationToken.None);
         Assert.Equal("Boleto", _db.RegrasFormaPagamento.Single().Forma);
 
         ConfiguracaoFormasPagamentoDto semRegra = (await servico.RemoverRegraAsync(_rede.Id, regra.Id, CancellationToken.None)).Valor!;
         Assert.Empty(semRegra.Regras);
 
         ConfiguracaoFormasPagamentoDto semPadrao = (await servico.AlterarPadraoAsync(
-            _rede.Id, new FormaPagamentoPadraoDto { Forma = " " }, CancellationToken.None)).Valor!;
+            _rede.Id, null, new FormaPagamentoPadraoDto { Forma = " " }, CancellationToken.None)).Valor!;
         Assert.Null(semPadrao.FormaPadrao);
     }
 }

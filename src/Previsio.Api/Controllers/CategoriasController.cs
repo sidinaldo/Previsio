@@ -8,6 +8,7 @@ namespace Previsio.Api.Controllers;
 
 /// <summary>
 /// Categorias da rede: categoria padrão e regras "fornecedor → categoria" para o lançamento.
+/// No modo BPO, clienteFinalId troca as gerais da rede pelas daquele cliente final.
 /// </summary>
 [ApiController]
 public class CategoriasController : PrevisioControllerBase
@@ -20,36 +21,37 @@ public class CategoriasController : PrevisioControllerBase
     }
 
     [HttpGet("api/clientes/{clienteId:int}/categorias")]
-    public async Task<ActionResult<ConfiguracaoCategoriasDto>> Obter(int clienteId, CancellationToken cancelamento)
+    public async Task<ActionResult<ConfiguracaoCategoriasDto>> Obter(
+        int clienteId, [FromQuery] int? clienteFinalId, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
-        return Responder(await _categorias.ObterAsync(clienteId, cancelamento));
+        return Responder(await _categorias.ObterAsync(clienteId, clienteFinalId, cancelamento));
     }
 
     [HttpPut("api/clientes/{clienteId:int}/categorias/padrao")]
     public async Task<ActionResult<ConfiguracaoCategoriasDto>> AlterarPadrao(
-        int clienteId, CategoriaPadraoDto dados, CancellationToken cancelamento)
+        int clienteId, [FromQuery] int? clienteFinalId, CategoriaPadraoDto dados, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
-        return Responder(await _categorias.AlterarPadraoAsync(clienteId, dados, cancelamento));
+        return Responder(await _categorias.AlterarPadraoAsync(clienteId, clienteFinalId, dados, cancelamento));
     }
 
     /// <summary>Cria a regra do fornecedor ou troca a categoria da que já existe.</summary>
     [HttpPost("api/clientes/{clienteId:int}/categorias/regras")]
     public async Task<ActionResult<ConfiguracaoCategoriasDto>> SalvarRegra(
-        int clienteId, NovaRegraCategoriaDto dados, CancellationToken cancelamento)
+        int clienteId, [FromQuery] int? clienteFinalId, NovaRegraCategoriaDto dados, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
         {
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
-        return Responder(await _categorias.SalvarRegraAsync(clienteId, dados, cancelamento));
+        return Responder(await _categorias.SalvarRegraAsync(clienteId, clienteFinalId, dados, cancelamento));
     }
 
     [HttpDelete("api/clientes/{clienteId:int}/categorias/regras/{regraId:int}")]

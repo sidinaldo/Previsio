@@ -9,6 +9,8 @@ public class ConfiguracaoCategoriasDto
     public string? CategoriaPadrao { get; set; }
     // Categoria usada quando a rede não escolhe uma (appsettings Categorias:PadraoAutomatico; nulo = desligada)
     public string? PadraoAutomatico { get; set; }
+    // Só no cliente final do BPO: o que vale quando ele não tem padrão próprio (a da rede ou a automática)
+    public string? PadraoGeral { get; set; }
     // Empresas cujo Bling não tem a categoria padrão em uso (a escolhida ou a automática)
     public List<string> PadraoAusenteEm { get; set; } = new List<string>();
     // Categorias de despesa que existem no Bling de alguma empresa da rede

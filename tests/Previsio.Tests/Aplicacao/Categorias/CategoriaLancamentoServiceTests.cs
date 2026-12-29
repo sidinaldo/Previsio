@@ -62,14 +62,14 @@ public class CategoriaLancamentoServiceTests
     }
 
     [Fact]
-    public async Task Regra_com_categoria_que_a_empresa_nao_tem_lanca_sem_categoria()
+    public async Task Regra_com_categoria_que_a_empresa_nao_tem_segue_para_o_proximo_passo()
     {
         await Cadastrar("Compras de mercadorias");
         // "Peças" existe, mas é de receita
         _db.RegrasCategoria.Add(new RegraCategoria { ClienteId = _rede.Id, CnpjFornecedor = "12345678000199", Categoria = "Peças" });
         await _db.SaveChangesAsync();
 
-        Assert.Null(await Escolher());
+        Assert.Equal(12, await Escolher());
     }
 
     [Fact]
@@ -107,5 +107,72 @@ public class CategoriaLancamentoServiceTests
         await Cadastrar(null);
 
         Assert.Null(await Escolher(new CategoriasOptions { PadraoAutomatico = "" }));
+    }
+
+    private async Task<ClienteFinal> ClienteFinalDaEmpresa(string? padrao)
+    {
+        _rede.EhBpo = true;
+        var clienteFinal = new ClienteFinal { ClienteId = _rede.Id, Nome = "Alfa", CategoriaPadrao = padrao };
+        _db.ClientesFinais.Add(clienteFinal);
+        await _db.SaveChangesAsync();
+        _empresa.ClienteFinalId = clienteFinal.Id;
+        await _db.SaveChangesAsync();
+        return clienteFinal;
+    }
+
+    private void Regra(int? clienteFinalId, string nome)
+    {
+        _db.RegrasCategoria.Add(new RegraCategoria { ClienteId = _rede.Id, ClienteFinalId = clienteFinalId, CnpjFornecedor = "12345678000199", Categoria = nome });
+    }
+
+    [Fact]
+    public async Task Regra_do_cliente_final_vem_antes_da_geral_e_a_de_outro_nao_vale()
+    {
+        await Cadastrar(null);
+        ClienteFinal alfa = await ClienteFinalDaEmpresa(null);
+        var beta = new ClienteFinal { ClienteId = _rede.Id, Nome = "Beta" };
+        _db.ClientesFinais.Add(beta);
+        await _db.SaveChangesAsync();
+        Regra(null, "Compras de mercadorias");
+        Regra(beta.Id, "Fretes");
+        await _db.SaveChangesAsync();
+        Assert.Equal(12, await Escolher());
+
+        Regra(alfa.Id, "Fretes");
+        await _db.SaveChangesAsync();
+        Assert.Equal(11, await Escolher());
+    }
+
+    [Fact]
+    public async Task Regra_do_cliente_final_que_a_empresa_nao_tem_usa_a_geral()
+    {
+        await Cadastrar(null);
+        ClienteFinal alfa = await ClienteFinalDaEmpresa(null);
+        Regra(alfa.Id, "Não existe");
+        Regra(null, "Fretes");
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(11, await Escolher());
+    }
+
+    [Fact]
+    public async Task Padrao_do_cliente_final_vem_antes_do_padrao_da_rede_e_depois_do_historico()
+    {
+        await Cadastrar("Compras de mercadorias");
+        await ClienteFinalDaEmpresa("Fretes");
+        Assert.Equal(11, await Escolher());
+
+        _db.ContasPagar.Add(new ContaPagarSincronizada { EmpresaId = _empresa.Id, ErpId = 70, ErpContatoId = Contato, CategoriaErpId = 12, CategoriaConferidaEm = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        Assert.Equal(12, await Escolher());
+    }
+
+    [Fact]
+    public async Task Padrao_do_cliente_final_que_a_empresa_nao_tem_usa_o_da_rede()
+    {
+        await Cadastrar("Compras de mercadorias");
+        await ClienteFinalDaEmpresa("Não existe");
+
+        Assert.Equal(12, await Escolher());
     }
 }

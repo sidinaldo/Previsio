@@ -217,6 +217,8 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("clientes_finais");
             entidade.Property(f => f.Nome).HasMaxLength(200).IsRequired();
             entidade.Property(f => f.DestinoAlertas).HasConversion<int>();
+            entidade.Property(f => f.CategoriaPadrao).HasMaxLength(200);
+            entidade.Property(f => f.FormaPagamentoPadrao).HasMaxLength(200);
             entidade.HasIndex(f => new { f.ClienteId, f.Nome }).IsUnique();
 
             entidade.HasOne(f => f.Cliente)
@@ -317,7 +319,14 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("regras_categoria");
             entidade.Property(r => r.CnpjFornecedor).HasMaxLength(14);
             entidade.Property(r => r.Categoria).HasMaxLength(200);
-            entidade.HasIndex(r => new { r.ClienteId, r.CnpjFornecedor }).IsUnique();
+            // Uma regra geral por fornecedor na rede e uma por fornecedor em cada cliente final do BPO
+            entidade.HasIndex(r => new { r.ClienteId, r.CnpjFornecedor }).IsUnique().HasFilter("\"ClienteFinalId\" IS NULL");
+            entidade.HasIndex(r => new { r.ClienteFinalId, r.CnpjFornecedor }).IsUnique();
+            // Sem o cliente final a regra some: não pode virar regra geral
+            entidade.HasOne(r => r.ClienteFinal)
+                .WithMany()
+                .HasForeignKey(r => r.ClienteFinalId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             entidade.HasOne(r => r.Cliente)
                 .WithMany()
@@ -341,7 +350,14 @@ public class PrevisioDbContext : DbContext
             entidade.ToTable("regras_forma_pagamento");
             entidade.Property(r => r.CnpjFornecedor).HasMaxLength(14);
             entidade.Property(r => r.Forma).HasMaxLength(200);
-            entidade.HasIndex(r => new { r.ClienteId, r.CnpjFornecedor }).IsUnique();
+            // Uma regra geral por fornecedor na rede e uma por fornecedor em cada cliente final do BPO
+            entidade.HasIndex(r => new { r.ClienteId, r.CnpjFornecedor }).IsUnique().HasFilter("\"ClienteFinalId\" IS NULL");
+            entidade.HasIndex(r => new { r.ClienteFinalId, r.CnpjFornecedor }).IsUnique();
+            // Sem o cliente final a regra some: não pode virar regra geral
+            entidade.HasOne(r => r.ClienteFinal)
+                .WithMany()
+                .HasForeignKey(r => r.ClienteFinalId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             entidade.HasOne(r => r.Cliente)
                 .WithMany()

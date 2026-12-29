@@ -1,10 +1,12 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Subscription } from 'rxjs';
 
 import { formatarCnpj } from '../../core/implantacao';
 import { mensagemDaApi } from '../../core/mensagem-erro';
 import { ConfiguracaoFormasPagamento, FornecedorDaRede, OpcaoFormaPagamento, RegraFormaPagamento } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
 import { CarregandoDirective } from '../carregando.directive';
+import { EscopoRegrasComponent } from '../escopo-regras/escopo-regras.component';
 import { ErpService } from '../../core/erp.service';
 
 type AcaoFormas = 'padrao' | 'regra' | 'remover';
@@ -16,7 +18,7 @@ type AcaoFormas = 'padrao' | 'regra' | 'remover';
  */
 @Component({
   selector: 'app-formas-pagamento',
-  imports: [CarregandoDirective],
+  imports: [CarregandoDirective, EscopoRegrasComponent],
   template: `
     <section class="pv-secao">
       <div class="pv-secao__cabecalho">
@@ -27,6 +29,7 @@ type AcaoFormas = 'padrao' | 'regra' | 'remover';
         </p>
       </div>
       <div class="card pv-secao__card">
+      <app-escopo-regras campoId="formas-escopo" [clienteId]="clienteId()" [(clienteFinalId)]="clienteFinalId" [desabilitado]="acao() !== null" />
       @if (dados(); as atual) {
         <div class="card-body pv-resumo">
           @if (mensagem()) {
@@ -61,8 +64,12 @@ type AcaoFormas = 'padrao' | 'regra' | 'remover';
             </div>
             @if (atual.padraoAusenteEm.length > 0) {
               <p class="pv-formulario__ajuda pv-categorias__aviso">
-                Não existe no {{ erp() }} de {{ atual.padraoAusenteEm.join(', ') }}: as notas dessas empresas sem regra, histórico
-                ou forma na nota vão sem forma de pagamento.
+                @if (clienteFinalId() !== null && atual.formaPadrao) {
+                  Não existe no {{ erp() }} de {{ atual.padraoAusenteEm.join(', ') }}: nessas empresas vale a geral do BPO, se existir lá.
+                } @else {
+                  Não existe no {{ erp() }} de {{ atual.padraoAusenteEm.join(', ') }}: as notas dessas empresas sem regra, histórico
+                  ou forma na nota vão sem forma de pagamento.
+                }
               </p>
             }
             <div class="pv-config__acoes">
@@ -71,7 +78,9 @@ type AcaoFormas = 'padrao' | 'regra' | 'remover';
             </div>
 
             <h3 class="pv-categorias__subtitulo">Regras por fornecedor</h3>
-            @if (atual.regras.length === 0) {
+            @if (atual.regras.length === 0 && clienteFinalId() !== null) {
+              <p class="pv-formulario__ajuda">Nenhuma regra própria: valem as regras gerais do BPO.</p>
+            } @else if (atual.regras.length === 0) {
               <p class="pv-formulario__ajuda">Nenhuma regra. Crie uma quando quiser fixar a forma de um fornecedor (por exemplo, o que debita na conta).</p>
             } @else {
               <ul class="pv-categorias__regras">
@@ -154,6 +163,8 @@ export class FormasPagamentoComponent {
   private readonly api = inject(PrevisioService);
 
   readonly clienteId = input.required<number>();
+  /** Cliente final do BPO em configuração; nulo = geral da rede. */
+  readonly clienteFinalId = signal<number | null>(null);
 
   readonly dados = signal<ConfiguracaoFormasPagamento | null>(null);
   readonly padrao = signal('');
@@ -167,6 +178,9 @@ export class FormasPagamentoComponent {
 
   /** Primeira opção da forma padrão: a automática (quando ligada) ou sem forma. */
   readonly rotuloSemPadrao = computed(() => {
+    if (this.clienteFinalId() !== null) {
+      return 'A geral do BPO (' + (this.dados()?.padraoGeral || 'nenhuma') + ')';
+    }
     const automatica = this.dados()?.padraoAutomatico;
     if (automatica) {
       return 'Automática (' + automatica + ')';
@@ -180,9 +194,17 @@ export class FormasPagamentoComponent {
   });
 
   constructor() {
+    // Trocou de rede: volta para o geral
     effect(() => {
+      this.clienteId();
+      untracked(() => this.clienteFinalId.set(null));
+    });
+    effect(aoLimpar => {
       const id = this.clienteId();
-      untracked(() => this.carregar(id));
+      const clienteFinalId = this.clienteFinalId();
+      const busca = untracked(() => this.carregar(id, clienteFinalId));
+      // Troca rápida: a resposta da escolha anterior não entra na tela da nova
+      aoLimpar(() => busca.unsubscribe());
     });
   }
 
@@ -212,7 +234,10 @@ export class FormasPagamentoComponent {
   }
 
   salvarPadrao(): void {
-    this.executar('padrao', this.api.alterarFormaPagamentoPadrao(this.clienteId(), this.padrao()), () => {
+    this.executar('padrao', this.api.alterarFormaPagamentoPadrao(this.clienteId(), this.padrao(), this.clienteFinalId()), () => {
+      if (this.padrao() === '' && this.clienteFinalId() !== null) {
+        return 'Sem forma padrão própria: este cliente final usa a geral do BPO.';
+      }
       if (this.padrao() === '') {
         const automatica = this.dados()?.padraoAutomatico;
         if (automatica) {
@@ -226,7 +251,7 @@ export class FormasPagamentoComponent {
 
   adicionar(): void {
     const regra = { cnpjFornecedor: this.fornecedor(), forma: this.formaRegra() };
-    this.executar('regra', this.api.salvarRegraFormaPagamento(this.clienteId(), regra), () => {
+    this.executar('regra', this.api.salvarRegraFormaPagamento(this.clienteId(), regra, this.clienteFinalId()), () => {
       this.fornecedor.set('');
       this.formaRegra.set('');
       return 'Regra salva. Vale para as próximas notas lançadas.';
@@ -263,11 +288,13 @@ export class FormasPagamentoComponent {
     this.padrao.set(dados.formaPadrao ?? '');
   }
 
-  private carregar(clienteId: number): void {
+  private carregar(clienteId: number, clienteFinalId: number | null): Subscription {
     this.dados.set(null);
+    this.fornecedor.set('');
+    this.formaRegra.set('');
     this.mensagem.set('');
     this.erro.set('');
-    this.api.obterFormasPagamento(clienteId).subscribe({
+    return this.api.obterFormasPagamento(clienteId, clienteFinalId).subscribe({
       next: dados => this.aplicar(dados),
       error: erro => this.erro.set(mensagemDaApi(erro, 'Não consegui carregar as formas de pagamento.'))
     });

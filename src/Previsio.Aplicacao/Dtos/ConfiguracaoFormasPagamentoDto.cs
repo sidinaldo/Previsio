@@ -9,6 +9,8 @@ public class ConfiguracaoFormasPagamentoDto
     public string? FormaPadrao { get; set; }
     // Forma usada quando a rede não escolhe uma (appsettings FormasPagamento:PadraoAutomatico; nulo = desligada)
     public string? PadraoAutomatico { get; set; }
+    // Só no cliente final do BPO: o que vale quando ele não tem padrão próprio (a da rede ou a automática)
+    public string? PadraoGeral { get; set; }
     // Empresas cujo Bling não tem a forma padrão em uso (a escolhida ou a automática)
     public List<string> PadraoAusenteEm { get; set; } = new List<string>();
     // Formas ativas no Bling de alguma empresa da rede, com o grupo

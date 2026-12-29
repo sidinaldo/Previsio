@@ -197,36 +197,36 @@ export class PrevisioService {
     return this.http.put<FluxoCaixa>(`${this.api}/clientes/${clienteId}/fluxo-caixa`, dados);
   }
 
-  obterCategorias(clienteId: number): Observable<ConfiguracaoCategorias> {
-    return this.http.get<ConfiguracaoCategorias>(`${this.api}/clientes/${clienteId}/categorias`);
+  obterCategorias(clienteId: number, clienteFinalId: number | null = null): Observable<ConfiguracaoCategorias> {
+    return this.http.get<ConfiguracaoCategorias>(`${this.api}/clientes/${clienteId}/categorias`, comEscopo(clienteFinalId));
   }
 
   /** Categoria padrão da rede pelo nome (vazio tira). */
-  alterarCategoriaPadrao(clienteId: number, categoria: string): Observable<ConfiguracaoCategorias> {
-    return this.http.put<ConfiguracaoCategorias>(`${this.api}/clientes/${clienteId}/categorias/padrao`, { categoria });
+  alterarCategoriaPadrao(clienteId: number, categoria: string, clienteFinalId: number | null = null): Observable<ConfiguracaoCategorias> {
+    return this.http.put<ConfiguracaoCategorias>(`${this.api}/clientes/${clienteId}/categorias/padrao`, { categoria }, comEscopo(clienteFinalId));
   }
 
   /** Cria a regra do fornecedor ou troca a categoria da que já existe. */
-  salvarRegraCategoria(clienteId: number, regra: NovaRegraCategoria): Observable<ConfiguracaoCategorias> {
-    return this.http.post<ConfiguracaoCategorias>(`${this.api}/clientes/${clienteId}/categorias/regras`, regra);
+  salvarRegraCategoria(clienteId: number, regra: NovaRegraCategoria, clienteFinalId: number | null = null): Observable<ConfiguracaoCategorias> {
+    return this.http.post<ConfiguracaoCategorias>(`${this.api}/clientes/${clienteId}/categorias/regras`, regra, comEscopo(clienteFinalId));
   }
 
   removerRegraCategoria(clienteId: number, regraId: number): Observable<ConfiguracaoCategorias> {
     return this.http.delete<ConfiguracaoCategorias>(`${this.api}/clientes/${clienteId}/categorias/regras/${regraId}`);
   }
 
-  obterFormasPagamento(clienteId: number): Observable<ConfiguracaoFormasPagamento> {
-    return this.http.get<ConfiguracaoFormasPagamento>(`${this.api}/clientes/${clienteId}/formas-pagamento`);
+  obterFormasPagamento(clienteId: number, clienteFinalId: number | null = null): Observable<ConfiguracaoFormasPagamento> {
+    return this.http.get<ConfiguracaoFormasPagamento>(`${this.api}/clientes/${clienteId}/formas-pagamento`, comEscopo(clienteFinalId));
   }
 
   /** Forma de pagamento padrão da rede pelo nome (vazio volta para a automática). */
-  alterarFormaPagamentoPadrao(clienteId: number, forma: string): Observable<ConfiguracaoFormasPagamento> {
-    return this.http.put<ConfiguracaoFormasPagamento>(`${this.api}/clientes/${clienteId}/formas-pagamento/padrao`, { forma });
+  alterarFormaPagamentoPadrao(clienteId: number, forma: string, clienteFinalId: number | null = null): Observable<ConfiguracaoFormasPagamento> {
+    return this.http.put<ConfiguracaoFormasPagamento>(`${this.api}/clientes/${clienteId}/formas-pagamento/padrao`, { forma }, comEscopo(clienteFinalId));
   }
 
   /** Cria a regra do fornecedor ou troca a forma da que já existe. */
-  salvarRegraFormaPagamento(clienteId: number, regra: NovaRegraFormaPagamento): Observable<ConfiguracaoFormasPagamento> {
-    return this.http.post<ConfiguracaoFormasPagamento>(`${this.api}/clientes/${clienteId}/formas-pagamento/regras`, regra);
+  salvarRegraFormaPagamento(clienteId: number, regra: NovaRegraFormaPagamento, clienteFinalId: number | null = null): Observable<ConfiguracaoFormasPagamento> {
+    return this.http.post<ConfiguracaoFormasPagamento>(`${this.api}/clientes/${clienteId}/formas-pagamento/regras`, regra, comEscopo(clienteFinalId));
   }
 
   removerRegraFormaPagamento(clienteId: number, regraId: number): Observable<ConfiguracaoFormasPagamento> {
@@ -589,6 +589,11 @@ export class PrevisioService {
 }
 
 /** Acrescenta o filtro de cliente final do BPO (nulo = sem filtro). */
+/** Regras e padrões de lançamento: nulo = gerais da rede; com id, os daquele cliente final do BPO. */
+function comEscopo(clienteFinalId: number | null): { params: HttpParams } {
+  return { params: comClienteFinal(new HttpParams(), clienteFinalId) };
+}
+
 function comClienteFinal(params: HttpParams, clienteFinalId: number | null): HttpParams {
   if (clienteFinalId === null || clienteFinalId === undefined) {
     return params;

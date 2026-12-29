@@ -7,11 +7,11 @@ namespace Previsio.Aplicacao.Categorias;
 
 /// <summary>
 /// Escolhe a categoria do Bling para as contas de uma nota, nesta ordem:
-/// 1) regra da rede para o fornecedor (pelo nome da categoria);
+/// 1) regra do fornecedor (pelo nome da categoria): a do cliente final do BPO e depois a geral da rede;
 /// 2) a categoria da última conta desse fornecedor no Bling da empresa (aprende com quem corrigiu lá);
-/// 3) a categoria padrão da rede ou, sem ela, o padrão automático (Categorias:PadraoAutomatico).
-/// A regra e a padrão são nomes: vale a categoria de mesmo nome no Bling da empresa. Se a empresa
-/// não tiver, a conta vai sem categoria (a tela de categorias mostra o aviso).
+/// 3) a categoria padrão do cliente final, a da rede ou, sem ela, a automática (Categorias:PadraoAutomatico).
+/// As regras e a padrão são nomes: vale a categoria de mesmo nome no Bling da empresa. Se a empresa
+/// não tiver a da regra, vale o próximo passo; se não tiver a padrão da rede, a conta vai sem categoria.
 /// </summary>
 public class CategoriaLancamentoService
 {
@@ -46,16 +46,25 @@ public class CategoriaLancamentoService
         await _categoriasBling.AtualizarSePrecisoAsync(empresa, conta, token, DateTime.UtcNow, cancelamento);
         await _categorias.SalvarAsync(cancelamento);
 
-        // 1) Regra da rede para o fornecedor
+        // 1) Regra do fornecedor: a do cliente final (BPO) e depois a geral da rede. Se a empresa não tem
+        // a categoria da regra, segue para o próximo passo
         string cnpj = RegrasCategoria.ApenasDigitos(nota.CnpjFornecedor);
         int clienteId = nota.ClienteId;
-        string? regra = await _regras.ConsultarSomenteLeitura()
-            .Where(r => r.ClienteId == clienteId && r.CnpjFornecedor == cnpj)
+        ClienteFinal? clienteFinal = await ClienteFinalDaEmpresaAsync(empresa, cancelamento);
+        int? clienteFinalId = clienteFinal?.Id;
+        List<string> regras = await _regras.ConsultarSomenteLeitura()
+            .Where(r => r.ClienteId == clienteId && r.CnpjFornecedor == cnpj
+                && (r.ClienteFinalId == null || r.ClienteFinalId == clienteFinalId))
+            .OrderBy(r => r.ClienteFinalId == null ? 1 : 0)
             .Select(r => r.Categoria)
-            .FirstOrDefaultAsync(cancelamento);
-        if (regra != null)
+            .ToListAsync(cancelamento);
+        foreach (string regra in regras)
         {
-            return await PorNomeAsync(empresa.Id, regra, cancelamento);
+            long? daRegra = await PorNomeAsync(empresa.Id, regra, cancelamento);
+            if (daRegra.HasValue)
+            {
+                return daRegra;
+            }
         }
 
         // 2) Última conta desse fornecedor no Bling da empresa com categoria
@@ -71,7 +80,15 @@ public class CategoriaLancamentoService
             return aprendida;
         }
 
-        // 3) Categoria padrão da rede (sem ela, a automática)
+        // 3) Categoria padrão do cliente final (BPO); sem ela, ou se a empresa não a tem, a da rede ou a automática
+        if (clienteFinal != null && !string.IsNullOrWhiteSpace(clienteFinal.CategoriaPadrao))
+        {
+            long? doClienteFinal = await PorNomeAsync(empresa.Id, clienteFinal.CategoriaPadrao, cancelamento);
+            if (doClienteFinal.HasValue)
+            {
+                return doClienteFinal;
+            }
+        }
         string? padrao = await _clientes.ConsultarSomenteLeitura()
             .Where(c => c.Id == clienteId)
             .Select(c => c.CategoriaPadrao)
@@ -85,6 +102,18 @@ public class CategoriaLancamentoService
             return null;
         }
         return await PorNomeAsync(empresa.Id, padrao, cancelamento);
+    }
+
+    /// <summary>O cliente final dono da empresa; nulo fora do modo BPO ou sem vínculo.</summary>
+    private async Task<ClienteFinal?> ClienteFinalDaEmpresaAsync(Empresa empresa, CancellationToken cancelamento)
+    {
+        if (!empresa.ClienteFinalId.HasValue)
+        {
+            return null;
+        }
+        int id = empresa.ClienteFinalId.Value;
+        return await Bpo.EscopoRegras.DaRede(_clientes.ConsultarSomenteLeitura(), empresa.ClienteId)
+            .FirstOrDefaultAsync(f => f.Id == id, cancelamento);
     }
 
     private async Task<long?> PorNomeAsync(int empresaId, string nome, CancellationToken cancelamento)

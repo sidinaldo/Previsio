@@ -142,12 +142,15 @@ Painel do Hangfire: `http://localhost:5080/hangfire` (abre só na própria máqu
   seção nunca salva continua com a configuração do servidor. Testes sem gravar nada: e-mail de teste para o admin
   logado, consulta só leitura no Asaas com a chave e estado da instância na Evolution. Banco, `Jwt`, `DataProtection`,
   `AdminInicial`, `Front:Url` e o Bling continuam só no servidor.
-- **Categoria da conta:** regra da rede para o fornecedor (pelo nome da categoria) → senão a categoria da última conta
-  desse fornecedor no Bling → senão a categoria padrão da rede → senão a automática (`Categorias:PadraoAutomatico`,
-  padrão "Compras de Mercadorias"; vazio desliga) → senão vai sem categoria. Configurado na seção **Categorias** em Configurações.
-- **Forma de pagamento da conta:** regra da rede para o fornecedor (pelo nome da forma) → senão a forma da última conta
+- **Categoria da conta:** regra do cliente final para o fornecedor (só no BPO) → senão a regra geral da rede (pelo nome da
+  categoria) → senão a categoria da última conta desse fornecedor no Bling → senão a padrão do cliente final (só no BPO) →
+  senão a categoria padrão da rede → senão a automática (`Categorias:PadraoAutomatico`,
+  padrão "Compras de Mercadorias"; vazio desliga) → senão vai sem categoria.
+  Se a categoria da regra não existe no Bling da empresa, vale o próximo passo. Configurado na seção **Categorias** em
+  Configurações; no BPO, a escolha "Configurar para" separa o geral do BPO de cada cliente final.
+- **Forma de pagamento da conta:** regra do cliente final para o fornecedor (só no BPO) → senão a regra geral da rede (pelo nome da forma) → senão a forma da última conta
   desse fornecedor no Bling → senão o meio de pagamento do XML (`<pag><detPag><tPag>`, o de maior valor; 90 e 99 não
-  contam), pela forma do Bling com o mesmo tipo (débito automático nunca é escolhido pelo XML) → senão a forma padrão da
+  contam), pela forma do Bling com o mesmo tipo (débito automático nunca é escolhido pelo XML) → senão a padrão do cliente final (só no BPO) → senão a forma padrão da
   rede → senão a automática (`FormasPagamento:PadraoAutomatico`, padrão "Boleto"; vazio desliga) → senão vai sem forma.
   Só valem formas ativas no Bling da empresa; se um passo não acha a forma lá, tenta o seguinte. Configurado na seção
   **Formas de pagamento** em Configurações. A lista de formas de cada empresa é renovada uma vez por dia (e no

@@ -1,7 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { ConfiguracaoCategorias } from '../../core/previsio.models';
+import { bpoDeTeste, provideBpoDeTeste } from '../../core/bpo-de-teste';
+import { SessaoService } from '../../core/sessao.service';
+import { ClienteFinal } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
 import { CategoriasComponent } from './categorias.component';
 import { erpDeTeste } from '../../core/erp-de-teste';
@@ -19,14 +23,14 @@ function configuracao(parcial: Partial<ConfiguracaoCategorias> = {}): Configurac
 }
 
 describe('CategoriasComponent', () => {
-  async function montar(dados: ConfiguracaoCategorias) {
+  async function montar(dados: ConfiguracaoCategorias, bpo = bpoDeTeste()) {
     const api = {
       obterCategorias: vi.fn(() => of(dados)),
       alterarCategoriaPadrao: vi.fn((_: number, categoria: string) => of({ ...dados, categoriaPadrao: categoria || null, padraoAusenteEm: [] })),
       salvarRegraCategoria: vi.fn(() => of(dados)),
       removerRegraCategoria: vi.fn(() => of({ ...dados, regras: [] }))
     };
-    TestBed.configureTestingModule({ imports: [CategoriasComponent], providers: [erpDeTeste(), { provide: PrevisioService, useValue: api }] });
+    TestBed.configureTestingModule({ imports: [CategoriasComponent], providers: [erpDeTeste(), provideBpoDeTeste(bpo), { provide: SessaoService, useValue: { clienteId: signal(7) } }, { provide: PrevisioService, useValue: api }] });
     const fixture = TestBed.createComponent(CategoriasComponent);
     fixture.componentRef.setInput('clienteId', 7);
     fixture.autoDetectChanges();
@@ -42,7 +46,7 @@ describe('CategoriasComponent', () => {
 
   it('mostra a padrão, as regras e o aviso de empresa sem a categoria', async () => {
     const { tela, api } = await montar(configuracao());
-    expect(api.obterCategorias).toHaveBeenCalledWith(7);
+    expect(api.obterCategorias).toHaveBeenCalledWith(7, null);
     expect((tela.querySelector('#categoria-padrao') as HTMLSelectElement).value).toBe('Compras');
     expect(tela.textContent).toContain('Não existe no Bling de Norte');
     expect(tela.querySelector('.pv-categorias__regras')?.textContent).toContain('ROTA SUL');
@@ -54,7 +58,7 @@ describe('CategoriasComponent', () => {
     escolher(tela, '#categoria-padrao', 'Fretes');
     (tela.querySelector('.pv-config__acoes .btn-info') as HTMLButtonElement).click();
     await fixture.whenStable();
-    expect(api.alterarCategoriaPadrao).toHaveBeenCalledWith(7, 'Fretes');
+    expect(api.alterarCategoriaPadrao).toHaveBeenCalledWith(7, 'Fretes', null);
     expect(tela.querySelector('.alert-success')?.textContent).toContain('Categoria padrão salva');
   });
 
@@ -68,7 +72,7 @@ describe('CategoriasComponent', () => {
     expect(botao.disabled).toBe(false);
     botao.click();
     await fixture.whenStable();
-    expect(api.salvarRegraCategoria).toHaveBeenCalledWith(7, { cnpjFornecedor: '98765432000155', categoria: 'Compras' });
+    expect(api.salvarRegraCategoria).toHaveBeenCalledWith(7, { cnpjFornecedor: '98765432000155', categoria: 'Compras' }, null);
   });
 
   it('remove a regra', async () => {
@@ -92,7 +96,35 @@ describe('CategoriasComponent', () => {
     expect(select.options[0].textContent).toContain('Automática (Compras de Mercadorias)');
     (tela.querySelector('.pv-config__acoes .btn-info') as HTMLButtonElement).click();
     await fixture.whenStable();
-    expect(api.alterarCategoriaPadrao).toHaveBeenCalledWith(7, '');
+    expect(api.alterarCategoriaPadrao).toHaveBeenCalledWith(7, '', null);
     expect(tela.querySelector('.alert-success')?.textContent).toContain('vão para Compras de Mercadorias');
+  });
+
+  it('rede comum não mostra a escolha de cliente final', async () => {
+    const { tela } = await montar(configuracao());
+    expect(tela.querySelector('#categorias-escopo')).toBeNull();
+  });
+
+  it('no BPO, escolher um cliente final carrega e grava só o dele', async () => {
+    const alfa = { id: 21, nome: 'Alfa', ativo: true } as ClienteFinal;
+    const { fixture, tela, api } = await montar(configuracao({ categoriaPadrao: null, padraoAusenteEm: [], padraoGeral: 'Compras', regras: [] }), bpoDeTeste(true, [alfa]));
+    expect(api.obterCategorias).toHaveBeenLastCalledWith(7, null);
+    escolher(tela, '#categorias-escopo', '21');
+    await fixture.whenStable();
+    expect(api.obterCategorias).toHaveBeenLastCalledWith(7, 21);
+    expect((tela.querySelector('#categoria-padrao') as HTMLSelectElement).options[0].textContent).toContain('A geral do BPO (Compras)');
+    expect(tela.textContent).toContain('valem as regras gerais do BPO');
+
+    escolher(tela, '#categoria-padrao', 'Compras');
+    (tela.querySelector('.pv-config__acoes .btn-info') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(api.alterarCategoriaPadrao).toHaveBeenCalledWith(7, 'Compras', 21);
+
+    escolher(tela, '#regra-fornecedor', '98765432000155');
+    escolher(tela, '#regra-categoria', 'Compras');
+    await fixture.whenStable();
+    (Array.from(tela.querySelectorAll('button')).find(b => b.textContent?.includes('Adicionar regra')) as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(api.salvarRegraCategoria).toHaveBeenCalledWith(7, { cnpjFornecedor: '98765432000155', categoria: 'Compras' }, 21);
   });
 });
