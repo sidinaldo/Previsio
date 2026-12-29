@@ -1,10 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { BpoService } from '../../core/bpo.service';
 import { mensagemDaApi } from '../../core/mensagem-erro';
 import { ClienteFinal, DESCRICAO_DESTINO_ALERTAS, DestinoAlertasBpo, UsoBpo } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
+import { AlertasClienteFinalComponent } from '../alertas-cliente-final/alertas-cliente-final.component';
 import { CarregandoDirective } from '../carregando.directive';
 
 /**
@@ -14,7 +15,7 @@ import { CarregandoDirective } from '../carregando.directive';
  */
 @Component({
   selector: 'app-clientes-finais',
-  imports: [FormsModule, CarregandoDirective],
+  imports: [FormsModule, CarregandoDirective, AlertasClienteFinalComponent],
   template: `
     <section class="pv-secao">
       <div class="pv-secao__cabecalho">
@@ -90,6 +91,11 @@ import { CarregandoDirective } from '../carregando.directive';
                                     [pvCarregando]="ocupadoId() === clienteFinal.id">Salvar</button>
                             <button type="button" class="btn btn-secundario btn-sm" (click)="renomeandoId.set(null)">Cancelar</button>
                           } @else {
+                            <button type="button" class="pv-botao-icone" title="WhatsApp, horários e fluxo de caixa"
+                                    [attr.aria-label]="'Configurar ' + clienteFinal.nome" [attr.aria-expanded]="configurandoId() === clienteFinal.id"
+                                    (click)="configurar(clienteFinal)">
+                              <i class="material-icons" aria-hidden="true">tune</i>
+                            </button>
                             <button type="button" class="pv-botao-icone" title="Renomear" [attr.aria-label]="'Renomear ' + clienteFinal.nome"
                                     (click)="renomear(clienteFinal)">
                               <i class="material-icons" aria-hidden="true">edit</i>
@@ -106,6 +112,9 @@ import { CarregandoDirective } from '../carregando.directive';
                 </tbody>
               </table>
             </div>
+            @if (configurando(); as atual) {
+              <app-alertas-cliente-final [clienteFinal]="atual" (fechar)="configurandoId.set(null)" (salvo)="configurado(atual)" />
+            }
           }
 
           <form class="pv-clientes-finais__novo" (ngSubmit)="criar()">
@@ -150,6 +159,8 @@ export class ClientesFinaisComponent {
   readonly criando = signal(false);
   readonly ocupadoId = signal<number | null>(null);
   readonly renomeandoId = signal<number | null>(null);
+  readonly configurandoId = signal<number | null>(null);
+  readonly configurando = computed(() => this.lista().find(item => item.id === this.configurandoId()) ?? null);
 
   readonly nome = signal('');
   readonly destino = signal<DestinoAlertasBpo>('Bpo');
@@ -197,6 +208,21 @@ export class ClientesFinaisComponent {
       texto = clienteFinal.nome + ' desativado: os usuários dele não entram mais.';
     }
     this.alterar(clienteFinal, { ativo: !clienteFinal.ativo }, texto);
+  }
+
+  /** Abre a configuração do cliente final (ou fecha, se já é a aberta). */
+  configurar(clienteFinal: ClienteFinal): void {
+    this.limparMensagens();
+    if (this.configurandoId() === clienteFinal.id) {
+      this.configurandoId.set(null);
+      return;
+    }
+    this.configurandoId.set(clienteFinal.id);
+  }
+
+  configurado(clienteFinal: ClienteFinal): void {
+    this.configurandoId.set(null);
+    this.mensagem.set('Configuração de ' + clienteFinal.nome + ' salva.');
   }
 
   renomear(clienteFinal: ClienteFinal): void {

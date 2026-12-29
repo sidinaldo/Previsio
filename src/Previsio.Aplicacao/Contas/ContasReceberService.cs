@@ -88,10 +88,8 @@ public class ContasReceberService
         resposta.DiasPassados = _opcoes.DiasPassadosValidos();
         resposta.DiasFuturos = _opcoes.DiasFuturosValidos();
         resposta.SincronizadaEm = await SincronizadaEmAsync(clienteId, filtro.EmpresaId, cancelamento);
-        resposta.FluxoCaixaAtivo = await _clientes.ConsultarSomenteLeitura()
-            .Where(c => c.Id == clienteId)
-            .Select(c => c.MostrarFluxoCaixa)
-            .FirstOrDefaultAsync(cancelamento);
+        FluxoCaixaDasEmpresas fluxoCaixa = await FluxoCaixaDasEmpresas.DaRedeAsync(_clientes.ConsultarSomenteLeitura(), clienteId, cancelamento);
+        resposta.FluxoCaixaAtivo = fluxoCaixa.Mostra(filtro.ClienteFinalId);
         foreach (LinhaContaReceber linha in linhas)
         {
             resposta.Itens.Add(ParaDto(linha, hoje));

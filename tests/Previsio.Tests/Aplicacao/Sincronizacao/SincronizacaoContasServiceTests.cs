@@ -274,6 +274,24 @@ public class SincronizacaoContasServiceTests
         Assert.DoesNotContain(respostas.Chamadas, c => c.Contains("contas/receber"));
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Fluxo_de_caixa_do_cliente_final_vale_no_lugar_do_da_rede(bool daRede, bool doClienteFinal)
+    {
+        Cliente rede = await CadastrarRede(true);
+        rede.EhBpo = true;
+        rede.MostrarFluxoCaixa = daRede;
+        Empresa empresa = await CadastrarEmpresa(rede, "98765432000110", true);
+        empresa.ClienteFinal = new ClienteFinal { ClienteId = rede.Id, Nome = "Auto Peças Alfa", MostrarFluxoCaixa = doClienteFinal };
+        await _db.SaveChangesAsync();
+        RespostasFixas respostas = BlingComContas("");
+
+        await CriarServico(respostas).SincronizarEmpresaAsync(empresa, CancellationToken.None);
+
+        Assert.Equal(doClienteFinal, respostas.Chamadas.Any(c => c.Contains("contas/receber")));
+    }
+
     [Fact]
     public async Task Conta_paga_no_Bling_fica_paga_e_nao_e_removida()
     {

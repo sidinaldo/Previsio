@@ -137,14 +137,13 @@ public class PainelService
         resumo.TotalVencidas = vencidas.Sum(c => c.Valor);
 
         // Fluxo de caixa: contas a receber do período e as vencidas da janela sincronizada
-        bool fluxoCaixa = await _clientes.ConsultarSomenteLeitura()
-            .Where(c => c.Id == clienteId)
-            .Select(c => c.MostrarFluxoCaixa)
-            .FirstOrDefaultAsync(cancelamento);
-        if (fluxoCaixa)
+        Contas.FluxoCaixaDasEmpresas fluxoCaixa = await Contas.FluxoCaixaDasEmpresas.DaRedeAsync(
+            _clientes.ConsultarSomenteLeitura(), clienteId, cancelamento);
+        if (fluxoCaixa.Mostra(clienteFinalId))
         {
+            List<int> comFluxo = fluxoCaixa.Empresas(empresas);
             List<ContaReceberSincronizada> receber = await _contasReceber.ConsultarSomenteLeitura()
-                .Where(c => idsEmpresas.Contains(c.EmpresaId) && c.Vencimento <= fim)
+                .Where(c => comFluxo.Contains(c.EmpresaId) && c.Vencimento <= fim)
                 .ToListAsync(cancelamento);
             _calculadora.AplicarEntradas(resumo, receber);
         }

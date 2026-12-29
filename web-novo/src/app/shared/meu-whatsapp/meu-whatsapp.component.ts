@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 
 import { mensagemDaApi } from '../../core/mensagem-erro';
 import { MeuWhatsApp } from '../../core/previsio.models';
@@ -16,7 +16,7 @@ import { CarregandoDirective } from '../carregando.directive';
     <section class="pv-secao">
       <div class="pv-secao__cabecalho">
         <h2 class="pv-card__titulo">Meu WhatsApp</h2>
-        <p class="pv-card__descricao">Para receber os avisos de vencimento e o resumo também pelo WhatsApp, quando a rede ligar.</p>
+        <p class="pv-card__descricao">Para receber os avisos de vencimento e o resumo também pelo WhatsApp, quando {{ doClienteFinal() ? 'o seu BPO' : 'a rede' }} ligar.</p>
       </div>
       <div class="card pv-secao__card">
         @if (carregado()) {
@@ -37,7 +37,7 @@ import { CarregandoDirective } from '../carregando.directive';
             <div class="form-check">
               <label class="form-check-label">
                 <input id="meu-whatsapp-optin" class="form-check-input" type="checkbox" [checked]="optIn()" (change)="optIn.set(marcado($event))">
-                Autorizo o Previsio a me mandar os avisos da rede por WhatsApp
+                Autorizo o Previsio a me mandar os avisos da {{ doClienteFinal() ? 'minha empresa' : 'rede' }} por WhatsApp
                 <span class="form-check-sign"><span class="check"></span></span>
               </label>
             </div>
@@ -45,7 +45,7 @@ import { CarregandoDirective } from '../carregando.directive';
               @if (!recebeAlertasDaRede()) {
                 Administradores não recebem os avisos diários das redes; o número serve para o "Enviar para o meu WhatsApp".
               } @else {
-                No máximo uma mensagem de cada tipo por dia, na hora escolhida pela rede. Desmarque quando quiser parar.
+                No máximo uma mensagem de cada tipo por dia, na hora escolhida {{ doClienteFinal() ? 'pelo seu BPO' : 'pela rede' }}. Desmarque quando quiser parar.
               }
             </p>
           </div>
@@ -63,6 +63,9 @@ import { CarregandoDirective } from '../carregando.directive';
 })
 export class MeuWhatsAppComponent {
   private readonly api = inject(PrevisioService);
+
+  /** Usuário de cliente final de BPO: o texto fala da empresa dele e do BPO, não da rede. */
+  readonly doClienteFinal = input(false);
 
   readonly carregado = signal(false);
   readonly telefone = signal('');

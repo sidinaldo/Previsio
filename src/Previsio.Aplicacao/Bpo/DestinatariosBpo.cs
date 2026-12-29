@@ -10,17 +10,17 @@ public static class DestinatariosBpo
 {
     /// <summary>
     /// usuariosDaRede (com a Carteira carregada): os usuários ativos (não admin) da rede do BPO, do BPO e dos clientes finais.
+    /// A equipe recebe no horário do BPO e o cliente final no dele, que pode ser outro.
     /// </summary>
-    public static List<Usuario> Do(ClienteFinal clienteFinal, List<Usuario> usuariosDaRede)
+    public static List<Usuario> Do(ClienteFinal clienteFinal, List<Usuario> usuariosDaRede, bool naHoraDoBpo, bool naHoraDoCliente)
     {
         var lista = new List<Usuario>();
         bool paraBpo = clienteFinal.DestinoAlertas == DestinoAlertasBpo.Bpo || clienteFinal.DestinoAlertas == DestinoAlertasBpo.Ambos;
-        bool paraClienteFinal = clienteFinal.DestinoAlertas == DestinoAlertasBpo.ClienteFinal || clienteFinal.DestinoAlertas == DestinoAlertasBpo.Ambos;
-        if (paraBpo)
+        if (naHoraDoBpo && paraBpo)
         {
             lista.AddRange(usuariosDaRede.Where(u => u.ClienteFinalId == null && u.VeClienteFinal(clienteFinal.Id)));
         }
-        if (paraClienteFinal)
+        if (naHoraDoCliente && clienteFinal.AvisaOCliente())
         {
             lista.AddRange(usuariosDaRede.Where(u => u.ClienteFinalId == clienteFinal.Id));
         }

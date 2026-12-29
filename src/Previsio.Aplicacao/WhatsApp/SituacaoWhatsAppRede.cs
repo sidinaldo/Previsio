@@ -59,10 +59,15 @@ public class SituacaoWhatsAppRede
     }
 
     /// <summary>
-    /// A rede tem algum envio por WhatsApp ligado (alerta de vencimentos ou resumo semanal).
+    /// A rede tem algum envio por WhatsApp ligado (alerta de vencimentos ou resumo semanal),
+    /// para a equipe ou para algum cliente final do BPO (precisa dos ClientesFinais carregados).
     /// </summary>
     public static bool Ligado(Cliente cliente)
     {
-        return cliente.WhatsAppAlertaAtivo || cliente.WhatsAppResumoAtivo;
+        if (cliente.WhatsAppAlertaAtivo || cliente.WhatsAppResumoAtivo)
+        {
+            return true;
+        }
+        return cliente.EhBpo && cliente.ClientesFinais.Any(f => f.Ativo && f.AvisaOCliente() && (f.WhatsAppAlertaAtivo || f.WhatsAppResumoAtivo));
     }
 }

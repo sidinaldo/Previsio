@@ -43,6 +43,9 @@ async function montar(situacao: string | null, fluxoCaixaAtivo = true) {
 }
 
 describe('ContasReceberComponent', () => {
+  // Sem sobra da sessão gravada por outro teste
+  beforeEach(() => localStorage.clear());
+
   it('abre com as em aberto até daqui a 30 dias e mostra cliente e situação', async () => {
     const { tela, api } = await montar(null);
     const filtro = api.obterContasReceber.mock.calls[0][0];
@@ -68,5 +71,16 @@ describe('ContasReceberComponent', () => {
   it('avisa quando o fluxo de caixa está desligado na rede', async () => {
     const { tela } = await montar(null, false);
     expect(tela.querySelector('.alert-warning')?.textContent).toContain('desligado');
+    expect(tela.querySelector('.alert-warning a')?.getAttribute('href')).toBe('/pages/configuracoes');
+  });
+
+  it('quem só consulta vê o aviso sem o link de Configurações', async () => {
+    localStorage.setItem('previsio.sessao', JSON.stringify({
+      token: 't', expiraEm: '2099-01-01T00:00:00Z',
+      usuario: { id: 3, clienteId: 5, nome: 'Alfa', email: 'a@alfa.com', perfil: 'Cliente', ativo: true, ultimoAcessoEm: null, somenteConsulta: true }
+    }));
+    const { tela } = await montar(null, false);
+    expect(tela.querySelector('.alert-warning')?.textContent).toContain('desligado');
+    expect(tela.querySelector('.alert-warning a')).toBeNull();
   });
 });

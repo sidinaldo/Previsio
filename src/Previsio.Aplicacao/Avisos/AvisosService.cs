@@ -84,7 +84,10 @@ public class AvisosService
         {
             // Os avisos são da rede toda: quem só vê a própria carteira não pode fechar nem repetir os dos outros
             using IDisposable? rede = clienteId.HasValue ? EscopoDadosOpcional.Rede(_escopo, clienteId.Value) : null;
-            IQueryable<Cliente> consulta = _clientes.Consultar().Include(c => c.Empresas).Where(c => c.Ativo);
+            IQueryable<Cliente> consulta = _clientes.Consultar()
+                .Include(c => c.Empresas)
+                .Include(c => c.ClientesFinais)
+                .Where(c => c.Ativo);
             if (clienteId.HasValue)
             {
                 consulta = consulta.Where(c => c.Id == clienteId.Value);

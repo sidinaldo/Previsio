@@ -241,10 +241,13 @@ public class RelatoriosFinanceirosService
         recorte.Pagar = await _contas.ConsultarSomenteLeitura()
             .Where(c => ids.Contains(c.EmpresaId) && c.Vencimento >= inicio && c.Vencimento < fimDoDia)
             .ToListAsync(cancelamento);
-        if (cliente.MostrarFluxoCaixa)
+        Contas.FluxoCaixaDasEmpresas fluxoCaixa = await Contas.FluxoCaixaDasEmpresas.DaRedeAsync(
+            _clientes.ConsultarSomenteLeitura(), clienteId, cancelamento);
+        List<int> comFluxo = fluxoCaixa.Empresas(empresas);
+        if (comFluxo.Count > 0)
         {
             recorte.Receber = await _contasReceber.ConsultarSomenteLeitura()
-                .Where(c => ids.Contains(c.EmpresaId) && c.Vencimento >= inicio && c.Vencimento < fimDoDia)
+                .Where(c => comFluxo.Contains(c.EmpresaId) && c.Vencimento >= inicio && c.Vencimento < fimDoDia)
                 .ToListAsync(cancelamento);
         }
 

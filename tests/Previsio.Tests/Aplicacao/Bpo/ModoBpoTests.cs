@@ -150,6 +150,7 @@ public class ModoBpoTests
             "Clientes.ListarEmpresas", "Clientes.Obter",
             "ContasPagar.Listar", "ContasReceber.Listar", "ContasReceber.ObterFluxoCaixa",
             "Exportacao.ContasPagar", "Exportacao.ContasReceber", "Exportacao.Notas",
+            "MeuWhatsApp.Alterar", "MeuWhatsApp.Obter",
             "Notas.Listar", "Notas.NotasPendentes", "Notas.TotalPendentes",
             "Painel.Resumo", "Painel.Vencimentos",
             "Relatorios.Dre", "Relatorios.Exportar", "Relatorios.ExportarDre", "Relatorios.ExportarRealizadoPrevisto",

@@ -167,21 +167,29 @@ public class ResumoSemanalService
         List<int> redes = await _clientes.Consultar().Where(PeriodoTeste.Processa(agoraUtc)).Select(c => c.Id).ToListAsync(cancelamento);
         List<Cliente> clientes = await _clientes.Consultar()
             .Where(c => redes.Contains(c.Id)
-                && (c.ResumoSemanalAtivo || c.WhatsAppResumoAtivo)
-                && (c.ResumoSemanalDia == diaDaSemana || (diaUtil && c.ResumoSemanalDia == TodoDiaUtil))
-                && c.ResumoSemanalHora <= agoraLocal.Hour)
+                && (c.EhBpo
+                    || ((c.ResumoSemanalAtivo || c.WhatsAppResumoAtivo)
+                        && (c.ResumoSemanalDia == diaDaSemana || (diaUtil && c.ResumoSemanalDia == TodoDiaUtil))
+                        && c.ResumoSemanalHora <= agoraLocal.Hour)))
             .ToListAsync(cancelamento);
 
         foreach (Cliente cliente in clientes)
         {
-            if (JaEnviadoHoje(cliente, agoraLocal))
+            bool naHora = (cliente.ResumoSemanalAtivo || cliente.WhatsAppResumoAtivo)
+                && Chegou(cliente.ResumoSemanalDia, cliente.ResumoSemanalHora, cliente.ResumoSemanalEnviadoEm, agoraLocal);
+            if (cliente.EhBpo)
+            {
+                // Um resumo por cliente final, a equipe na hora do BPO e o cliente na dele
+                await EnviarBpoAsync(cliente, agoraUtc, agoraLocal, naHora, cancelamento);
+            }
+            if (!naHora)
             {
                 continue;
             }
 
             // Montado uma vez, antes de marcar o envio: o e-mail e o WhatsApp mostram o mesmo resumo
             ResumoSemanal? resumo = null;
-            if (cliente.ResumoSemanalAtivo)
+            if (cliente.ResumoSemanalAtivo && !cliente.EhBpo)
             {
                 resumo = await EnviarEmailsAsync(cliente, cancelamento);
             }
@@ -205,12 +213,6 @@ public class ResumoSemanalService
         }
 
         List<Usuario> usuarios = await DestinatariosAsync(cliente.Id, cancelamento);
-        if (cliente.EhBpo)
-        {
-            // Um resumo por cliente final; o da rede toda não é montado
-            await EnviarBpoAsync(cliente, usuarios, cancelamento);
-            return null;
-        }
         if (usuarios.Count > 0)
         {
             resumo = await MontarAsync(cliente, cancelamento);
@@ -276,10 +278,17 @@ public class ResumoSemanalService
     /// Rede BPO: um resumo por cliente final, só com os dados dele, para quem o BPO escolheu.
     /// O das empresas sem cliente final vai só para o BPO. Nenhum resumo junta dois clientes finais.
     /// </summary>
-    private async Task EnviarBpoAsync(Cliente cliente, List<Usuario> usuarios, CancellationToken cancelamento)
+    private async Task EnviarBpoAsync(
+        Cliente cliente, DateTime agoraUtc, DateTime agoraLocal, bool naHoraDoBpo, CancellationToken cancelamento)
     {
+        bool porEmail = cliente.ResumoSemanalAtivo && _email.Configurado;
+        if (naHoraDoBpo && cliente.ResumoSemanalAtivo && !_email.Configurado)
+        {
+            _logger.LogWarning("Smtp não configurado: resumo semanal da rede {ClienteId} não enviado", cliente.Id);
+        }
+        List<Usuario> usuarios = await DestinatariosAsync(cliente.Id, cancelamento);
         int clienteId = cliente.Id;
-        List<ClienteFinal> finais = await _clientes.ConsultarSomenteLeitura()
+        List<ClienteFinal> finais = await _clientes.Consultar()
             .Where(c => c.Id == clienteId)
             .SelectMany(c => c.ClientesFinais)
             .Where(f => f.Ativo)
@@ -287,13 +296,21 @@ public class ResumoSemanalService
             .ToListAsync(cancelamento);
         foreach (ClienteFinal clienteFinal in finais)
         {
-            List<Usuario> destinatarios = Bpo.DestinatariosBpo.Do(clienteFinal, usuarios);
-            if (destinatarios.Count == 0)
+            if (naHoraDoBpo && porEmail)
             {
-                continue;
+                List<Usuario> daEquipe = Bpo.DestinatariosBpo.Do(clienteFinal, usuarios, true, false);
+                if (daEquipe.Count > 0)
+                {
+                    ResumoSemanal resumo = await MontarAsync(cliente, clienteFinal.Id, clienteFinal.Nome, cancelamento);
+                    await EnviarParaAsync(resumo, daEquipe, cancelamento);
+                }
             }
-            ResumoSemanal resumo = await MontarAsync(cliente, clienteFinal.Id, clienteFinal.Nome, cancelamento);
-            await EnviarParaAsync(resumo, destinatarios, cancelamento);
+            await EnviarAoClienteFinalAsync(cliente, clienteFinal, usuarios, porEmail, agoraUtc, agoraLocal, cancelamento);
+        }
+
+        if (!naHoraDoBpo || !porEmail)
+        {
+            return;
         }
 
         List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null && u.VeClienteFinal(null)).ToList();
@@ -304,6 +321,60 @@ public class ResumoSemanalService
             ResumoSemanal resumo = await MontarAsync(cliente, Bpo.FiltroClienteFinal.SemClienteFinal, cliente.Nome, cancelamento);
             await EnviarParaAsync(resumo, doBpo, cancelamento);
         }
+    }
+
+    /// <summary>
+    /// O resumo dos usuários do cliente final, no dia e na hora dele (sem os próprios, os do BPO): por e-mail,
+    /// quando o BPO usa o resumo, e por WhatsApp, quando ligado para ele e só na hora marcada.
+    /// </summary>
+    private async Task EnviarAoClienteFinalAsync(
+        Cliente cliente, ClienteFinal clienteFinal, List<Usuario> usuarios, bool porEmail,
+        DateTime agoraUtc, DateTime agoraLocal, CancellationToken cancelamento)
+    {
+        int dia = clienteFinal.ResumoSemanalDia ?? cliente.ResumoSemanalDia;
+        int hora = clienteFinal.ResumoSemanalHora ?? cliente.ResumoSemanalHora;
+        if (!clienteFinal.AvisaOCliente() || !(cliente.ResumoSemanalAtivo || clienteFinal.WhatsAppResumoAtivo)
+            || !Chegou(dia, hora, clienteFinal.ResumoSemanalEnviadoEm, agoraLocal))
+        {
+            return;
+        }
+
+        List<Usuario> doCliente = usuarios.Where(u => u.ClienteFinalId == clienteFinal.Id).ToList();
+        var porWhatsApp = new List<Usuario>();
+        if (clienteFinal.WhatsAppResumoAtivo && _whatsapp.Configurado && hora == agoraLocal.Hour)
+        {
+            porWhatsApp = await DestinatariosWhatsApp
+                .DoClienteFinal(_usuarios.ConsultarSomenteLeitura(), cliente.Id, clienteFinal.Id)
+                .OrderBy(u => u.Id)
+                .ToListAsync(cancelamento);
+        }
+        if ((porEmail && doCliente.Count > 0) || porWhatsApp.Count > 0)
+        {
+            ResumoSemanal resumo = await MontarAsync(
+                cliente, clienteFinal.Id, clienteFinal.Nome, dia, clienteFinal.ResumoSemanalEnviadoEm, cancelamento);
+            if (porEmail)
+            {
+                await EnviarParaAsync(resumo, doCliente, cancelamento);
+            }
+            foreach (Usuario usuario in porWhatsApp)
+            {
+                try
+                {
+                    string texto = ModeloWhatsAppResumo.Montar(resumo, usuario, UrlFront());
+                    await _envioWhatsApp.EnviarAsync(
+                        cliente.Id, usuario, TipoEnvioWhatsApp.ResumoSemanal, agoraLocal.Date, texto, cancelamento);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception erro)
+                {
+                    _logger.LogError(erro, "Falha no resumo por WhatsApp do cliente final {ClienteFinalId}", clienteFinal.Id);
+                }
+            }
+        }
+        clienteFinal.ResumoSemanalEnviadoEm = agoraUtc;
     }
 
     private async Task EnviarParaAsync(ResumoSemanal resumo, List<Usuario> usuarios, CancellationToken cancelamento)
@@ -338,7 +409,14 @@ public class ResumoSemanalService
     /// Como acima, só das empresas de um cliente final do BPO (0 = as sem cliente final):
     /// vencimentos, notas e avisos só dessas empresas. "nome" vai no lugar do nome da rede.
     /// </summary>
-    public async Task<ResumoSemanal> MontarAsync(Cliente cliente, int? clienteFinalId, string? nome, CancellationToken cancelamento)
+    public Task<ResumoSemanal> MontarAsync(Cliente cliente, int? clienteFinalId, string? nome, CancellationToken cancelamento)
+    {
+        return MontarAsync(cliente, clienteFinalId, nome, cliente.ResumoSemanalDia, cliente.ResumoSemanalEnviadoEm, cancelamento);
+    }
+
+    // "diaDoEnvio" e "enviadoEm": a agenda de quem recebe, que define desde quando contar as notas
+    private async Task<ResumoSemanal> MontarAsync(
+        Cliente cliente, int? clienteFinalId, string? nome, int diaDoEnvio, DateTime? enviadoEm, CancellationToken cancelamento)
     {
         DateTime agoraUtc = _relogio.GetUtcNow().UtcDateTime;
         DateTime hoje = TimeZoneInfo.ConvertTimeFromUtc(agoraUtc, RelogioBrasil.Fuso).Date;
@@ -395,8 +473,8 @@ public class ResumoSemanalService
         }
 
         // Notas desde o último resumo: o diário mostra o que chegou de um envio para o outro, sem repetir
-        resumo.Diario = cliente.ResumoSemanalDia == TodoDiaUtil;
-        DateTime notasDesdeUtc = InicioDasNotas(cliente, agoraUtc);
+        resumo.Diario = diaDoEnvio == TodoDiaUtil;
+        DateTime notasDesdeUtc = InicioDasNotas(diaDoEnvio, enviadoEm, agoraUtc);
         resumo.NotasDesde = TimeZoneInfo.ConvertTimeFromUtc(notasDesdeUtc, RelogioBrasil.Fuso);
         IQueryable<NotaFiscal> consultaNotas = _notas.ConsultarSomenteLeitura()
             .Where(n => n.ClienteId == cliente.Id && n.RecebidaEm >= notasDesdeUtc && n.RecebidaEm < agoraUtc);
@@ -427,31 +505,39 @@ public class ResumoSemanalService
     /// Início do trecho de notas: o último envio, se foi nos últimos 7 dias; sem envio recente,
     /// 1 dia para o resumo diário e 7 para o semanal.
     /// </summary>
-    public static DateTime InicioDasNotas(Cliente cliente, DateTime agoraUtc)
+    public static DateTime InicioDasNotas(int dia, DateTime? enviadoEm, DateTime agoraUtc)
     {
         DateTime limite = agoraUtc.AddDays(-7);
-        if (cliente.ResumoSemanalEnviadoEm.HasValue)
+        if (enviadoEm.HasValue)
         {
-            DateTime enviado = DateTime.SpecifyKind(cliente.ResumoSemanalEnviadoEm.Value, DateTimeKind.Utc);
+            DateTime enviado = DateTime.SpecifyKind(enviadoEm.Value, DateTimeKind.Utc);
             if (enviado > limite && enviado < agoraUtc)
             {
                 return enviado;
             }
         }
-        if (cliente.ResumoSemanalDia == TodoDiaUtil)
+        if (dia == TodoDiaUtil)
         {
             return agoraUtc.AddDays(-1);
         }
         return limite;
     }
 
-    private static bool JaEnviadoHoje(Cliente cliente, DateTime agoraLocal)
+    // Hoje é o dia, a hora já passou e ainda não foi enviado hoje
+    private static bool Chegou(int dia, int hora, DateTime? enviadoEm, DateTime agoraLocal)
     {
-        if (!cliente.ResumoSemanalEnviadoEm.HasValue)
+        bool diaUtil = agoraLocal.DayOfWeek != DayOfWeek.Saturday && agoraLocal.DayOfWeek != DayOfWeek.Sunday;
+        bool noDia = dia == (int)agoraLocal.DayOfWeek || (diaUtil && dia == TodoDiaUtil);
+        return noDia && hora <= agoraLocal.Hour && !JaEnviadoHoje(enviadoEm, agoraLocal);
+    }
+
+    private static bool JaEnviadoHoje(DateTime? enviadoEm, DateTime agoraLocal)
+    {
+        if (!enviadoEm.HasValue)
         {
             return false;
         }
-        DateTime enviadoUtc = DateTime.SpecifyKind(cliente.ResumoSemanalEnviadoEm.Value, DateTimeKind.Utc);
+        DateTime enviadoUtc = DateTime.SpecifyKind(enviadoEm.Value, DateTimeKind.Utc);
         DateTime enviadoLocal = TimeZoneInfo.ConvertTimeFromUtc(enviadoUtc, RelogioBrasil.Fuso);
         return enviadoLocal.Date == agoraLocal.Date;
     }

@@ -57,6 +57,11 @@ export const PAGES_ROUTES: Routes = [
         loadComponent: () => import('./configuracoes/configuracoes.component').then(m => m.ConfiguracoesComponent)
       },
       {
+        // Do usuário de cliente final, que não abre Configurações
+        path: 'meu-whatsapp',
+        loadComponent: () => import('./meu-whatsapp/meu-whatsapp-pagina.component').then(m => m.MeuWhatsAppPaginaComponent)
+      },
+      {
         path: 'empresas/:id',
         canActivate: [foraDaConsulta],
         loadComponent: () => import('./empresa-detalhe/empresa-detalhe.component').then(m => m.EmpresaDetalheComponent)

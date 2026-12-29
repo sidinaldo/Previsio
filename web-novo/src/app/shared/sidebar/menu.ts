@@ -15,6 +15,8 @@ export interface ItemMenu {
   contaPendentes?: boolean;
   // Tela de consulta: a única que o usuário de cliente final de BPO vê
   consulta?: boolean;
+  // Só para o usuário de cliente final de BPO (os demais têm a mesma opção em Configurações)
+  somenteConsulta?: boolean;
 }
 
 export interface GrupoMenu {
@@ -45,7 +47,8 @@ export const MENU: GrupoMenu[] = [
       { path: '/pages/empresas', title: 'Empresas', icone: 'store' },
       { path: '/pages/usuarios', title: 'Usuários', icone: 'manage_accounts', somenteGestao: true },
       { path: '/pages/meu-plano', title: 'Meu plano', tituloAdmin: 'Plano da rede', icone: 'receipt', somenteGestao: true },
-      { path: '/pages/configuracoes', title: 'Configurações', icone: 'tune' }
+      { path: '/pages/configuracoes', title: 'Configurações', icone: 'tune' },
+      { path: '/pages/meu-whatsapp', title: 'Avisos no WhatsApp', icone: 'chat', consulta: true, somenteConsulta: true }
     ]
   },
   {
@@ -92,6 +95,8 @@ export function gruposVisiveis(
     }
     if (somenteConsulta) {
       itens = itens.filter(item => item.consulta === true);
+    } else {
+      itens = itens.filter(item => item.somenteConsulta !== true);
     }
     if (itens.length > 0) {
       visiveis.push({ titulo: grupo.titulo, itens: itens });

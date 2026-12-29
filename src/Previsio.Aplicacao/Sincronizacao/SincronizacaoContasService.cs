@@ -261,13 +261,10 @@ public class SincronizacaoContasService
                 empresa.Nome, contatosBuscados);
         }
 
-        // Contas a receber (fluxo de caixa), quando a rede usa
-        int empresaRede = empresa.ClienteId;
-        bool fluxoCaixa = await _clientes.ConsultarSomenteLeitura()
-            .Where(c => c.Id == empresaRede)
-            .Select(c => c.MostrarFluxoCaixa)
-            .FirstOrDefaultAsync(cancelamento);
-        if (fluxoCaixa)
+        // Contas a receber (fluxo de caixa), quando a rede (ou o cliente final do BPO) usa
+        Contas.FluxoCaixaDasEmpresas fluxoCaixa = await Contas.FluxoCaixaDasEmpresas.DaRedeAsync(
+            _clientes.ConsultarSomenteLeitura(), empresa.ClienteId, cancelamento);
+        if (fluxoCaixa.Ligado(empresa.ClienteFinalId))
         {
             int? receber = await _receber.SincronizarAsync(empresa, conta, token, vencimentoInicial, vencimentoFinal,
                 _opcoes.DiasRenovarFornecedorValidos(), agora, cancelamento);

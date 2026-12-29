@@ -24,6 +24,7 @@ Bling ──→ Sincronização (30 min) ──→ Painel, relatórios e avisos
 | Relatórios | Dossiê financeiro (projeção de caixa 30/60/90 dias, saúde dos lançamentos, comparativo e ranking), DRE gerencial e realizado × previsto; PDF (impressão) e Excel |
 | Avisos | Sininho; e-mail diário do que vence hoje e amanhã e das vencidas; resumo semanal por e-mail; alerta e resumo também por WhatsApp quando a Evolution API está configurada (`WhatsApp:*`) e o usuário cadastrou e autorizou o número |
 | Modo BPO | Uma rede BPO cadastra clientes finais, liga cada CNPJ a um deles e cria usuários do cliente final, que só consultam as próprias empresas |
+| Alertas por cliente final (BPO) | Em Configurações, o botão de ajustes de cada cliente final liga o WhatsApp de vencimentos e de resumo para ele (começa desligado) e troca hora, antecedência, dia do resumo e fluxo de caixa; vazio = o do BPO. Só recebe o usuário do cliente final que autorizou o próprio número (tela "Avisos no WhatsApp"), só com os dados dele, e respeita "Para quem vão os alertas". A equipe segue o horário do BPO |
 | Carteira por operador | Em Usuários, o gestor escolhe quem da equipe do BPO vê todos os clientes finais (padrão) ou só os da carteira. O recorte é no banco (filtro global) e vale para telas, planilhas, alertas, avisos e resumo; cliente final fora de todas as carteiras aparece como "Sem operador" em Configurações |
 | Contrato e cobrança | Teste grátis de 15 dias; planos com limite de CNPJs, usuários e clientes finais; assinatura e faturas pelo Asaas (desligada sem as chaves `Asaas:*`) |
 
@@ -390,7 +391,7 @@ os usuários da própria rede; "consulta" = também para o usuário de cliente f
 | POST | `/api/auth/redefinir-senha` | Nova senha pelo token do link (sem login) |
 | GET | `/api/auth/eu` | Dados do usuário logado |
 | POST | `/api/auth/trocar-senha` | Trocar a própria senha (devolve um token novo) |
-| GET/PUT | `/api/auth/whatsapp` | Número de WhatsApp do próprio usuário e o consentimento para receber alertas |
+| GET/PUT | `/api/auth/whatsapp` | Número de WhatsApp do próprio usuário e o consentimento para receber alertas (consulta) |
 
 **Clientes (redes), empresas e usuários**
 
@@ -418,6 +419,7 @@ os usuários da própria rede; "consulta" = também para o usuário de cliente f
 |---|---|---|
 | GET/POST | `/api/clientes/{id}/clientes-finais` | Listar / cadastrar clientes finais (cadastro: admin e gestor) |
 | PUT | `/api/clientes/{id}/clientes-finais/{clienteFinalId}` | Nome, destino dos alertas, ativar/desativar |
+| GET/PUT | `/api/clientes/{id}/clientes-finais/{clienteFinalId}/alertas` | WhatsApp, horários, antecedência e fluxo de caixa do cliente final; nulo = o do BPO (admin e gestor) |
 | PUT | `/api/empresas/{id}/cliente-final` | Liga o CNPJ a um cliente final (ou tira) |
 | GET | `/api/clientes/{id}/bpo/uso` | Clientes finais e CNPJs ativos |
 
@@ -429,7 +431,7 @@ os usuários da própria rede; "consulta" = também para o usuário de cliente f
 | GET | `/api/empresas/{id}/vencimentos?dias=30` | Vencimentos por dia de uma empresa |
 | GET | `/api/clientes/{id}/contas-pagar` | Contas a pagar sincronizadas, com filtros (consulta) |
 | GET | `/api/clientes/{id}/contas-receber` | Contas a receber sincronizadas, com filtros (consulta) |
-| GET/PUT | `/api/clientes/{id}/fluxo-caixa` | Liga ou desliga o fluxo de caixa (contas a receber) da rede (leitura também na consulta) |
+| GET/PUT | `/api/clientes/{id}/fluxo-caixa` | Liga ou desliga o fluxo de caixa (contas a receber) da rede; no BPO, cada cliente final pode ter a própria escolha (leitura também na consulta) |
 | POST/GET | `/api/clientes/{id}/sincronizacao` | "Sincronizar com o Bling" só da rede (`409` se sincronizou há menos de 2 minutos) / situação |
 | GET | `/api/clientes/{id}/notas` | Todas as notas lidas, com as parcelas (`?empresaId=&situacao=&de=&ate=&pagina=&tamanho=`; `situacao` aceita o nome da situação ou `Pendentes`; 25 por página por padrão, até 100) (consulta) |
 | GET | `/api/clientes/{id}/notas/pendentes` | Notas fora do Bling (consulta) |

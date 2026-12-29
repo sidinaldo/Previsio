@@ -17,9 +17,11 @@ public class ClientesFinaisController : PrevisioControllerBase
 {
     private readonly ClientesFinaisService _clientesFinais;
     private readonly AcessoEmpresaService _acesso;
+    private readonly AlertasClienteFinalService _alertas;
 
-    public ClientesFinaisController(ClientesFinaisService clientesFinais, AcessoEmpresaService acesso)
+    public ClientesFinaisController(ClientesFinaisService clientesFinais, AcessoEmpresaService acesso, AlertasClienteFinalService alertas)
     {
+        _alertas = alertas;
         _clientesFinais = clientesFinais;
         _acesso = acesso;
     }
@@ -59,6 +61,30 @@ public class ClientesFinaisController : PrevisioControllerBase
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
         return Responder(await _clientesFinais.AlterarAsync(clienteId, clienteFinalId, dados, cancelamento));
+    }
+
+    /// <summary>WhatsApp, horários e fluxo de caixa do cliente final; o que vem nulo segue o BPO.</summary>
+    [HttpGet("api/clientes/{clienteId:int}/clientes-finais/{clienteFinalId:int}/alertas")]
+    [Authorize(Roles = Perfis.GestaoUsuarios)]
+    public async Task<ActionResult<AlertasClienteFinalDto>> ObterAlertas(int clienteId, int clienteFinalId, CancellationToken cancelamento)
+    {
+        if (!User.PodeAcessarCliente(clienteId))
+        {
+            return NotFound(ClientesService.MensagemNaoEncontrado);
+        }
+        return Responder(await _alertas.ObterAsync(clienteId, clienteFinalId, cancelamento));
+    }
+
+    [HttpPut("api/clientes/{clienteId:int}/clientes-finais/{clienteFinalId:int}/alertas")]
+    [Authorize(Roles = Perfis.GestaoUsuarios)]
+    public async Task<ActionResult<AlertasClienteFinalDto>> AlterarAlertas(
+        int clienteId, int clienteFinalId, AlteracaoAlertasClienteFinalDto dados, CancellationToken cancelamento)
+    {
+        if (!User.PodeAcessarCliente(clienteId))
+        {
+            return NotFound(ClientesService.MensagemNaoEncontrado);
+        }
+        return Responder(await _alertas.AlterarAsync(clienteId, clienteFinalId, dados, cancelamento));
     }
 
     /// <summary>Clientes finais e CNPJs ativos do BPO (base do plano; a cobrança vem depois).</summary>

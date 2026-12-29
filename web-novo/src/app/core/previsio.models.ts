@@ -1263,6 +1263,34 @@ export interface AlteracaoClienteFinal {
   ativo?: boolean;
 }
 
+/** O que vai ao próprio cliente final e quando; nulo = o do BPO. */
+export interface AlteracaoAlertasClienteFinal {
+  whatsAppAlertaAtivo: boolean;
+  whatsAppResumoAtivo: boolean;
+  alertaHora: number | null;
+  whatsAppAntecedenciaDias: number | null;
+  /** 0 (domingo) a 6, ou 7 = todo dia útil. */
+  resumoDia: number | null;
+  resumoHora: number | null;
+  mostrarFluxoCaixa: boolean | null;
+}
+
+/** A configuração do cliente final e o que vale hoje no BPO. */
+export interface AlertasClienteFinal extends AlteracaoAlertasClienteFinal {
+  clienteFinalId: number;
+  destinoAlertas: DestinoAlertasBpo;
+  bpoAlertaHora: number;
+  bpoWhatsAppAntecedenciaDias: number;
+  bpoResumoDia: number;
+  bpoResumoHora: number;
+  bpoMostrarFluxoCaixa: boolean;
+  bpoEmailAlertaAtivo: boolean;
+  bpoEmailResumoAtivo: boolean;
+  whatsAppDisponivel: boolean;
+  /** Usuários do cliente final que autorizaram o próprio número. */
+  whatsAppDestinatarios: number;
+}
+
 /** Base da cobrança do BPO. */
 export interface UsoBpo {
   clientesFinaisAtivos: number;

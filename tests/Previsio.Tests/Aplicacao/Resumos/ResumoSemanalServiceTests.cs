@@ -352,14 +352,14 @@ public class ResumoSemanalServiceTests
     {
         DateTime agora = new DateTime(2026, 11, 16, 13, 0, 0, DateTimeKind.Utc);
         var semanal = new Cliente();
-        Assert.Equal(agora.AddDays(-7), ResumoSemanalService.InicioDasNotas(semanal, agora));
+        Assert.Equal(agora.AddDays(-7), ResumoSemanalService.InicioDasNotas(semanal.ResumoSemanalDia, semanal.ResumoSemanalEnviadoEm, agora));
 
         var diario = new Cliente();
         diario.ResumoSemanalDia = ResumoSemanalService.TodoDiaUtil;
-        Assert.Equal(agora.AddDays(-1), ResumoSemanalService.InicioDasNotas(diario, agora));
+        Assert.Equal(agora.AddDays(-1), ResumoSemanalService.InicioDasNotas(diario.ResumoSemanalDia, diario.ResumoSemanalEnviadoEm, agora));
 
         // Resumo desligado por um mês: não traz o mês inteiro
         diario.ResumoSemanalEnviadoEm = agora.AddDays(-30);
-        Assert.Equal(agora.AddDays(-1), ResumoSemanalService.InicioDasNotas(diario, agora));
+        Assert.Equal(agora.AddDays(-1), ResumoSemanalService.InicioDasNotas(diario.ResumoSemanalDia, diario.ResumoSemanalEnviadoEm, agora));
     }
 }

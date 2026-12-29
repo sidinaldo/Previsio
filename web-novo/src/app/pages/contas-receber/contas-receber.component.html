@@ -28,8 +28,10 @@
 
     @if (carregada() && !fluxoCaixaAtivo()) {
       <div class="alert alert-warning" role="status">
-        <span>O fluxo de caixa está desligado para esta rede: as contas a receber não são atualizadas do {{ erp() }}.
-          Ligue em <a routerLink="/pages/empresas">Empresas</a>, no card Fluxo de caixa.</span>
+        <span>O fluxo de caixa está desligado: as contas a receber não são atualizadas do {{ erp() }}.
+          @if (podeLigarFluxo()) {
+            Ligue em <a routerLink="/pages/configuracoes">Configurações</a>.
+          }</span>
       </div>
     }
 

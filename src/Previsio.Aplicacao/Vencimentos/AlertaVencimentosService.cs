@@ -178,26 +178,21 @@ public class AlertaVencimentosService
 
         List<int> redes = await _clientes.Consultar().Where(PeriodoTeste.Processa(agoraUtc)).Select(c => c.Id).ToListAsync(cancelamento);
         List<Cliente> clientes = await _clientes.Consultar()
-            .Where(c => redes.Contains(c.Id) && c.AlertaVencimentosAtivo && c.AlertaVencimentosHora <= agoraLocal.Hour)
+            .Where(c => redes.Contains(c.Id) && c.AlertaVencimentosAtivo && (c.EhBpo || c.AlertaVencimentosHora <= agoraLocal.Hour))
             .ToListAsync(cancelamento);
 
         foreach (Cliente cliente in clientes)
         {
-            if (cliente.AlertaVencimentosEnviadoEm.HasValue)
-            {
-                DateTime enviado = TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(cliente.AlertaVencimentosEnviadoEm.Value, DateTimeKind.Utc), RelogioBrasil.Fuso);
-                if (enviado.Date == hoje)
-                {
-                    continue;
-                }
-            }
-
+            bool naHora = cliente.AlertaVencimentosHora <= agoraLocal.Hour && !EnviadoEm(cliente.AlertaVencimentosEnviadoEm, hoje);
             if (cliente.EhBpo)
             {
-                await EnviarBpoAsync(cliente, hoje, cancelamento);
+                await EnviarBpoAsync(cliente, agoraUtc, agoraLocal, naHora, cancelamento);
             }
-            else
+            if (!naHora)
+            {
+                continue;
+            }
+            if (!cliente.EhBpo)
             {
                 MensagemEmail? modelo = await MontarAsync(cliente, hoje, cancelamento);
                 if (modelo != null && _email.Configurado)
@@ -216,21 +211,20 @@ public class AlertaVencimentosService
     /// <summary>
     /// Rede BPO: um e-mail por cliente final, só com as contas dele, para quem o BPO escolheu
     /// (usuários do BPO, do cliente final ou os dois). As empresas sem cliente final vão só para o BPO.
-    /// Nenhum e-mail junta dois clientes finais.
+    /// Nenhum e-mail junta dois clientes finais. A equipe recebe na hora do BPO; o cliente final, na dele
+    /// (sem uma própria, a do BPO).
     /// </summary>
-    private async Task EnviarBpoAsync(Cliente cliente, DateTime hoje, CancellationToken cancelamento)
+    private async Task EnviarBpoAsync(
+        Cliente cliente, DateTime agoraUtc, DateTime agoraLocal, bool naHoraDoBpo, CancellationToken cancelamento)
     {
-        if (!_email.Configurado)
-        {
-            return;
-        }
+        DateTime hoje = agoraLocal.Date;
         List<Usuario> usuarios = await _usuarios.ConsultarSomenteLeitura()
             .Include(u => u.Carteira)
             .Where(u => u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteId == cliente.Id)
             .ToListAsync(cancelamento);
         List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null && u.VeClienteFinal(null)).ToList();
         int clienteId = cliente.Id;
-        List<ClienteFinal> finais = await _clientes.ConsultarSomenteLeitura()
+        List<ClienteFinal> finais = await _clientes.Consultar()
             .Where(c => c.Id == clienteId)
             .SelectMany(c => c.ClientesFinais)
             .Where(f => f.Ativo)
@@ -239,12 +233,28 @@ public class AlertaVencimentosService
 
         foreach (ClienteFinal clienteFinal in finais)
         {
-            MensagemEmail? modelo = await MontarAsync(cliente, hoje, clienteFinal.Id, clienteFinal.Nome, cancelamento);
-            if (modelo == null)
+            int horaDoCliente = clienteFinal.AlertaVencimentosHora ?? cliente.AlertaVencimentosHora;
+            bool naHoraDoCliente = clienteFinal.AvisaOCliente() && horaDoCliente <= agoraLocal.Hour
+                && !EnviadoEm(clienteFinal.AlertaVencimentosEnviadoEm, hoje);
+            if (naHoraDoCliente)
+            {
+                clienteFinal.AlertaVencimentosEnviadoEm = agoraUtc;
+            }
+            List<Usuario> destinatarios = Bpo.DestinatariosBpo.Do(clienteFinal, usuarios, naHoraDoBpo, naHoraDoCliente);
+            if (destinatarios.Count == 0 || !_email.Configurado)
             {
                 continue;
             }
-            await EnviarParaAsync(modelo, Bpo.DestinatariosBpo.Do(clienteFinal, usuarios), cancelamento);
+            MensagemEmail? modelo = await MontarAsync(cliente, hoje, clienteFinal.Id, clienteFinal.Nome, cancelamento);
+            if (modelo != null)
+            {
+                await EnviarParaAsync(modelo, destinatarios, cancelamento);
+            }
+        }
+
+        if (!naHoraDoBpo || !_email.Configurado)
+        {
+            return;
         }
 
         MensagemEmail? semClienteFinal = await MontarAsync(
@@ -253,6 +263,17 @@ public class AlertaVencimentosService
         {
             await EnviarParaAsync(semClienteFinal, doBpo, cancelamento);
         }
+    }
+
+    // O último envio foi hoje (no horário de Brasília)?
+    private static bool EnviadoEm(DateTime? enviadoUtc, DateTime hoje)
+    {
+        if (!enviadoUtc.HasValue)
+        {
+            return false;
+        }
+        DateTime enviado = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(enviadoUtc.Value, DateTimeKind.Utc), RelogioBrasil.Fuso);
+        return enviado.Date == hoje;
     }
 
     private async Task EnviarParaAsync(MensagemEmail modelo, List<Usuario> usuarios, CancellationToken cancelamento)

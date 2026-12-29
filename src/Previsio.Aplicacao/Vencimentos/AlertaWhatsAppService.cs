@@ -139,6 +139,53 @@ public class AlertaWhatsAppService
                 _logger.LogError(erro, "Falha no alerta de vencimentos por WhatsApp da rede {ClienteId}", cliente.Id);
             }
         }
+
+        // Clientes finais dos BPOs: cada um com os próprios dados, na hora dele (sem uma própria, a do BPO)
+        List<ClienteFinal> finais = await _clientes.ConsultarSomenteLeitura()
+            .Where(c => redes.Contains(c.Id) && c.EhBpo)
+            .SelectMany(c => c.ClientesFinais)
+            .Include(f => f.Cliente)
+            .Where(f => f.Ativo && f.WhatsAppAlertaAtivo
+                && (f.DestinoAlertas == DestinoAlertasBpo.ClienteFinal || f.DestinoAlertas == DestinoAlertasBpo.Ambos)
+                && (f.AlertaVencimentosHora ?? f.Cliente!.AlertaVencimentosHora) == agoraLocal.Hour)
+            .OrderBy(f => f.Id)
+            .ToListAsync(cancelamento);
+        foreach (ClienteFinal clienteFinal in finais)
+        {
+            try
+            {
+                await EnviarAoClienteFinalAsync(clienteFinal, hoje, cancelamento);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception erro)
+            {
+                _logger.LogError(erro, "Falha no alerta de vencimentos por WhatsApp do cliente final {ClienteFinalId}", clienteFinal.Id);
+            }
+        }
+    }
+
+    private async Task EnviarAoClienteFinalAsync(ClienteFinal clienteFinal, DateTime hoje, CancellationToken cancelamento)
+    {
+        List<Usuario> destinatarios = await DestinatariosWhatsApp
+            .DoClienteFinal(_usuarios.ConsultarSomenteLeitura(), clienteFinal.ClienteId, clienteFinal.Id)
+            .OrderBy(u => u.Id)
+            .ToListAsync(cancelamento);
+        if (destinatarios.Count == 0)
+        {
+            return;
+        }
+        string? texto = await MontarTextoAsync(clienteFinal.Cliente!, hoje, clienteFinal, cancelamento);
+        if (texto == null)
+        {
+            return;
+        }
+        foreach (Usuario usuario in destinatarios)
+        {
+            await _envio.EnviarAsync(clienteFinal.ClienteId, usuario, TipoEnvioWhatsApp.Vencimentos, hoje, texto, cancelamento);
+        }
     }
 
     /// <summary>
@@ -196,15 +243,25 @@ public class AlertaWhatsAppService
     /// <summary>
     /// O texto do dia (com "{nome}" no lugar do nome); nulo quando não há nada a avisar.
     /// </summary>
-    public async Task<string?> MontarTextoAsync(Cliente cliente, DateTime hoje, CancellationToken cancelamento)
+    public Task<string?> MontarTextoAsync(Cliente cliente, DateTime hoje, CancellationToken cancelamento)
     {
-        var empresas = await _empresas.ConsultarSomenteLeitura()
-            .Where(e => e.ClienteId == cliente.Id && e.Ativo)
+        return MontarTextoAsync(cliente, hoje, null, cancelamento);
+    }
+
+    /// <summary>Como acima, só com as empresas do cliente final, com o nome e a antecedência dele.</summary>
+    public async Task<string?> MontarTextoAsync(Cliente cliente, DateTime hoje, ClienteFinal? clienteFinal, CancellationToken cancelamento)
+    {
+        int? clienteFinalId = clienteFinal?.Id;
+        string nome = clienteFinal?.Nome ?? cliente.Nome;
+        int antecedencia = clienteFinal?.WhatsAppAntecedenciaDias ?? cliente.WhatsAppAntecedenciaDias;
+        IQueryable<Empresa> consultaEmpresas = _empresas.ConsultarSomenteLeitura()
+            .Where(e => e.ClienteId == cliente.Id && e.Ativo);
+        var empresas = await Bpo.FiltroClienteFinal.Empresas(consultaEmpresas, clienteFinalId)
             .Select(e => new { e.Id, e.Nome })
             .ToListAsync(cancelamento);
         List<int> ids = empresas.Select(e => e.Id).ToList();
 
-        List<int> dias = AntecedenciaWhatsApp.DiasAvisados(cliente.WhatsAppAntecedenciaDias);
+        List<int> dias = AntecedenciaWhatsApp.DiasAvisados(antecedencia);
         DateTime ultimoDia = hoje.AddDays(dias.Max());
         List<ContaPagarSincronizada> proximas = await ContasEmAberto.Das(_contasPagar.ConsultarSomenteLeitura(), ids)
             .Where(c => c.Vencimento >= hoje && c.Vencimento <= ultimoDia)
@@ -232,20 +289,20 @@ public class AlertaWhatsAppService
         int maximo = _opcoes.MaximoContasPorBlocoValido();
 
         var texto = new StringBuilder();
-        texto.Append("*Previsio* · Vencimentos · " + cliente.Nome + " · " + hoje.ToString("dd/MM/yyyy", Brasil) + "\n\n");
+        texto.Append("*Previsio* · Vencimentos · " + nome + " · " + hoje.ToString("dd/MM/yyyy", Brasil) + "\n\n");
         texto.Append("Olá, {nome}.\n");
         foreach (var dia in porDia)
         {
             Bloco(texto, TituloDoDia(dia.Dias, hoje), dia.Contas, nomes, formas,
-                AlertaVencimentosService.LinkDoDia(urlFront, hoje.AddDays(dia.Dias)), maximo);
+                Bpo.DestinatariosBpo.ComClienteFinal(AlertaVencimentosService.LinkDoDia(urlFront, hoje.AddDays(dia.Dias)), clienteFinalId), maximo);
         }
         if (vencidas.Count > 0)
         {
             texto.Append("\n⚠️ *Atenção:* " + Quantidade(vencidas.Count, "conta vencida", "contas vencidas") + " em aberto no Bling, somando "
                 + ModeloEmailResumo.Dinheiro(vencidas.Sum(c => c.Valor)) + ". Pague ou dê baixa no Bling.\n");
-            texto.Append("Ver as vencidas: " + AlertaVencimentosService.LinkVencidas(urlFront) + "\n");
+            texto.Append("Ver as vencidas: " + Bpo.DestinatariosBpo.ComClienteFinal(AlertaVencimentosService.LinkVencidas(urlFront), clienteFinalId) + "\n");
         }
-        texto.Append("\nAbrir o painel: " + urlFront + "/pages/painel");
+        texto.Append("\nAbrir o painel: " + Bpo.DestinatariosBpo.ComClienteFinal(urlFront + "/pages/painel", clienteFinalId));
         return texto.ToString();
     }
 

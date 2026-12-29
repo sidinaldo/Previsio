@@ -80,6 +80,7 @@ public class SaudeService
         saude.CaixaPrevisio = await CaixaPrevisioAsync(caixa, cancelamento);
 
         List<Cliente> clientes = await _clientes.ConsultarSomenteLeitura()
+            .Include(c => c.ClientesFinais)
             .Include(c => c.Empresas)
             .Where(c => c.Ativo)
             .OrderBy(c => c.Nome)

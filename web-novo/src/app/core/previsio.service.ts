@@ -53,6 +53,8 @@ import {
   TratamentoEmailIgnorado,
   Usuario,
   VencimentoDia,
+  AlertasClienteFinal,
+  AlteracaoAlertasClienteFinal,
   AlteracaoClienteFinal,
   ClienteFinal,
   NovoClienteFinal,
@@ -532,6 +534,14 @@ export class PrevisioService {
 
   alterarClienteFinal(clienteFinalId: number, dados: AlteracaoClienteFinal): Observable<ClienteFinal> {
     return this.doCliente(url => this.http.put<ClienteFinal>(`${url}/clientes-finais/${clienteFinalId}`, dados));
+  }
+
+  obterAlertasClienteFinal(clienteFinalId: number): Observable<AlertasClienteFinal> {
+    return this.doCliente(url => this.http.get<AlertasClienteFinal>(`${url}/clientes-finais/${clienteFinalId}/alertas`));
+  }
+
+  alterarAlertasClienteFinal(clienteFinalId: number, dados: AlteracaoAlertasClienteFinal): Observable<AlertasClienteFinal> {
+    return this.doCliente(url => this.http.put<AlertasClienteFinal>(`${url}/clientes-finais/${clienteFinalId}/alertas`, dados));
   }
 
   obterUsoBpo(): Observable<UsoBpo> {

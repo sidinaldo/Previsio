@@ -421,6 +421,12 @@ namespace Previsio.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AlertaVencimentosEnviadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AlertaVencimentosHora")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("Ativo")
                         .HasColumnType("boolean");
 
@@ -441,10 +447,31 @@ namespace Previsio.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool?>("MostrarFluxoCaixa")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("ResumoSemanalDia")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResumoSemanalEnviadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ResumoSemanalHora")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("WhatsAppAlertaAtivo")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("WhatsAppAntecedenciaDias")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("WhatsAppResumoAtivo")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

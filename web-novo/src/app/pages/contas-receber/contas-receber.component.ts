@@ -16,6 +16,7 @@ import { ExportarComponent } from '../../shared/exportar/exportar.component';
 import { PaginacaoComponent } from '../../shared/paginacao/paginacao.component';
 import { SincronizarBlingComponent } from '../../shared/sincronizar-bling/sincronizar-bling.component';
 import { ErpService } from '../../core/erp.service';
+import { SessaoService } from '../../core/sessao.service';
 import { BpoService, empresasDoClienteFinal } from '../../core/bpo.service';
 import { SeletorClienteFinalComponent } from '../../shared/seletor-cliente-final/seletor-cliente-final.component';
 
@@ -46,6 +47,9 @@ export class ContasReceberComponent {
   protected readonly erp = inject(ErpService).nome;
 
   private readonly previsio = inject(PrevisioService);
+  private readonly sessao = inject(SessaoService);
+  // Quem só consulta (cliente final de BPO) não abre Configurações
+  protected readonly podeLigarFluxo = computed(() => !this.sessao.somenteConsulta());
   protected readonly bpo = inject(BpoService);
 
   readonly situacoes: Opcao[] = [
