@@ -8,6 +8,8 @@ export interface Plano {
   limiteCnpjs: number | null;
   limiteUsuarios: number | null;
   limiteClientesFinais: number | null;
+  /** Usuários dos clientes finais do BPO, à parte de limiteUsuarios. */
+  limiteAcessosClientesFinais: number | null;
   ativo: boolean;
   /** Quantas redes usam o plano. */
   redes: number;
@@ -20,6 +22,8 @@ export interface DadosPlano {
   limiteCnpjs: number | null;
   limiteUsuarios: number | null;
   limiteClientesFinais: number | null;
+  /** Usuários dos clientes finais do BPO, à parte de limiteUsuarios. */
+  limiteAcessosClientesFinais: number | null;
   ativo: boolean;
 }
 

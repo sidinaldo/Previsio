@@ -102,6 +102,7 @@ public class PlanosService
         dto.LimiteCnpjs = plano.LimiteCnpjs;
         dto.LimiteUsuarios = plano.LimiteUsuarios;
         dto.LimiteClientesFinais = plano.LimiteClientesFinais;
+        dto.LimiteAcessosClientesFinais = plano.LimiteAcessosClientesFinais;
         dto.Ativo = plano.Ativo;
         return dto;
     }
@@ -113,6 +114,7 @@ public class PlanosService
         plano.LimiteCnpjs = dados.LimiteCnpjs;
         plano.LimiteUsuarios = dados.LimiteUsuarios;
         plano.LimiteClientesFinais = dados.LimiteClientesFinais;
+        plano.LimiteAcessosClientesFinais = dados.LimiteAcessosClientesFinais;
         plano.Ativo = dados.Ativo;
     }
 
@@ -127,7 +129,8 @@ public class PlanosService
         {
             return Resultado.Invalido("O preço mensal não pode ser negativo.");
         }
-        if (LimiteInvalido(dados.LimiteCnpjs) || LimiteInvalido(dados.LimiteUsuarios) || LimiteInvalido(dados.LimiteClientesFinais))
+        if (LimiteInvalido(dados.LimiteCnpjs) || LimiteInvalido(dados.LimiteUsuarios) || LimiteInvalido(dados.LimiteClientesFinais)
+            || LimiteInvalido(dados.LimiteAcessosClientesFinais))
         {
             return Resultado.Invalido("Os limites vão de 1 a 10.000, ou vazios para sem limite.");
         }

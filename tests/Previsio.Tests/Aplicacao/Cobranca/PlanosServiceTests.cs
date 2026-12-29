@@ -26,6 +26,7 @@ public class PlanosServiceTests
         Resultado<PlanoDto> criado = await ServicosDeTeste.Planos(_db).CriarAsync(Dados("Até 10 CNPJs", 249, 10), CancellationToken.None);
         DadosPlanoDto alteracao = Dados("Até 12 CNPJs", 279, 12);
         alteracao.LimiteUsuarios = 5;
+        alteracao.LimiteAcessosClientesFinais = 30;
 
         Resultado<PlanoDto> alterado = await ServicosDeTeste.Planos(_db).AlterarAsync(criado.Valor!.Id, alteracao, CancellationToken.None);
 
@@ -35,6 +36,8 @@ public class PlanosServiceTests
         Assert.Equal(279, gravado.PrecoMensal);
         Assert.Equal(12, gravado.LimiteCnpjs);
         Assert.Equal(5, gravado.LimiteUsuarios);
+        Assert.Equal(30, gravado.LimiteAcessosClientesFinais);
+        Assert.Equal(30, alterado.Valor!.LimiteAcessosClientesFinais);
         Assert.Null(gravado.LimiteClientesFinais);
     }
 

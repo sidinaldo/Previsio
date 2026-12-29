@@ -10,7 +10,7 @@ import { PlanoRedeComponent } from './plano-rede.component';
 function plano(parcial: Partial<MeuPlano>): MeuPlano {
   return {
     clienteId: 5, redeNome: 'Rede Alfa', contrato: 'Contratado', testeUltimoDia: null,
-    plano: { id: 1, nome: 'Até 3 CNPJs', precoMensal: 149.9, limiteCnpjs: 3, limiteUsuarios: null, limiteClientesFinais: null, ativo: true, redes: 1 },
+    plano: { id: 1, nome: 'Até 3 CNPJs', precoMensal: 149.9, limiteCnpjs: 3, limiteUsuarios: null, limiteClientesFinais: null, limiteAcessosClientesFinais: null, ativo: true, redes: 1 },
     bloqueio: null, bloqueadaDesde: null, somenteLeituraAte: null, exclusaoLiberada: false,
     uso: [
       { nome: 'CNPJs', usados: 3, limite: 3, acimaDoLimite: false, noLimite: true },
@@ -78,8 +78,8 @@ describe('PlanoRedeComponent', () => {
     http.expectOne(r => r.url.endsWith('/clientes/5/plano'))
       .flush(plano({ assinatura: null, faturas: [], podeCriarAssinatura: true, podeCancelarAssinatura: false }));
     http.expectOne(r => r.url.endsWith('/planos')).flush([
-      { id: 1, nome: 'Até 3 CNPJs', precoMensal: 149.9, limiteCnpjs: 3, limiteUsuarios: null, limiteClientesFinais: null, ativo: true, redes: 1 },
-      { id: 2, nome: 'Antigo', precoMensal: 50, limiteCnpjs: 1, limiteUsuarios: null, limiteClientesFinais: null, ativo: false, redes: 0 }
+      { id: 1, nome: 'Até 3 CNPJs', precoMensal: 149.9, limiteCnpjs: 3, limiteUsuarios: null, limiteClientesFinais: null, limiteAcessosClientesFinais: null, ativo: true, redes: 1 },
+      { id: 2, nome: 'Antigo', precoMensal: 50, limiteCnpjs: 1, limiteUsuarios: null, limiteClientesFinais: null, limiteAcessosClientesFinais: null, ativo: false, redes: 0 }
     ]);
     await fixture.whenStable();
     // Plano fora de venda não aparece na escolha

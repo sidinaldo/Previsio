@@ -9,7 +9,7 @@ import { CarregandoDirective } from '../../shared/carregando.directive';
 
 /**
  * Planos vendidos pela Soft.IO (só o admin): nome, preço mensal e os limites de CNPJs, usuários e
- * clientes finais. Limite vazio = sem limite. Baixar um limite não bloqueia o que já existe.
+ * clientes finais, e de acessos dos clientes finais do BPO. Limite vazio = sem limite. Baixar um limite não bloqueia o que já existe.
  */
 @Component({
   selector: 'app-planos',
@@ -23,6 +23,7 @@ import { CarregandoDirective } from '../../shared/carregando.directive';
               <h1 class="pv-card__titulo">Planos</h1>
               <p class="pv-card__descricao">
                 O que cada plano permite. Limite vazio = sem limite. Quem já passou do limite continua com o que tem; só os novos cadastros são recusados.
+                No BPO, o limite de usuários conta só a equipe; os usuários dos clientes finais contam em acessos.
               </p>
             </div>
           </div>
@@ -42,6 +43,7 @@ import { CarregandoDirective } from '../../shared/carregando.directive';
                     <th class="text-right">CNPJs</th>
                     <th class="text-right">Usuários</th>
                     <th class="text-right">Clientes finais</th>
+                    <th class="text-right">Acessos de clientes finais</th>
                     <th class="text-right">Redes</th>
                     <th class="text-right">Ações</th>
                   </tr>
@@ -59,6 +61,7 @@ import { CarregandoDirective } from '../../shared/carregando.directive';
                       <td class="text-right">{{ plano.limiteCnpjs ?? 'Sem limite' }}</td>
                       <td class="text-right">{{ plano.limiteUsuarios ?? 'Sem limite' }}</td>
                       <td class="text-right">{{ plano.limiteClientesFinais ?? 'Sem limite' }}</td>
+                      <td class="text-right">{{ plano.limiteAcessosClientesFinais ?? 'Sem limite' }}</td>
                       <td class="text-right">{{ plano.redes }}</td>
                       <td class="text-right">
                         <button type="button" class="pv-botao-icone" title="Editar" [attr.aria-label]="'Editar ' + plano.nome"
@@ -100,6 +103,10 @@ import { CarregandoDirective } from '../../shared/carregando.directive';
                 <label class="pv-rotulo" for="plano-finais">Limite de clientes finais</label>
                 <input id="plano-finais" type="number" min="1" class="pv-campo pv-campo--texto" name="finais" [(ngModel)]="form.limiteClientesFinais" placeholder="Sem limite">
               </div>
+              <div class="pv-resumo__campo">
+                <label class="pv-rotulo" for="plano-acessos-finais">Limite de acessos de clientes finais</label>
+                <input id="plano-acessos-finais" type="number" min="1" class="pv-campo pv-campo--texto" name="acessosFinais" [(ngModel)]="form.limiteAcessosClientesFinais" placeholder="Sem limite">
+              </div>
               <label class="pv-plano__ativo">
                 <input type="checkbox" name="ativo" [(ngModel)]="form.ativo"> À venda
               </label>
@@ -139,6 +146,7 @@ export class PlanosComponent {
       limiteCnpjs: plano.limiteCnpjs,
       limiteUsuarios: plano.limiteUsuarios,
       limiteClientesFinais: plano.limiteClientesFinais,
+      limiteAcessosClientesFinais: plano.limiteAcessosClientesFinais,
       ativo: plano.ativo
     };
   }
@@ -155,6 +163,7 @@ export class PlanosComponent {
       limiteCnpjs: limite(this.form.limiteCnpjs),
       limiteUsuarios: limite(this.form.limiteUsuarios),
       limiteClientesFinais: limite(this.form.limiteClientesFinais),
+      limiteAcessosClientesFinais: limite(this.form.limiteAcessosClientesFinais),
       ativo: this.form.ativo
     };
     const id = this.editandoId();
@@ -185,7 +194,7 @@ export class PlanosComponent {
 }
 
 function planoVazio(): DadosPlano {
-  return { nome: '', precoMensal: 0, limiteCnpjs: null, limiteUsuarios: null, limiteClientesFinais: null, ativo: true };
+  return { nome: '', precoMensal: 0, limiteCnpjs: null, limiteUsuarios: null, limiteClientesFinais: null, limiteAcessosClientesFinais: null, ativo: true };
 }
 
 // Campo vazio (ou zero) = sem limite

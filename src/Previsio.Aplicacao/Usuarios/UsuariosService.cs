@@ -161,10 +161,10 @@ public class UsuariosService
         }
         _autenticacao.DefinirSenha(usuario, dados.Senha);
 
-        // Limite de usuários do plano (o admin da Soft.IO não conta)
+        // Limite do plano: o da equipe ou o dos acessos de clientes finais (o admin da Soft.IO não conta)
         if (clienteId.HasValue && perfil != PerfilUsuario.Admin)
         {
-            Resultado limite = await ConferirLimiteAsync(clienteId.Value, cancelamento);
+            Resultado limite = await ConferirLimiteAsync(clienteId.Value, clienteFinal != null, cancelamento);
             if (!limite.Sucesso)
             {
                 return Resultado<UsuarioDto>.Conflito(limite.Mensagem!);
@@ -208,6 +208,8 @@ public class UsuariosService
         }
 
         bool ehOProprio = ator.UsuarioId() == usuario.Id;
+        bool eraAtivo = usuario.Ativo;
+        bool eraDeClienteFinal = usuario.ClienteFinalId.HasValue;
         if (!ator.EhAdmin())
         {
             // Usuário de outra rede (ou admin) responde como se não existisse
@@ -317,19 +319,23 @@ public class UsuariosService
             {
                 return Resultado<UsuarioDto>.Invalido("Você não pode desativar o próprio usuário.");
             }
-            if (dados.Ativo.Value && usuario.ClienteId.HasValue && usuario.Perfil != PerfilUsuario.Admin)
-            {
-                Resultado limite = await ConferirLimiteAsync(usuario.ClienteId.Value, cancelamento);
-                if (!limite.Sucesso)
-                {
-                    return Resultado<UsuarioDto>.Conflito(limite.Mensagem!);
-                }
-            }
-
             usuario.Ativo = dados.Ativo.Value;
             if (!usuario.Ativo)
             {
                 AutenticacaoService.RevogarTokens(usuario);
+            }
+        }
+
+        // Reativar, ou trocar entre a equipe do BPO e um cliente final, ocupa uma vaga nova no limite do destino
+        bool deClienteFinal = usuario.ClienteFinalId.HasValue;
+        bool ocupaVagaNova = usuario.Ativo && (!eraAtivo || deClienteFinal != eraDeClienteFinal);
+        if (ocupaVagaNova && usuario.ClienteId.HasValue && usuario.Perfil != PerfilUsuario.Admin)
+        {
+            Resultado limite = await ConferirLimiteAsync(usuario.ClienteId.Value, deClienteFinal, cancelamento);
+            if (!limite.Sucesso)
+            {
+                _usuarios.DescartarAlteracoes();
+                return Resultado<UsuarioDto>.Conflito(limite.Mensagem!);
             }
         }
 
@@ -389,11 +395,18 @@ public class UsuariosService
         return Resultado<UsuarioDto>.Invalido(erro.Mensagem ?? "");
     }
 
-    private async Task<Resultado> ConferirLimiteAsync(int clienteId, CancellationToken cancelamento)
+    /// <summary>A equipe da rede e os acessos de clientes finais do BPO têm limites separados no plano.</summary>
+    private async Task<Resultado> ConferirLimiteAsync(int clienteId, bool deClienteFinal, CancellationToken cancelamento)
     {
+        string tipo = Cobranca.LimitesPlano.Usuarios;
+        if (deClienteFinal)
+        {
+            tipo = Cobranca.LimitesPlano.AcessosClientesFinais;
+        }
         int ativos = await _usuarios.ConsultarSomenteLeitura()
-            .CountAsync(u => u.ClienteId == clienteId && u.Ativo && u.Perfil != PerfilUsuario.Admin, cancelamento);
-        return await Cobranca.LimitesPlano.ConferirAsync(_clientes.ConsultarSomenteLeitura(), clienteId, Cobranca.LimitesPlano.Usuarios, ativos, cancelamento);
+            .CountAsync(u => u.ClienteId == clienteId && u.Ativo && u.Perfil != PerfilUsuario.Admin
+                && (u.ClienteFinalId != null) == deClienteFinal, cancelamento);
+        return await Cobranca.LimitesPlano.ConferirAsync(_clientes.ConsultarSomenteLeitura(), clienteId, tipo, ativos, cancelamento);
     }
 
     // O e-mail é único no Previsio todo (login): confere em todas as redes, em modo sistema. Só devolve sim/não.

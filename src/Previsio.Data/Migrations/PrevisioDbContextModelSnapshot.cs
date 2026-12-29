@@ -1340,6 +1340,9 @@ namespace Previsio.Data.Migrations
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("LimiteAcessosClientesFinais")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("LimiteClientesFinais")
                         .HasColumnType("integer");
 

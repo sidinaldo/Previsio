@@ -197,6 +197,141 @@ public class LimitesPlanoTests
         Assert.StartsWith("Seu plano permite até 1 usuário.", novo.Mensagem);
     }
 
+    private ClienteFinal Final(Cliente rede)
+    {
+        var final = new ClienteFinal();
+        final.ClienteId = rede.Id;
+        final.Nome = "Auto Peças Alfa";
+        _db.ClientesFinais.Add(final);
+        _db.SaveChanges();
+        return final;
+    }
+
+    private Usuario Existente(Cliente rede, string email, ClienteFinal? final = null, bool ativo = true)
+    {
+        var usuario = new Usuario();
+        usuario.Nome = email;
+        usuario.Email = email;
+        usuario.SenhaHash = "x";
+        usuario.Perfil = PerfilUsuario.Cliente;
+        usuario.ClienteId = rede.Id;
+        usuario.ClienteFinalId = final?.Id;
+        usuario.Ativo = ativo;
+        _db.Usuarios.Add(usuario);
+        _db.SaveChanges();
+        return usuario;
+    }
+
+    private Task<Resultado<UsuarioDto>> CriarUsuario(Cliente rede, string email, ClienteFinal? final = null)
+    {
+        var dados = new NovoUsuarioDto();
+        dados.Nome = "Novo";
+        dados.Email = email;
+        dados.Senha = "senha-boa-123";
+        dados.Perfil = "Cliente";
+        dados.ClienteId = rede.Id;
+        dados.ClienteFinalId = final?.Id;
+        return ServicosDeTeste.Usuarios(_db).CriarAsync(UsuarioDeTeste.PrincipalAdmin(), dados, CancellationToken.None);
+    }
+
+    private Task<Resultado<UsuarioDto>> AlterarUsuario(Usuario usuario, AlteracaoUsuarioDto dados)
+    {
+        return ServicosDeTeste.Usuarios(_db).AlterarAsync(UsuarioDeTeste.PrincipalAdmin(), usuario.Id, dados, CancellationToken.None);
+    }
+
+    private Plano PlanoComAcessos(int? usuarios, int? acessos)
+    {
+        Plano plano = Plano("BPO de teste", null, usuarios: usuarios);
+        plano.LimiteAcessosClientesFinais = acessos;
+        _db.SaveChanges();
+        return plano;
+    }
+
+    [Fact]
+    public async Task Acessos_de_clientes_finais_nao_ocupam_as_vagas_da_equipe_do_BPO()
+    {
+        Cliente rede = Rede(PlanoComAcessos(1, null), bpo: true);
+        ClienteFinal final = Final(rede);
+        Existente(rede, "final1@alfa.com", final);
+        Existente(rede, "final2@alfa.com", final);
+
+        Resultado<UsuarioDto> equipe = await CriarUsuario(rede, "equipe1@bpo.com");
+        Resultado<UsuarioDto> acesso = await CriarUsuario(rede, "final3@alfa.com", final);
+        Resultado<UsuarioDto> segundo = await CriarUsuario(rede, "equipe2@bpo.com");
+
+        Assert.True(equipe.Sucesso);
+        Assert.True(acesso.Sucesso);
+        Assert.Equal(TipoResultado.Conflito, segundo.Tipo);
+        Assert.StartsWith("Seu plano permite até 1 usuário.", segundo.Mensagem);
+    }
+
+    [Fact]
+    public async Task Limite_de_acessos_recusa_so_o_usuario_de_cliente_final()
+    {
+        Cliente rede = Rede(PlanoComAcessos(null, 1), bpo: true);
+        ClienteFinal final = Final(rede);
+        Existente(rede, "final1@alfa.com", final);
+
+        Resultado<UsuarioDto> acesso = await CriarUsuario(rede, "final2@alfa.com", final);
+        Resultado<UsuarioDto> equipe = await CriarUsuario(rede, "equipe@bpo.com");
+
+        Assert.Equal(TipoResultado.Conflito, acesso.Tipo);
+        Assert.StartsWith("Seu plano permite até 1 acesso de cliente final.", acesso.Mensagem);
+        Assert.True(equipe.Sucesso);
+    }
+
+    [Fact]
+    public async Task Trocar_entre_equipe_e_cliente_final_confere_o_limite_do_destino()
+    {
+        Cliente rede = Rede(PlanoComAcessos(1, 1), bpo: true);
+        ClienteFinal final = Final(rede);
+        // O primeiro id é o do admin de teste, que não pode mudar o próprio cliente final
+        Existente(rede, "inativo@bpo.com", ativo: false);
+        Usuario equipe = Existente(rede, "equipe@bpo.com");
+        Usuario acesso = Existente(rede, "final@alfa.com", final);
+
+        Resultado<UsuarioDto> paraEquipe = await AlterarUsuario(acesso, new AlteracaoUsuarioDto { ClienteFinalId = 0 });
+        Resultado<UsuarioDto> paraFinal = await AlterarUsuario(equipe, new AlteracaoUsuarioDto { ClienteFinalId = final.Id });
+        Resultado<UsuarioDto> soNome = await AlterarUsuario(acesso, new AlteracaoUsuarioDto { Nome = "Outro nome" });
+
+        Assert.StartsWith("Seu plano permite até 1 usuário.", paraEquipe.Mensagem);
+        Assert.StartsWith("Seu plano permite até 1 acesso de cliente final.", paraFinal.Mensagem);
+        Assert.True(soNome.Sucesso);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(final.Id, _db.Usuarios.Single(u => u.Id == acesso.Id).ClienteFinalId);
+        Assert.Null(_db.Usuarios.Single(u => u.Id == equipe.Id).ClienteFinalId);
+    }
+
+    [Fact]
+    public async Task Reativar_confere_o_limite_do_tipo_do_usuario()
+    {
+        Cliente rede = Rede(PlanoComAcessos(1, 1), bpo: true);
+        ClienteFinal final = Final(rede);
+        Existente(rede, "final1@alfa.com", final);
+        Usuario acessoInativo = Existente(rede, "final2@alfa.com", final, ativo: false);
+        Usuario equipeInativa = Existente(rede, "equipe@bpo.com", ativo: false);
+
+        Resultado<UsuarioDto> acesso = await AlterarUsuario(acessoInativo, new AlteracaoUsuarioDto { Ativo = true });
+        Resultado<UsuarioDto> equipe = await AlterarUsuario(equipeInativa, new AlteracaoUsuarioDto { Ativo = true });
+
+        Assert.Equal(TipoResultado.Conflito, acesso.Tipo);
+        Assert.True(equipe.Sucesso);
+    }
+
+    [Fact]
+    public async Task Aviso_da_rede_separa_equipe_e_acessos()
+    {
+        Cliente rede = Rede(PlanoComAcessos(1, 1), bpo: true);
+        ClienteFinal final = Final(rede);
+        Existente(rede, "equipe@bpo.com");
+        Existente(rede, "final1@alfa.com", final);
+        Existente(rede, "final2@alfa.com", final);
+
+        Resultado<ClienteDto> obtido = await ServicosDeTeste.ClientesComCobranca(_db, _protetor).ObterAsync(rede.Id, CancellationToken.None);
+
+        Assert.Contains("(2 acessos de clientes finais para até 1)", obtido.Valor!.AvisoLimite);
+    }
+
     [Fact]
     public async Task Limite_de_clientes_finais_recusa_o_novo_cliente_final()
     {

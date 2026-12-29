@@ -47,7 +47,8 @@ public class ResumoCobrancaRede
             .ToListAsync(cancelamento);
         var usuarios = await _usuarios.ConsultarSomenteLeitura()
             .Where(u => u.ClienteId.HasValue && ids.Contains(u.ClienteId.Value) && u.Ativo && u.Perfil != PerfilUsuario.Admin)
-            .GroupBy(u => u.ClienteId!.Value).Select(g => new { ClienteId = g.Key, Total = g.Count() })
+            .GroupBy(u => new { ClienteId = u.ClienteId!.Value, DeClienteFinal = u.ClienteFinalId != null })
+            .Select(g => new { g.Key.ClienteId, g.Key.DeClienteFinal, Total = g.Count() })
             .ToListAsync(cancelamento);
         var finais = await _clientesFinais.ConsultarSomenteLeitura()
             .Where(f => ids.Contains(f.ClienteId) && f.Ativo)
@@ -71,9 +72,10 @@ public class ResumoCobrancaRede
                 rede.ExclusaoLiberada = rede.SomenteLeituraAte.Value <= agoraUtc;
             }
             int totalCnpjs = cnpjs.Where(c => c.ClienteId == rede.Id).Select(c => c.Total).FirstOrDefault();
-            int totalUsuarios = usuarios.Where(c => c.ClienteId == rede.Id).Select(c => c.Total).FirstOrDefault();
+            int totalUsuarios = usuarios.Where(c => c.ClienteId == rede.Id && !c.DeClienteFinal).Select(c => c.Total).FirstOrDefault();
+            int totalAcessosFinais = usuarios.Where(c => c.ClienteId == rede.Id && c.DeClienteFinal).Select(c => c.Total).FirstOrDefault();
             int totalFinais = finais.Where(c => c.ClienteId == rede.Id).Select(c => c.Total).FirstOrDefault();
-            rede.AvisoLimite = LimitesPlano.Aviso(plano, totalCnpjs, totalUsuarios, totalFinais);
+            rede.AvisoLimite = LimitesPlano.Aviso(plano, totalCnpjs, totalUsuarios, totalFinais, totalAcessosFinais);
         }
     }
 }

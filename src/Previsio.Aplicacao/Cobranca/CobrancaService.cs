@@ -101,15 +101,18 @@ public class CobrancaService
 
         int cnpjs = await _empresas.ConsultarSomenteLeitura().CountAsync(e => e.ClienteId == clienteId && e.Ativo, cancelamento);
         int usuarios = await _usuarios.ConsultarSomenteLeitura()
-            .CountAsync(u => u.ClienteId == clienteId && u.Ativo && u.Perfil != PerfilUsuario.Admin, cancelamento);
+            .CountAsync(u => u.ClienteId == clienteId && u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteFinalId == null, cancelamento);
+        int acessosFinais = await _usuarios.ConsultarSomenteLeitura()
+            .CountAsync(u => u.ClienteId == clienteId && u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteFinalId != null, cancelamento);
         int finais = await _clientesFinais.ConsultarSomenteLeitura().CountAsync(f => f.ClienteId == clienteId && f.Ativo, cancelamento);
         dto.Uso.Add(Uso("CNPJs", cnpjs, LimitesPlano.Limite(cliente.Plano, LimitesPlano.Cnpjs)));
         dto.Uso.Add(Uso("Usuários", usuarios, LimitesPlano.Limite(cliente.Plano, LimitesPlano.Usuarios)));
         if (cliente.EhBpo)
         {
             dto.Uso.Add(Uso("Clientes finais", finais, LimitesPlano.Limite(cliente.Plano, LimitesPlano.ClientesFinais)));
+            dto.Uso.Add(Uso("Acessos de clientes finais", acessosFinais, LimitesPlano.Limite(cliente.Plano, LimitesPlano.AcessosClientesFinais)));
         }
-        dto.AvisoLimite = LimitesPlano.Aviso(cliente.Plano, cnpjs, usuarios, finais);
+        dto.AvisoLimite = LimitesPlano.Aviso(cliente.Plano, cnpjs, usuarios, finais, acessosFinais);
 
         Assinatura? assinatura = await AtualAsync(clienteId, false, cancelamento);
         if (assinatura != null)
