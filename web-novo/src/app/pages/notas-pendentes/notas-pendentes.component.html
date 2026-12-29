@@ -24,8 +24,12 @@
       </div>
     }
 
+    @if (!embutido() && bpo.ativo()) {
+      <div class="mb-3"><app-seletor-cliente-final /></div>
+    }
+
     @if (!somenteConsulta()) {
-      <app-notas-so-pdf [empresaId]="empresaId()" />
+      <app-notas-so-pdf [empresaId]="empresaId()" [avisarTodosClientesFinais]="clienteFinalId() !== null" />
     }
 
     <div class="card">
@@ -55,7 +59,11 @@
       @if (!carregando() && notas().length === 0) {
         <div class="pv-vazio pv-vazio--compacto">
           <span class="pv-vazio__icone" aria-hidden="true"><i class="material-icons">task_alt</i></span>
-          <p class="pv-vazio__titulo">Tudo certo: todas as notas recebidas já estão no {{ erp() }}.</p>
+          @if (clienteFinalId() !== null) {
+            <p class="pv-vazio__titulo">Nenhuma nota pendente neste filtro de cliente final.</p>
+          } @else {
+            <p class="pv-vazio__titulo">Tudo certo: todas as notas recebidas já estão no {{ erp() }}.</p>
+          }
         </div>
       }
 

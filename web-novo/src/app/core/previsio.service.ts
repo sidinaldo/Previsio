@@ -87,8 +87,8 @@ export class PrevisioService {
     return this.http.get<VencimentoDia[]>(`${this.api}/empresas/${empresaId}/vencimentos`, { params });
   }
 
-  obterNotasPendentes(empresaId?: number): Observable<Nota[]> {
-    let params = new HttpParams();
+  obterNotasPendentes(empresaId?: number, clienteFinalId: number | null = null): Observable<Nota[]> {
+    let params = comClienteFinal(new HttpParams(), clienteFinalId);
     if (empresaId) {
       params = params.set('empresaId', String(empresaId));
     }

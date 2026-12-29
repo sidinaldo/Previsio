@@ -31,6 +31,8 @@ export class NotasSoPdfComponent {
   private readonly api = inject(PrevisioService);
 
   readonly empresaId = input<number | undefined>(undefined);
+  /** BPO com um cliente final escolhido: a nota só em PDF pode ainda não ter empresa, então a lista segue com todos e avisa. */
+  readonly avisarTodosClientesFinais = input(false);
 
   readonly notas = signal<NotaSoPdf[]>([]);
   readonly pagina = signal(1);

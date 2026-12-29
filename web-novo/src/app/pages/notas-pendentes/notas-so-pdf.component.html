@@ -7,6 +7,9 @@
           Sem o XML, a nota não vai sozinha para o {{ erp() }}. O Previsio busca o XML na SEFAZ pela chave de acesso;
           as que não der para buscar ficam aqui para resolver.
         </p>
+        @if (avisarTodosClientesFinais()) {
+          <p class="pv-card__descricao"><strong>Esta lista mostra todos os clientes finais:</strong> sem o XML, a nota pode ainda não ter empresa definida.</p>
+        }
       </div>
     </div>
 

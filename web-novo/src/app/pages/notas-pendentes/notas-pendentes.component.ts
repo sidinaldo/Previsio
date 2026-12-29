@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal, viewChi
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DatePipe, SlicePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { aguardarFimDoJob } from '../../core/aguardar-job';
 import { mensagemComMotivo } from '../../core/mensagem-erro';
@@ -20,10 +21,12 @@ import { NotasSoPdfComponent } from './notas-so-pdf.component';
 import { Ordenacao, alternarOrdenacao, combinaComBusca, ordenarLista, parametroOrdem } from '../../core/ordenacao';
 import { classeDaSituacao } from '../../core/filtro-notas';
 import { ErpService, comErp } from '../../core/erp.service';
+import { BpoService } from '../../core/bpo.service';
+import { SeletorClienteFinalComponent } from '../../shared/seletor-cliente-final/seletor-cliente-final.component';
 
 @Component({
   selector: 'app-notas-pendentes',
-  imports: [CurrencyPipe, DatePipe, SlicePipe, RouterLink, MenuAcoesComponent, ResolucaoManualComponent, CarregandoDirective, PaginacaoComponent, BuscaComponent, ColunaOrdenavelComponent, ExportarComponent, NotasSoPdfComponent],
+  imports: [CurrencyPipe, DatePipe, SlicePipe, RouterLink, MenuAcoesComponent, ResolucaoManualComponent, CarregandoDirective, PaginacaoComponent, BuscaComponent, ColunaOrdenavelComponent, ExportarComponent, NotasSoPdfComponent, SeletorClienteFinalComponent],
   templateUrl: './notas-pendentes.component.html'
 })
 export class NotasPendentesComponent {
@@ -31,11 +34,15 @@ export class NotasPendentesComponent {
   protected readonly erp = inject(ErpService).nome;
 
   private readonly previsio = inject(PrevisioService);
+  protected readonly bpo = inject(BpoService);
   private readonly destroyRef = inject(DestroyRef);
 
   // Quando usado dentro da tela da empresa, filtra por ela
   readonly empresaId = input<number | undefined>(undefined);
   readonly embutido = input(false);
+
+  /** Cliente final escolhido pelo BPO; na tela da empresa não vale, porque ela já é o filtro. */
+  readonly clienteFinalId = computed(() => (this.embutido() || this.empresaId() ? null : this.bpo.escolhido()));
 
   // Rodar a leitura de e-mails na hora é só do admin (o job passa por todos os clientes)
   readonly ehAdmin = inject(SessaoService).ehAdmin;
@@ -92,14 +99,18 @@ export class NotasPendentesComponent {
     empresaId: this.empresaId() ?? null,
     situacao: SITUACAO_PENDENTES,
     busca: this.busca(),
-    ordem: parametroOrdem(this.ordenacao()) || 'recebida'
+    ordem: parametroOrdem(this.ordenacao()) || 'recebida',
+    clienteFinalId: this.clienteFinalId()
   });
 
   constructor() {
-    // Carrega ao abrir a tela e sempre que a empresa filtrada mudar
+    // Carrega ao abrir a tela e sempre que a empresa filtrada ou o cliente final (BPO) mudar
     effect(() => {
       const empresa = this.empresaId();
-      this.buscar(empresa);
+      const clienteFinal = this.clienteFinalId();
+      this.pagina.set(1);
+      this.resolvendoId.set(null);
+      this.buscar(empresa, clienteFinal);
     });
   }
 
@@ -107,7 +118,7 @@ export class NotasPendentesComponent {
   private readonly soPdf = viewChild(NotasSoPdfComponent);
 
   carregar(): void {
-    this.buscar(this.empresaId());
+    this.buscar(this.empresaId(), this.clienteFinalId());
     const soPdf = this.soPdf();
     if (soPdf) {
       soPdf.atualizar();
@@ -206,10 +217,14 @@ export class NotasPendentesComponent {
       });
   }
 
-  private buscar(empresaId: number | undefined): void {
+  // Busca em andamento: a troca de filtro descarta a anterior, para uma resposta atrasada não ficar na tela
+  private buscaAtual?: Subscription;
+
+  private buscar(empresaId: number | undefined, clienteFinalId: number | null): void {
+    this.buscaAtual?.unsubscribe();
     this.carregando.set(true);
     this.erro.set('');
-    this.previsio.obterNotasPendentes(empresaId).subscribe({
+    this.buscaAtual = this.previsio.obterNotasPendentes(empresaId, clienteFinalId).subscribe({
       next: notas => {
         this.notas.set(notas);
         this.carregando.set(false);
