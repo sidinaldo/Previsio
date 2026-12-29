@@ -96,6 +96,10 @@ public class ClientesController : PrevisioControllerBase
             dto.ImapUsuario = "";
             dto.ErpClientId = null;
             dto.ErpClientSecretCadastrado = false;
+            // O plano e o limite são entre o BPO e a Soft.IO
+            dto.PlanoId = null;
+            dto.PlanoNome = null;
+            dto.AvisoLimite = null;
         }
         return Responder(resultado);
     }

@@ -375,6 +375,33 @@ public class BpoIsolamentoTests
         Assert.IsType<ForbidResult>(deB.Result);
     }
 
+    [Fact]
+    public async Task Limite_e_plano_do_bpo_aparecem_para_a_equipe_e_nao_para_o_cliente_final()
+    {
+        await Cenario();
+        _c.Bpo.Plano = new Plano { Nome = "BPO Start", LimiteCnpjs = 1, Ativo = true };
+        await _db.SaveChangesAsync();
+        var controller = new ClientesController(
+            ServicosDeTeste.ClientesComCobranca(_db, null!), ServicosDeTeste.Empresas(_db, null!), ServicosDeTeste.ContratosService(_db, TimeProvider.System),
+            ServicosDeTeste.ClientesFinais(_db), ServicosDeTeste.EscopoClienteFinal(_db));
+
+        controller.ControllerContext = UsuarioDeTeste.Contexto(UsuarioDeTeste.Principal(_c.UsuarioBpo.Id, "Cliente", _c.Bpo.Id));
+        ClienteDto equipe = Dto(await controller.Obter(_c.Bpo.Id, CancellationToken.None));
+        controller.ControllerContext = Alfa();
+        ClienteDto alfa = Dto(await controller.Obter(_c.Bpo.Id, CancellationToken.None));
+
+        Assert.Contains("BPO Start", equipe.AvisoLimite);
+        Assert.Equal("BPO Start", equipe.PlanoNome);
+        Assert.Null(alfa.AvisoLimite);
+        Assert.Null(alfa.PlanoNome);
+        Assert.Null(alfa.PlanoId);
+    }
+
+    private static ClienteDto Dto(ActionResult<ClienteDto> resposta)
+    {
+        return resposta.Value ?? (ClienteDto)((ObjectResult)resposta.Result!).Value!;
+    }
+
     private void SemVinculoComCaixa()
     {
         _c.A1.ImapHost = "imap.bpo.com";
