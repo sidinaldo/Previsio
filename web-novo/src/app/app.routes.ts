@@ -1,9 +1,12 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+
+import { SessaoService } from './core/sessao.service';
 
 export const routes: Routes = [
   {
     path: '',
-    redirectTo: 'pages/painel',
+    redirectTo: () => inject(SessaoService).telaInicial(),
     pathMatch: 'full'
   },
   {

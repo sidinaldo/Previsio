@@ -41,10 +41,11 @@ export const foraDaConsulta: CanActivateFn = () => {
   return inject(Router).createUrlTree(['/pages/painel']);
 };
 
-/** Tela de login: quem já entrou vai direto para o painel. */
+/** Tela de login: quem já entrou vai direto para a tela inicial. */
 export const somenteSemLogin: CanActivateFn = () => {
-  if (inject(SessaoService).estaLogado()) {
-    return inject(Router).createUrlTree(['/pages/painel']);
+  const sessao = inject(SessaoService);
+  if (sessao.estaLogado()) {
+    return inject(Router).createUrlTree([sessao.telaInicial()]);
   }
   return true;
 };

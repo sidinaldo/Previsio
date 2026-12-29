@@ -457,6 +457,8 @@ export interface Usuario {
   clienteFinalNome?: string | null;
   /** Só no login e em /auth/eu: a rede do usuário está no modo BPO. */
   redeBpo?: boolean;
+  /** Idem: a equipe do BPO entra direto na fila do dia. */
+  filaTelaInicial?: boolean;
   /** Só consulta (painel, dossiê, contas, notas): sem cadastro nem configuração. */
   somenteConsulta?: boolean;
   /** Equipe do BPO: só vê os clientes finais da carteira (a lista vem só no cadastro de usuários). */
@@ -1289,6 +1291,39 @@ export interface AlertasClienteFinal extends AlteracaoAlertasClienteFinal {
   whatsAppDisponivel: boolean;
   /** Usuários do cliente final que autorizaram o próprio número. */
   whatsAppDestinatarios: number;
+}
+
+export type TipoItemFila = 'Conexoes' | 'ContasVencidas' | 'ContasHoje' | 'Notas' | 'ContasProximas' | 'CertificadoVencendo';
+
+/** Pendência da fila do dia; as contas da mesma empresa vêm num item só. */
+export interface ItemFila {
+  tipo: TipoItemFila;
+  titulo: string;
+  detalhe: string;
+  /** Tela que resolve, com os filtros. */
+  link: string;
+  empresaId: number | null;
+  clienteFinalId: number | null;
+  clienteFinalNome: string | null;
+  quantidade: number;
+  valor: number | null;
+  /** O que identifica a pendência ao adiar (uma por conta). */
+  chaves: string[];
+  adiadoAte: string | null;
+  motivo: string | null;
+  adiadoPor: string | null;
+}
+
+export interface Fila {
+  itens: ItemFila[];
+  adiados: ItemFila[];
+}
+
+export interface ConfiguracaoFila {
+  tipos: TipoItemFila[];
+  diasContas: number;
+  diasCertificado: number;
+  telaInicial: boolean;
 }
 
 /** Base da cobrança do BPO. */

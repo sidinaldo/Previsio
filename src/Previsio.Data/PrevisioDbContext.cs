@@ -97,6 +97,7 @@ public class PrevisioDbContext : DbContext
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<FalhaProcessamento> Falhas => Set<FalhaProcessamento>();
     public DbSet<Aviso> Avisos => Set<Aviso>();
+    public DbSet<AdiamentoFila> AdiamentosFila => Set<AdiamentoFila>();
     public DbSet<NotaSoPdf> NotasSoPdf => Set<NotaSoPdf>();
     public DbSet<FornecedorErp> FornecedoresErp => Set<FornecedorErp>();
     public DbSet<EmailIgnorado> EmailsIgnorados => Set<EmailIgnorado>();
@@ -123,6 +124,9 @@ public class PrevisioDbContext : DbContext
             entidade.Property(c => c.CategoriaPadrao).HasMaxLength(200);
             entidade.Property(c => c.FormaPagamentoPadrao).HasMaxLength(200);
             entidade.Property(c => c.WhatsAppAntecedenciaDias).HasDefaultValue(1);
+            entidade.Property(c => c.FilaTiposDesligados).HasMaxLength(200);
+            entidade.Property(c => c.FilaDiasContas).HasDefaultValue(1);
+            entidade.Property(c => c.FilaDiasCertificado).HasDefaultValue(30);
         });
 
         modelBuilder.Entity<Empresa>(entidade =>
@@ -540,6 +544,17 @@ public class PrevisioDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(a => a.ClienteId);
         });
+
+        modelBuilder.Entity<AdiamentoFila>(entidade =>
+        {
+            entidade.ToTable("adiamentos_fila");
+            entidade.Property(a => a.Chave).HasMaxLength(100).IsRequired();
+            entidade.Property(a => a.Motivo).HasMaxLength(200).IsRequired();
+            entidade.Property(a => a.Por).HasMaxLength(200);
+            entidade.Property(a => a.Ate).HasColumnType("date");
+            entidade.HasIndex(a => new { a.ClienteId, a.Chave }).IsUnique();
+            entidade.HasOne(a => a.Cliente).WithMany().HasForeignKey(a => a.ClienteId);
+        });
     }
 
     /// <summary>
@@ -574,6 +589,8 @@ public class PrevisioDbContext : DbContext
         modelBuilder.Entity<FalhaProcessamento>().HasQueryFilter(f => FiltroDeRedeDesligado || (f.ClienteId == RedeDoFiltro
             && (CarteiraDesligada || (f.EmpresaId != null && f.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(f.Empresa!.ClienteFinalId.Value)))));
         modelBuilder.Entity<Aviso>().HasQueryFilter(a => FiltroDeRedeDesligado || (a.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || Set<Empresa>().Any(e => e.Id == a.EmpresaId && e.ClienteFinalId != null && CarteiraDoFiltro.Contains(e.ClienteFinalId.Value)))));
+        modelBuilder.Entity<AdiamentoFila>().HasQueryFilter(a => FiltroDeRedeDesligado || (a.ClienteId == RedeDoFiltro
             && (CarteiraDesligada || Set<Empresa>().Any(e => e.Id == a.EmpresaId && e.ClienteFinalId != null && CarteiraDoFiltro.Contains(e.ClienteFinalId.Value)))));
         modelBuilder.Entity<EmailIgnorado>().HasQueryFilter(e => FiltroDeRedeDesligado || (e.ClienteId == RedeDoFiltro && CarteiraDesligada));
         modelBuilder.Entity<EnvioWhatsApp>().HasQueryFilter(e => FiltroDeRedeDesligado || e.ClienteId == RedeDoFiltro);

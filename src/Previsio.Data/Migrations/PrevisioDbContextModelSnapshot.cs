@@ -22,6 +22,52 @@ namespace Previsio.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Previsio.Core.Entidades.AdiamentoFila", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Ate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Chave")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Por")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("PorId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId", "Chave")
+                        .IsUnique();
+
+                    b.ToTable("adiamentos_fila", (string)null);
+                });
+
             modelBuilder.Entity("Previsio.Core.Entidades.Assinatura", b =>
                 {
                     b.Property<int>("Id")
@@ -299,6 +345,23 @@ namespace Previsio.Data.Migrations
 
                     b.Property<string>("ErpClientSecretProtegido")
                         .HasColumnType("text");
+
+                    b.Property<int>("FilaDiasCertificado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30);
+
+                    b.Property<int>("FilaDiasContas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<bool>("FilaTelaInicial")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("FilaTiposDesligados")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("FormaPagamentoPadrao")
                         .HasMaxLength(200)
@@ -1638,6 +1701,17 @@ namespace Previsio.Data.Migrations
                     b.HasIndex("RedefinicaoSenhaHash");
 
                     b.ToTable("usuarios", (string)null);
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.AdiamentoFila", b =>
+                {
+                    b.HasOne("Previsio.Core.Entidades.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.Assinatura", b =>

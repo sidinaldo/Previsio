@@ -38,7 +38,7 @@ public class CoberturaDoFiltroTests
         }
 
         Assert.Empty(semFiltro);
-        Assert.Equal(21, comFiltro.Count);
+        Assert.Equal(22, comFiltro.Count);
     }
 
     [Fact]

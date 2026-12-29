@@ -22,6 +22,11 @@ export const PAGES_ROUTES: Routes = [
         loadComponent: () => import('./painel/painel.component').then(m => m.PainelComponent)
       },
       {
+        path: 'fila',
+        canActivate: [foraDaConsulta],
+        loadComponent: () => import('./fila/fila.component').then(m => m.FilaComponent)
+      },
+      {
         path: 'contas-pagar',
         loadComponent: () => import('./contas-pagar/contas-pagar.component').then(m => m.ContasPagarComponent)
       },

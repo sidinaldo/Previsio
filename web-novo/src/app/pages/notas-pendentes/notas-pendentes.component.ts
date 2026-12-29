@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DatePipe, SlicePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { aguardarFimDoJob } from '../../core/aguardar-job';
@@ -55,7 +55,8 @@ export class NotasPendentesComponent {
   readonly pagina = signal(1);
   readonly tamanhoPagina = signal(TAMANHO_PAGINA_PADRAO);
   // Caixa de busca e ordenação por coluna, aplicadas aqui (a API devolve a lista inteira)
-  readonly busca = signal('');
+  // Da fila do dia: ?busca=<número da nota>
+  readonly busca = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('busca') ?? '');
   readonly ordenacao = signal<Ordenacao | null>(null);
   readonly notasFiltradas = computed(() => {
     const termo = this.busca();

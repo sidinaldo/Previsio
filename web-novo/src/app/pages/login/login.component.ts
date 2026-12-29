@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { SessaoService } from '../../core/sessao.service';
+import { SessaoService, TELA_PAINEL } from '../../core/sessao.service';
 import { SimboloComponent } from '../../shared/simbolo/simbolo.component';
 
 /**
@@ -103,10 +103,11 @@ export class LoginComponent {
   // Volta para a tela que pediu o login; só aceita telas do próprio painel
   private destinoDepoisDoLogin(): string {
     const retorno = this.rota.snapshot.queryParamMap.get('retorno');
-    if (retorno && retorno.startsWith('/pages/') && !retorno.startsWith('/pages/login')) {
+    // O painel é o endereço padrão de quem abriu o site sem login: vale a tela inicial
+    if (retorno && retorno !== TELA_PAINEL && retorno.startsWith('/pages/') && !retorno.startsWith('/pages/login')) {
       return retorno;
     }
-    return '/pages/painel';
+    return this.sessao.telaInicial();
   }
 }
 

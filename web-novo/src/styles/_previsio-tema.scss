@@ -4826,3 +4826,75 @@ app-paginacao.pv-paginacao {
 .pv-clientes-finais .pv-acoes-linha {
   gap: 4px;
 }
+
+// Fila do dia (modo BPO)
+.pv-fila {
+  padding: 16px;
+}
+
+.pv-fila__titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pv-fila__lista {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pv-fila__item {
+  padding: 12px 0;
+  border-top: 1px solid var(--pv-borda);
+}
+
+.pv-fila__linha,
+.pv-fila__adiar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pv-fila__texto {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  .pv-tabela__auxiliar {
+    display: block;
+    white-space: normal;
+  }
+}
+
+.pv-fila__valor {
+  font-weight: 600;
+}
+
+.pv-fila__acoes {
+  display: flex;
+  gap: 8px;
+}
+
+.pv-fila__adiar {
+  align-items: flex-end;
+  margin-top: 12px;
+
+  .pv-formulario__ajuda,
+  .text-danger {
+    flex-basis: 100%;
+  }
+}
+
+.pv-fila__motivo {
+  flex: 1 1 240px;
+
+  .pv-campo {
+    width: 100%;
+  }
+}
+
+.pv-fila__alternar {
+  align-self: flex-start;
+}

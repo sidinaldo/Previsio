@@ -17,6 +17,8 @@ export interface ItemMenu {
   consulta?: boolean;
   // Só para o usuário de cliente final de BPO (os demais têm a mesma opção em Configurações)
   somenteConsulta?: boolean;
+  // Só com uma rede BPO aberta
+  somenteBpo?: boolean;
 }
 
 export interface GrupoMenu {
@@ -29,6 +31,7 @@ export const MENU: GrupoMenu[] = [
     titulo: 'Financeiro',
     itens: [
       { path: '/pages/painel', title: 'Painel', icone: 'dashboard', consulta: true },
+      { path: '/pages/fila', title: 'Fila do dia', icone: 'checklist', somenteBpo: true },
       { path: '/pages/contas-pagar', title: 'Contas a pagar', icone: 'payments', consulta: true },
       { path: '/pages/contas-receber', title: 'Contas a receber', icone: 'savings', consulta: true },
       { path: '/pages/relatorios', title: 'Relatórios', icone: 'summarize', consulta: true }
@@ -72,7 +75,7 @@ export const MENU: GrupoMenu[] = [
  * tituloAdmin no lugar do title, quando o item tem um.
  */
 export function gruposVisiveis(
-  grupos: GrupoMenu[] | undefined, ehAdmin: boolean, gereUsuarios: boolean, somenteConsulta = false
+  grupos: GrupoMenu[] | undefined, ehAdmin: boolean, gereUsuarios: boolean, somenteConsulta = false, bpo = false
 ): GrupoMenu[] {
   if (!grupos) {
     return [];
@@ -97,6 +100,9 @@ export function gruposVisiveis(
       itens = itens.filter(item => item.consulta === true);
     } else {
       itens = itens.filter(item => item.somenteConsulta !== true);
+    }
+    if (!bpo) {
+      itens = itens.filter(item => item.somenteBpo !== true);
     }
     if (itens.length > 0) {
       visiveis.push({ titulo: grupo.titulo, itens: itens });

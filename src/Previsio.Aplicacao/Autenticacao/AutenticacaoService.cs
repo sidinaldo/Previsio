@@ -64,13 +64,14 @@ public class AutenticacaoService
         int id = usuario.Id;
         var contexto = await _usuarios.ConsultarSomenteLeitura()
             .Where(u => u.Id == id)
-            .Select(u => new { RedeBpo = u.Cliente != null && u.Cliente.EhBpo, ClienteFinal = u.ClienteFinal })
+            .Select(u => new { RedeBpo = u.Cliente != null && u.Cliente.EhBpo, FilaTelaInicial = u.Cliente != null && u.Cliente.FilaTelaInicial, ClienteFinal = u.ClienteFinal })
             .FirstOrDefaultAsync(cancelamento);
         if (contexto == null)
         {
             return;
         }
         dto.RedeBpo = contexto.RedeBpo;
+        dto.FilaTelaInicial = contexto.RedeBpo && contexto.FilaTelaInicial && contexto.ClienteFinal == null;
         if (contexto.ClienteFinal != null)
         {
             dto.ClienteFinalNome = contexto.ClienteFinal.Nome;

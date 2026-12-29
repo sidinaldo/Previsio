@@ -47,6 +47,12 @@ describe('menu lateral', () => {
     expect(caminhos(gruposVisiveis(MENU, false, false))).not.toContain('/pages/meu-whatsapp');
   });
 
+  it('a fila do dia só aparece com uma rede BPO aberta e nunca para o cliente final', () => {
+    expect(caminhos(gruposVisiveis(MENU, false, false, false, true))).toContain('/pages/fila');
+    expect(caminhos(gruposVisiveis(MENU, true, true))).not.toContain('/pages/fila');
+    expect(caminhos(gruposVisiveis(MENU, false, false, true, true))).not.toContain('/pages/fila');
+  });
+
   it('admin vê "Plano da rede" e o gestor continua com "Meu plano"', () => {
     const titulo = (visiveis: GrupoMenu[]) =>
       visiveis.flatMap(g => g.itens).find(i => i.path === '/pages/meu-plano')?.title;

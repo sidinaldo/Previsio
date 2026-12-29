@@ -39,6 +39,7 @@ public class DuasRedes
             { "FornecedorErp", db => db.FornecedoresErp.Select(x => x.Id) },
             { "FalhaProcessamento", db => db.Falhas.Select(x => x.Id) },
             { "Aviso", db => db.Avisos.Select(x => x.Id) },
+            { "AdiamentoFila", db => db.AdiamentosFila.Select(x => x.Id) },
             { "EmailIgnorado", db => db.EmailsIgnorados.Select(x => x.Id) },
             { "EnvioWhatsApp", db => db.EnviosWhatsApp.Select(x => x.Id) }
         };
@@ -169,6 +170,12 @@ public class DuasRedes
         aviso.Chave = "aviso" + sufixo;
         db.Avisos.Add(aviso);
 
+        var adiamento = new AdiamentoFila();
+        adiamento.ClienteId = rede.Id;
+        adiamento.EmpresaId = empresa.Id;
+        adiamento.Chave = "adiamento" + sufixo;
+        db.AdiamentosFila.Add(adiamento);
+
         var ignorado = new EmailIgnorado();
         ignorado.ClienteId = rede.Id;
         db.EmailsIgnorados.Add(ignorado);
@@ -198,6 +205,7 @@ public class DuasRedes
         ids["FornecedorErp"] = fornecedor.Id;
         ids["FalhaProcessamento"] = falha.Id;
         ids["Aviso"] = aviso.Id;
+        ids["AdiamentoFila"] = adiamento.Id;
         ids["EmailIgnorado"] = ignorado.Id;
         ids["EnvioWhatsApp"] = envio.Id;
     }

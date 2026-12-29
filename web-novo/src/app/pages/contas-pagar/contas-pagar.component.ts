@@ -252,11 +252,12 @@ export class ContasPagarComponent {
     if (categoria === '' && !formaValida && !situacaoValida && !periodoValido) {
       return;
     }
-    // Link: começa só com o que veio nele (empresa, origem e forma em "Todas")
+    // Link: começa só com o que veio nele (origem e forma em "Todas")
     this.categoria.set(categoria);
     this.forma.set(formaValida ? forma : '');
     this.situacao.set(situacaoValida ? situacao : 'Abertas');
-    this.empresaId.set(null);
+    const empresa = Number(parametros.get('empresaId'));
+    this.empresaId.set(Number.isInteger(empresa) && empresa > 0 ? empresa : null);
     this.origem.set('');
     if (periodoValido) {
       this.de.set(de);

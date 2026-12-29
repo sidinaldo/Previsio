@@ -5,6 +5,7 @@ import { Subscription, filter, timer } from 'rxjs';
 
 import { MENU, gruposVisiveis, textoContador } from './menu';
 import { rotuloPerfil } from '../../core/previsio.models';
+import { BpoService } from '../../core/bpo.service';
 import { PrevisioService } from '../../core/previsio.service';
 import { SessaoService } from '../../core/sessao.service';
 import { SimboloComponent } from '../simbolo/simbolo.component';
@@ -24,6 +25,7 @@ const INTERVALO_CONTADOR_MS = 2 * 60 * 1000;
 export class SidebarComponent implements OnInit {
   private readonly sessao = inject(SessaoService);
   private readonly api = inject(PrevisioService);
+  private readonly bpo = inject(BpoService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -31,7 +33,7 @@ export class SidebarComponent implements OnInit {
   private readonly totalPendentes = signal<number | null>(null);
 
   readonly usuario = this.sessao.usuario;
-  readonly grupos = computed(() => gruposVisiveis(MENU, this.sessao.ehAdmin(), this.sessao.gereUsuarios(), this.sessao.somenteConsulta()));
+  readonly grupos = computed(() => gruposVisiveis(MENU, this.sessao.ehAdmin(), this.sessao.gereUsuarios(), this.sessao.somenteConsulta(), this.bpo.ativo()));
   readonly contador = computed(() => textoContador(this.totalPendentes()));
 
   constructor() {

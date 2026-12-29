@@ -7,6 +7,8 @@ import { PREVISIO_CONFIG } from './previsio.config';
 import { PERFIL_ADMIN, PERFIL_GESTOR, RespostaLogin, Usuario } from './previsio.models';
 
 const CHAVE_SESSAO = 'previsio.sessao';
+export const TELA_PAINEL = '/pages/painel';
+
 const CHAVE_CLIENTE = 'previsio.cliente';
 
 /**
@@ -55,6 +57,15 @@ export class SessaoService {
   readonly soCarteira = computed(() => {
     const usuario = this.usuario();
     return usuario !== null && usuario.redeBpo === true && usuario.soCarteira === true;
+  });
+
+  /** Primeira tela depois do login: a fila do dia, quando o BPO escolheu assim; senão, o painel. */
+  readonly telaInicial = computed(() => {
+    const usuario = this.usuario();
+    if (usuario !== null && usuario.redeBpo === true && usuario.filaTelaInicial === true) {
+      return '/pages/fila';
+    }
+    return TELA_PAINEL;
   });
 
   /** Nome do cliente final do usuário (só para o usuário de cliente final). */

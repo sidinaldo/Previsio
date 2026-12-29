@@ -97,6 +97,14 @@ public class Cliente : ICaixaEmail
     // Só o admin da Soft.IO liga
     public bool EhBpo { get; set; }
 
+    // Fila do dia da equipe do BPO: tipos de pendência que não entram (nomes de TipoItemFila separados por
+    // vírgula; nulo = entram todos), até quantos dias à frente mostra as contas a pagar, com quantos dias
+    // avisa do certificado A1 e se ela é a primeira tela depois do login
+    public string? FilaTiposDesligados { get; set; }
+    public int FilaDiasContas { get; set; } = 1;
+    public int FilaDiasCertificado { get; set; } = 30;
+    public bool FilaTelaInicial { get; set; }
+
     public bool Ativo { get; set; } = true;
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 

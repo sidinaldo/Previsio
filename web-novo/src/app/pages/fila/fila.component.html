@@ -1,0 +1,121 @@
+<div class="main-content">
+  <div class="container-fluid">
+    <div class="pv-pagina__cabecalho">
+      <div>
+        <h1 class="pv-pagina__titulo">Fila do dia</h1>
+        <p class="pv-pagina__subtitulo">O que precisa de alguém, do mais urgente ao que vem depois. Cada item sai sozinho quando é resolvido.</p>
+      </div>
+      @if (bpo.ativo()) {
+        <div class="pv-pagina__acoes">
+          <button type="button" class="btn btn-secundario" (click)="carregar()" [pvCarregando]="carregando()" [disabled]="carregando()">
+            <i class="material-icons" aria-hidden="true">refresh</i> Atualizar
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (!bpo.ativo()) {
+      <div class="card"><div class="card-body"><p class="pv-formulario__ajuda">A fila do dia é das redes no modo BPO.</p></div></div>
+    } @else {
+      <div class="mb-3"><app-seletor-cliente-final /></div>
+      @if (mensagem()) {
+        <div class="alert alert-success" role="status"><span>{{ mensagem() }}</span></div>
+      }
+      @if (erro()) {
+        <div class="alert alert-danger" role="alert"><span>{{ erro() }}</span></div>
+      }
+
+      @if (fila(); as f) {
+        @if (f.itens.length === 0) {
+          <div class="card">
+            <div class="pv-vazio">
+              <i class="material-icons" aria-hidden="true">task_alt</i>
+              <p>Nada na fila agora.</p>
+            </div>
+          </div>
+        }
+        @for (bloco of blocos(); track bloco.tipo) {
+          <section class="card pv-fila" [attr.aria-label]="bloco.titulo">
+            <h2 class="pv-card__titulo pv-fila__titulo">
+              <i class="material-icons" aria-hidden="true">{{ bloco.icone }}</i> {{ bloco.titulo }}
+              <span class="badge badge-default">{{ bloco.total }}</span>
+            </h2>
+            <ul class="pv-fila__lista">
+              @for (item of bloco.itens; track item.chaves[0]) {
+                <li class="pv-fila__item">
+                  <div class="pv-fila__linha">
+                    <div class="pv-fila__texto">
+                      <strong>{{ item.titulo }}</strong>
+                      <span class="pv-tabela__auxiliar">{{ item.clienteFinalNome ?? 'Sem cliente final' }}@if (item.detalhe) { · {{ item.detalhe }} }</span>
+                    </div>
+                    @if (item.valor !== null) {
+                      <span class="pv-numero pv-fila__valor">{{ item.valor | currency:'BRL' }}</span>
+                    }
+                    <div class="pv-fila__acoes">
+                      <a class="btn btn-info btn-sm" [routerLink]="link(item)" [attr.aria-label]="'Resolver: ' + item.titulo">Resolver</a>
+                      <button type="button" class="btn btn-secundario btn-sm" (click)="abrirAdiar(item)" [attr.aria-label]="'Adiar: ' + item.titulo">Adiar</button>
+                    </div>
+                  </div>
+                  @if (adiando() === item) {
+                    <form class="pv-fila__adiar" (ngSubmit)="adiar()">
+                      <div class="pv-resumo__campo">
+                        <label class="pv-rotulo" for="fila-ate">Volta para a fila em</label>
+                        <input id="fila-ate" type="date" class="pv-campo pv-campo--texto" name="ate" [min]="primeiraData" [max]="ultimaData" [(ngModel)]="ate">
+                      </div>
+                      <div class="pv-resumo__campo pv-fila__motivo">
+                        <label class="pv-rotulo" for="fila-motivo">Motivo</label>
+                        <input id="fila-motivo" type="text" class="pv-campo pv-campo--texto" name="motivo" maxlength="200" [(ngModel)]="motivo"
+                               placeholder="Ex.: cliente paga na sexta">
+                      </div>
+                      <button type="submit" class="btn btn-info btn-sm" [pvCarregando]="enviando()"
+                              [disabled]="enviando() || motivo().trim() === '' || ate() === ''">Adiar</button>
+                      <button type="button" class="btn btn-secundario btn-sm" (click)="adiando.set(null)">Cancelar</button>
+                      <p class="pv-formulario__ajuda">Vale para a equipe toda. A conta não muda no ERP, e os alertas por e-mail e WhatsApp continuam.</p>
+                      @if (erroAdiar()) {
+                        <p class="text-danger mb-0" role="alert">{{ erroAdiar() }}</p>
+                      }
+                    </form>
+                  }
+                </li>
+              }
+            </ul>
+            @if (bloco.total > bloco.itens.length) {
+              <button type="button" class="btn btn-secundario btn-sm pv-fila__alternar" (click)="mostrarTodos(bloco.tipo)">Mostrar todos ({{ bloco.total }})</button>
+            }
+          </section>
+        }
+
+        @if (adiados().length > 0) {
+          <section class="card pv-fila" aria-label="Adiados">
+            <button type="button" class="btn btn-secundario btn-sm pv-fila__alternar" (click)="verAdiados.set(!verAdiados())" [attr.aria-expanded]="verAdiados()">
+              Adiados ({{ adiados().length }})
+            </button>
+            @if (verAdiados()) {
+              <ul class="pv-fila__lista">
+                @for (item of adiados(); track item.chaves[0]) {
+                  <li class="pv-fila__item">
+                    <div class="pv-fila__linha">
+                      <div class="pv-fila__texto">
+                        <strong>{{ item.titulo }}</strong>
+                        <span class="pv-tabela__auxiliar">
+                          {{ item.clienteFinalNome ?? 'Sem cliente final' }} · volta em {{ item.adiadoAte | date:'dd/MM/yyyy' }} · {{ item.motivo }}@if (item.adiadoPor) { ({{ item.adiadoPor }}) }
+                        </span>
+                      </div>
+                      @if (item.valor !== null) {
+                        <span class="pv-numero pv-fila__valor">{{ item.valor | currency:'BRL' }}</span>
+                      }
+                      <button type="button" class="btn btn-secundario btn-sm" (click)="retomar(item)"
+                              [attr.aria-label]="'Voltar para a fila: ' + item.titulo">Voltar para a fila</button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      } @else if (!erro()) {
+        <div class="card"><div class="card-body"><p class="pv-formulario__ajuda">Carregando...</p></div></div>
+      }
+    }
+  </div>
+</div>

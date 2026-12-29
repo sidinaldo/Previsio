@@ -11,6 +11,7 @@ import { FormasPagamentoComponent } from '../../shared/formas-pagamento/formas-p
 import { MeuWhatsAppComponent } from '../../shared/meu-whatsapp/meu-whatsapp.component';
 import { ResumoSemanalComponent } from '../../shared/resumo-semanal/resumo-semanal.component';
 import { ClientesFinaisComponent } from '../../shared/clientes-finais/clientes-finais.component';
+import { ConfiguracaoFilaComponent } from '../../shared/configuracao-fila/configuracao-fila.component';
 import { LimiteDesvioComponent } from '../../shared/limite-desvio/limite-desvio.component';
 import { BpoService } from '../../core/bpo.service';
 
@@ -23,7 +24,7 @@ import { BpoService } from '../../core/bpo.service';
   selector: 'app-configuracoes',
   imports: [
     ConferenciaBlingComponent, FluxoCaixaComponent, CategoriasComponent, FormasPagamentoComponent, AlertasVencimentoComponent,
-    ResumoSemanalComponent, ClientesFinaisComponent, LimiteDesvioComponent, MeuWhatsAppComponent
+    ResumoSemanalComponent, ClientesFinaisComponent, ConfiguracaoFilaComponent, LimiteDesvioComponent, MeuWhatsAppComponent
   ],
   template: `
     <div class="main-content">
@@ -38,6 +39,7 @@ import { BpoService } from '../../core/bpo.service';
           @if (sessao.clienteId(); as id) {
             @if (bpo.ativo() && sessao.gereUsuarios()) {
               <app-clientes-finais id="clientes-finais" />
+              <app-configuracao-fila id="fila" />
             }
             <!-- As configurações da rede toda são de quem vê todos os clientes finais -->
             @if (!sessao.soCarteira()) {

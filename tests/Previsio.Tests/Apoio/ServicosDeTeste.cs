@@ -494,6 +494,13 @@ public static class ServicosDeTeste
             logger);
     }
 
+    public static Previsio.Aplicacao.Fila.FilaService Fila(PrevisioDbContext db, AvisosService avisos, TimeProvider relogio)
+    {
+        return new Previsio.Aplicacao.Fila.FilaService(
+            new Repositorio<Cliente>(db), new Repositorio<Empresa>(db), new Repositorio<Aviso>(db), new Repositorio<NotaFiscal>(db),
+            new Repositorio<ContaPagarSincronizada>(db), new Repositorio<AdiamentoFila>(db), new Repositorio<Usuario>(db), avisos, relogio);
+    }
+
     public static AvisosService AvisosService(
         PrevisioDbContext db,
         IEnvioEmail email,

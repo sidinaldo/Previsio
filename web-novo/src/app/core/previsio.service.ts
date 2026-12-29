@@ -54,6 +54,8 @@ import {
   Usuario,
   VencimentoDia,
   AlertasClienteFinal,
+  ConfiguracaoFila,
+  Fila,
   AlteracaoAlertasClienteFinal,
   AlteracaoClienteFinal,
   ClienteFinal,
@@ -542,6 +544,31 @@ export class PrevisioService {
 
   alterarAlertasClienteFinal(clienteFinalId: number, dados: AlteracaoAlertasClienteFinal): Observable<AlertasClienteFinal> {
     return this.doCliente(url => this.http.put<AlertasClienteFinal>(`${url}/clientes-finais/${clienteFinalId}/alertas`, dados));
+  }
+
+  obterFila(clienteFinalId: number | null): Observable<Fila> {
+    let params = new HttpParams();
+    if (clienteFinalId !== null) {
+      params = params.set('clienteFinalId', String(clienteFinalId));
+    }
+    return this.doCliente(url => this.http.get<Fila>(`${url}/fila`, { params }));
+  }
+
+  /** ate: aaaa-MM-dd, o dia em que volta para a fila. */
+  adiarFila(chaves: string[], ate: string, motivo: string): Observable<boolean> {
+    return this.doCliente(url => this.http.post<boolean>(`${url}/fila/adiar`, { chaves, ate, motivo }));
+  }
+
+  retomarFila(chaves: string[]): Observable<boolean> {
+    return this.doCliente(url => this.http.post<boolean>(`${url}/fila/retomar`, { chaves }));
+  }
+
+  obterConfiguracaoFila(): Observable<ConfiguracaoFila> {
+    return this.doCliente(url => this.http.get<ConfiguracaoFila>(`${url}/fila/configuracao`));
+  }
+
+  alterarConfiguracaoFila(dados: ConfiguracaoFila): Observable<ConfiguracaoFila> {
+    return this.doCliente(url => this.http.put<ConfiguracaoFila>(`${url}/fila/configuracao`, dados));
   }
 
   obterUsoBpo(): Observable<UsoBpo> {
