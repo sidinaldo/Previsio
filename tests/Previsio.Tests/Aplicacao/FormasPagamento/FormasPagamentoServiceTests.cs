@@ -99,7 +99,7 @@ public class FormasPagamentoServiceTests
         await servico.SalvarRegraAsync(_rede.Id, null, new NovaRegraFormaPagamentoDto { CnpjFornecedor = "12345678000199", Forma = "Boleto" }, CancellationToken.None);
         Assert.Equal("Boleto", _db.RegrasFormaPagamento.Single().Forma);
 
-        ConfiguracaoFormasPagamentoDto semRegra = (await servico.RemoverRegraAsync(_rede.Id, regra.Id, CancellationToken.None)).Valor!;
+        ConfiguracaoFormasPagamentoDto semRegra = (await servico.RemoverRegraAsync(_rede.Id, regra.Id, false, CancellationToken.None)).Valor!;
         Assert.Empty(semRegra.Regras);
 
         ConfiguracaoFormasPagamentoDto semPadrao = (await servico.AlterarPadraoAsync(

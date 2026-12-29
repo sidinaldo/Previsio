@@ -213,7 +213,11 @@ builder.Services.AddCors(opcoes =>
 });
 
 // Usuário de cliente final de BPO: só as rotas de consulta marcadas com [PermiteClienteFinal]
-builder.Services.AddControllers(opcoes => opcoes.Filters.Add(new BloqueioClienteFinalFiltro()));
+builder.Services.AddControllers(opcoes =>
+{
+    opcoes.Filters.Add(new BloqueioClienteFinalFiltro());
+    opcoes.Filters.Add(new BloqueioCarteiraFiltro());
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(opcoes =>
 {

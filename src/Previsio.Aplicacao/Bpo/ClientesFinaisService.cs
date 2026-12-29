@@ -61,6 +61,12 @@ public class ClientesFinaisService
             .Select(g => new { Id = g.Key, Quantidade = g.Count() })
             .ToListAsync(cancelamento);
 
+        List<Usuario> operadores = await _usuarios.ConsultarSomenteLeitura()
+            .Include(u => u.Carteira)
+            .Where(u => u.ClienteId == clienteId && u.Ativo && u.SoCarteira)
+            .OrderBy(u => u.Nome)
+            .ToListAsync(cancelamento);
+
         var resposta = new List<ClienteFinalDto>();
         foreach (ClienteFinal clienteFinal in lista)
         {
@@ -75,6 +81,8 @@ public class ClientesFinaisService
             {
                 dto.QuantidadeUsuarios = deUsuarios.Quantidade;
             }
+            dto.Operadores = operadores.Where(o => o.VeClienteFinal(clienteFinal.Id)).Select(o => o.Nome).ToList();
+            dto.SemOperador = clienteFinal.Ativo && operadores.Count > 0 && dto.Operadores.Count == 0;
             resposta.Add(dto);
         }
         return Resultado<List<ClienteFinalDto>>.Ok(resposta);

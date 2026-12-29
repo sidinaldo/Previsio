@@ -16,6 +16,9 @@ public class UsuarioDto
     // Usuário de um cliente final de BPO: só consulta as empresas desse cliente final
     public int? ClienteFinalId { get; set; }
     public string? ClienteFinalNome { get; set; }
+    // Equipe do BPO: só vê os clientes finais da carteira (ids em Carteira, que só vem no cadastro de usuários)
+    public bool SoCarteira { get; set; }
+    public List<int> Carteira { get; set; } = new List<int>();
     // Só no login e em /auth/eu: a rede do usuário está no modo BPO (mostra o filtro por cliente final)
     public bool RedeBpo { get; set; }
     // Só consulta (painel, dossiê, contas, notas): o menu não mostra cadastro nem configuração

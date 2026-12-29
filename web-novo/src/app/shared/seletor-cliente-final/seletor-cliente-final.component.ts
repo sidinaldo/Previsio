@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { BpoService, SEM_CLIENTE_FINAL } from '../../core/bpo.service';
+import { SessaoService } from '../../core/sessao.service';
 
 /**
  * Escolha do cliente final no painel e no dossiê. Só aparece para o BPO (rede comum e usuário
@@ -20,7 +21,9 @@ import { BpoService, SEM_CLIENTE_FINAL } from '../../core/bpo.service';
           @for (clienteFinal of bpo.clientesFinais(); track clienteFinal.id) {
             <option [value]="clienteFinal.id">{{ clienteFinal.nome }}@if (!clienteFinal.ativo) { (desativado)}</option>
           }
-          <option [value]="semClienteFinal">Sem cliente final</option>
+          @if (!sessao.soCarteira()) {
+            <option [value]="semClienteFinal">Sem cliente final</option>
+          }
         </select>
       </div>
     }
@@ -28,6 +31,7 @@ import { BpoService, SEM_CLIENTE_FINAL } from '../../core/bpo.service';
 })
 export class SeletorClienteFinalComponent {
   protected readonly bpo = inject(BpoService);
+  protected readonly sessao = inject(SessaoService);
   protected readonly semClienteFinal = SEM_CLIENTE_FINAL;
 
   protected readonly valor = computed(() => {

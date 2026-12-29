@@ -36,7 +36,7 @@ describe('FormasPagamentoComponent', () => {
       salvarRegraFormaPagamento: vi.fn(() => of(dados)),
       removerRegraFormaPagamento: vi.fn(() => of({ ...dados, regras: [] }))
     };
-    TestBed.configureTestingModule({ imports: [FormasPagamentoComponent], providers: [erpDeTeste(), provideBpoDeTeste(bpo), { provide: SessaoService, useValue: { clienteId: signal(7) } }, { provide: PrevisioService, useValue: api }] });
+    TestBed.configureTestingModule({ imports: [FormasPagamentoComponent], providers: [erpDeTeste(), provideBpoDeTeste(bpo), { provide: SessaoService, useValue: { clienteId: signal(7), soCarteira: signal(false) } }, { provide: PrevisioService, useValue: api }] });
     const fixture = TestBed.createComponent(FormasPagamentoComponent);
     fixture.componentRef.setInput('clienteId', 7);
     fixture.autoDetectChanges();

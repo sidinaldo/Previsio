@@ -12,6 +12,7 @@ namespace Previsio.Aplicacao.Bpo;
 /// Quem chama já conferiu que o usuário pode acessar a rede (ClienteId); isto só estreita.
 /// - Usuário de cliente final: sempre o dele; pedir outro responde 403.
 /// - Usuário do BPO e admin: o pedido (ou nenhum filtro), desde que o cliente final seja desta rede.
+/// - Equipe do BPO restrita à carteira: o filtro global do banco só mostra os clientes finais dela.
 /// - Rede que não é BPO: o filtro não existe (404 se pedido).
 /// </summary>
 public class EscopoClienteFinalService
@@ -58,6 +59,10 @@ public class EscopoClienteFinalService
         }
         if (pedido.Value == FiltroClienteFinal.SemClienteFinal)
         {
+            if (usuario.SoCarteira())
+            {
+                return Resultado<int?>.Proibido();
+            }
             return Resultado<int?>.Ok(FiltroClienteFinal.SemClienteFinal);
         }
         int id = pedido.Value;

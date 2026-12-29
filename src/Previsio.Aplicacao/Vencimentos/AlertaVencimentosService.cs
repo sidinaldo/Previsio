@@ -225,9 +225,10 @@ public class AlertaVencimentosService
             return;
         }
         List<Usuario> usuarios = await _usuarios.ConsultarSomenteLeitura()
+            .Include(u => u.Carteira)
             .Where(u => u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteId == cliente.Id)
             .ToListAsync(cancelamento);
-        List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null).ToList();
+        List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null && u.VeClienteFinal(null)).ToList();
         int clienteId = cliente.Id;
         List<ClienteFinal> finais = await _clientes.ConsultarSomenteLeitura()
             .Where(c => c.Id == clienteId)

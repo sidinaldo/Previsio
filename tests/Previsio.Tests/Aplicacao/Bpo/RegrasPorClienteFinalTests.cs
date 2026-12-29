@@ -64,7 +64,7 @@ public class RegrasPorClienteFinalTests
         Assert.Single(geral.Regras);
 
         // Remover a do cliente final não mexe na geral
-        ConfiguracaoCategoriasDto semRegra = (await servico.RemoverRegraAsync(_c.Bpo.Id, alfa.Regras.Single().Id, CancellationToken.None)).Valor!;
+        ConfiguracaoCategoriasDto semRegra = (await servico.RemoverRegraAsync(_c.Bpo.Id, alfa.Regras.Single().Id, false, CancellationToken.None)).Valor!;
         Assert.Empty(semRegra.Regras);
         Assert.Equal("Fretes", semRegra.CategoriaPadrao);
         Assert.Null(_db.RegrasCategoria.Single().ClienteFinalId);

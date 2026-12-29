@@ -57,4 +57,32 @@ describe('ConfiguracoesComponent', () => {
     expect(colunas.querySelector('#alerta-hora')).not.toBeNull();
     api.verify();
   });
+
+  it('quem só vê a carteira tem só categorias e formas dos clientes finais dela, sem o geral do BPO', async () => {
+    localStorage.setItem('previsio.sessao', JSON.stringify({
+      token: 't', expiraEm: '2099-01-01T00:00:00Z',
+      usuario: { id: 4, clienteId: 7, nome: 'Analista', email: 'an@bpo.com', perfil: 'Cliente', ativo: true, ultimoAcessoEm: null, redeBpo: true, soCarteira: true }
+    }));
+    TestBed.configureTestingModule({
+      imports: [ConfiguracoesComponent],
+      providers: [erpDeTeste(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const fixture = TestBed.createComponent(ConfiguracoesComponent);
+    fixture.autoDetectChanges();
+    const api = TestBed.inject(HttpTestingController);
+    api.expectOne(`${API}/clientes/7/clientes-finais`).flush([
+      { id: 10, nome: 'Auto Peças Alfa', destinoAlertas: 'Bpo', ativo: true, quantidadeEmpresas: 1, quantidadeUsuarios: 0 }
+    ]);
+    api.expectOne(`${API}/auth/whatsapp`).flush({ telefone: null, optIn: false, recebeAlertasDaRede: true });
+    await fixture.whenStable();
+    const tela = fixture.nativeElement as HTMLElement;
+
+    // Nenhuma chamada sem o cliente final (a API recusaria)
+    api.expectOne(`${API}/clientes/7/categorias?clienteFinalId=10`);
+    api.expectOne(`${API}/clientes/7/formas-pagamento?clienteFinalId=10`);
+    api.verify();
+    const titulos = Array.from(tela.querySelectorAll('.pv-secao__cabecalho h2')).map(h => h.textContent!.trim());
+    expect(titulos).toEqual(['Categorias', 'Formas de pagamento', 'Meu WhatsApp']);
+    expect(Array.from(tela.querySelectorAll('#categorias-escopo option')).map(o => o.textContent!.trim())).toEqual(['Auto Peças Alfa']);
+  });
 });

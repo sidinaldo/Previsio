@@ -142,6 +142,7 @@ public class ClientesController : PrevisioControllerBase
     }
 
     [HttpPost("{clienteId:int}/empresas")]
+    [SoQuemVeTodos]
     public async Task<ActionResult<EmpresaDto>> CriarEmpresa(
         int clienteId, NovaEmpresaDto dados, CancellationToken cancelamento)
     {

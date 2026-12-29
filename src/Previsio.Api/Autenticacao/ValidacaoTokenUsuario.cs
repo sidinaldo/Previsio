@@ -43,13 +43,25 @@ public static class ValidacaoTokenUsuario
                 u.CarimboSeguranca,
                 ClienteAtivo = u.Cliente == null || u.Cliente.Ativo,
                 // Usuário de cliente final: o cliente final precisa estar ativo
-                ClienteFinalAtivo = u.ClienteFinal == null || u.ClienteFinal.Ativo
+                ClienteFinalAtivo = u.ClienteFinal == null || u.ClienteFinal.Ativo,
+                SoCarteira = u.SoCarteira && u.Perfil == PerfilUsuario.Cliente && u.ClienteFinalId == null
+                    && u.Cliente != null && u.Cliente.EhBpo,
+                Carteira = u.Carteira.Select(c => c.ClienteFinalId).ToList()
             })
             .FirstOrDefaultAsync(contexto.HttpContext.RequestAborted);
 
         if (situacao == null || !situacao.Ativo || !situacao.ClienteAtivo || !situacao.ClienteFinalAtivo || situacao.CarimboSeguranca != carimbo)
         {
             contexto.Fail("Usuário inativo ou token revogado.");
+            return;
+        }
+
+        if (situacao.SoCarteira)
+        {
+            // Lida a cada chamada: o filtro global do banco recorta tudo por ela
+            var identidade = new ClaimsIdentity();
+            identidade.AddClaim(new Claim(ClaimsPrevisio.Carteira, string.Join(",", situacao.Carteira)));
+            contexto.Principal.AddIdentity(identidade);
         }
     }
 }

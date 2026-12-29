@@ -16,7 +16,7 @@
             }
           </button>
         }
-        @if (!mostrarFormulario()) {
+        @if (!mostrarFormulario() && !sessao.soCarteira()) {
           <button type="button" class="btn btn-info" (click)="abrirNovo()">
             <i class="material-icons" aria-hidden="true">add</i> Nova empresa
           </button>

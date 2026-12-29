@@ -4,6 +4,7 @@ using Previsio.Aplicacao.Clientes;
 using Previsio.Aplicacao.Vencimentos;
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.Autenticacao;
+using Previsio.Api.Autenticacao;
 
 namespace Previsio.Api.Controllers;
 
@@ -34,6 +35,7 @@ public class AlertasVencimentoController : PrevisioControllerBase
     }
 
     [HttpPut]
+    [SoQuemVeTodos]
     public async Task<ActionResult<AlertasVencimentoDto>> Alterar(int clienteId, AlertasVencimentoDto dados, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))

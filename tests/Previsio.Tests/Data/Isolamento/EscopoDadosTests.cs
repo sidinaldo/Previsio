@@ -72,4 +72,26 @@ public class EscopoDadosTests
             Assert.Equal(4, escopo.ClienteId);
         }
     }
+
+    [Fact]
+    public void Carteira_vem_do_usuario_e_a_rede_declarada_nao_recorta()
+    {
+        var livre = new EscopoDados(() => UsuarioDeTeste.Principal(5, Perfis.Cliente, 7));
+        var restrito = new EscopoDados(() => UsuarioDeTeste.PrincipalDaCarteira(7, 5, 10, 11));
+        var vazia = new EscopoDados(() => UsuarioDeTeste.PrincipalDaCarteira(7, 5));
+
+        Assert.Null(livre.Carteira);
+        Assert.Equal(new[] { 10, 11 }, restrito.Carteira!.ToArray());
+        Assert.Empty(vazia.Carteira!);
+        using (restrito.UsarRede(7))
+        {
+            Assert.Null(restrito.Carteira);
+            using (restrito.UsarCarteira(7, new[] { 12 }))
+            {
+                Assert.Equal(new[] { 12 }, restrito.Carteira!.ToArray());
+                Assert.Equal(7, restrito.ClienteId);
+            }
+        }
+        Assert.Equal(2, restrito.Carteira!.Count);
+    }
 }

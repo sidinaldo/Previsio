@@ -14,4 +14,8 @@ public class NovoUsuarioDto
 
     // Só na rede BPO: usuário de um cliente final (perfil Cliente, só consulta). Vazio = usuário do BPO
     public int? ClienteFinalId { get; set; }
+
+    // Só para a equipe do BPO (perfil Cliente): vê apenas os clientes finais da Carteira
+    public bool SoCarteira { get; set; }
+    public List<int>? Carteira { get; set; }
 }

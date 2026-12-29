@@ -65,6 +65,11 @@ import { CarregandoDirective } from '../carregando.directive';
                           @if (!clienteFinal.ativo) {
                             <span class="badge badge-default ml-1">Desativado</span>
                           }
+                          @if (clienteFinal.semOperador) {
+                            <div><span class="badge badge-warning">Sem operador</span></div>
+                          } @else if (clienteFinal.operadores?.length) {
+                            <span class="pv-tabela__auxiliar pv-clientes-finais__operadores">Carteira de {{ clienteFinal.operadores!.join(', ') }}</span>
+                          }
                         }
                       </td>
                       <td class="text-right">{{ clienteFinal.quantidadeEmpresas }}</td>
@@ -123,6 +128,7 @@ import { CarregandoDirective } from '../carregando.directive';
           </form>
           <p class="pv-formulario__ajuda">
             Ligue cada CNPJ ao cliente final na tela Empresas e crie os usuários dele em Usuários.
+            "Sem operador" é o cliente final que não está na carteira de ninguém da equipe (veja em Usuários).
             Desativar tira o acesso dos usuários do cliente final na hora; os CNPJs continuam com o BPO.
           </p>
         </div>

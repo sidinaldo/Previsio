@@ -43,6 +43,8 @@ public class AlertaWhatsAppService
     private readonly AlertaVencimentosOptions _opcoes;
     private readonly FormasPagamentoOptions _opcoesFormas;
 
+    private readonly IEscopoDados? _escopo;
+
     public AlertaWhatsAppService(
         IRepositorio<Cliente> clientes,
         IRepositorio<Usuario> usuarios,
@@ -55,8 +57,10 @@ public class AlertaWhatsAppService
         TimeProvider relogio,
         ILogger<AlertaWhatsAppService> logger,
         IOptions<AlertaVencimentosOptions> opcoes,
-        IOptions<FormasPagamentoOptions> opcoesFormas)
+        IOptions<FormasPagamentoOptions> opcoesFormas,
+        IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _clientes = clientes;
         _usuarios = usuarios;
         _empresas = empresas;
@@ -96,6 +100,7 @@ public class AlertaWhatsAppService
             try
             {
                 List<Usuario> destinatarios = await DestinatariosWhatsApp.Da(_usuarios.ConsultarSomenteLeitura(), cliente.Id)
+                    .Include(u => u.Carteira)
                     .OrderBy(u => u.Id)
                     .ToListAsync(cancelamento);
                 if (destinatarios.Count == 0)
@@ -109,7 +114,20 @@ public class AlertaWhatsAppService
                 }
                 foreach (Usuario usuario in destinatarios)
                 {
-                    await _envio.EnviarAsync(cliente.Id, usuario, TipoEnvioWhatsApp.Vencimentos, hoje, texto, cancelamento);
+                    string? doUsuario = texto;
+                    if (cliente.EhBpo && usuario.SoCarteira)
+                    {
+                        // Só os clientes finais da carteira dele: o filtro do banco recorta tudo
+                        using (EscopoDadosOpcional.Carteira(_escopo, usuario))
+                        {
+                            doUsuario = await MontarTextoAsync(cliente, hoje, cancelamento);
+                        }
+                    }
+                    if (doUsuario == null)
+                    {
+                        continue;
+                    }
+                    await _envio.EnviarAsync(cliente.Id, usuario, TipoEnvioWhatsApp.Vencimentos, hoje, doUsuario, cancelamento);
                 }
             }
             catch (OperationCanceledException)

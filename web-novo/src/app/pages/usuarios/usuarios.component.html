@@ -83,12 +83,21 @@
               <div class="form-group pv-formulario__campo">
                 <label for="usuario-cliente-final" class="bmd-label-floating">Cliente final</label>
                 <select id="usuario-cliente-final" class="form-control" name="clienteFinalId" [(ngModel)]="clienteFinalId">
-                  <option [ngValue]="null">Usuário do BPO (vê todos)</option>
+                  <option [ngValue]="null">Usuário do BPO</option>
                   @for (clienteFinal of bpo.clientesFinais(); track clienteFinal.id) {
                     @if (clienteFinal.ativo || clienteFinal.id === clienteFinalId()) {
                       <option [ngValue]="clienteFinal.id">{{ clienteFinal.nome }} (só consulta)</option>
                     }
                   }
+                </select>
+              </div>
+            }
+            @if (mostrarCarteira()) {
+              <div class="form-group pv-formulario__campo">
+                <label for="usuario-acesso" class="bmd-label-floating">Acesso</label>
+                <select id="usuario-acesso" class="form-control" name="soCarteira" [(ngModel)]="soCarteira">
+                  <option [ngValue]="false">Todos os clientes finais</option>
+                  <option [ngValue]="true">Só a carteira</option>
                 </select>
               </div>
             }
@@ -104,6 +113,29 @@
                      [(ngModel)]="senha">
             </div>
           </div>
+          @if (mostrarCarteira() && soCarteira()) {
+            <fieldset class="pv-acesso">
+              <legend class="pv-rotulo">Clientes finais da carteira</legend>
+              <div class="pv-acesso__lista">
+              @for (clienteFinal of bpo.clientesFinais(); track clienteFinal.id) {
+                @if (clienteFinal.ativo || carteira().includes(clienteFinal.id)) {
+                  <div class="form-check">
+                    <label class="form-check-label">
+                      <input class="form-check-input" type="checkbox" [checked]="carteira().includes(clienteFinal.id)"
+                             (change)="marcarNaCarteira(clienteFinal.id, $event)">
+                      {{ clienteFinal.nome }}@if (!clienteFinal.ativo) { (desativado)}
+                      <span class="form-check-sign"><span class="check"></span></span>
+                    </label>
+                  </div>
+                }
+              }
+              </div>
+              <p class="pv-formulario__ajuda">
+                Vê, exporta e recebe alertas só destes clientes finais, e não muda as configurações gerais do BPO.
+                O mesmo cliente final pode estar em mais de uma carteira.
+              </p>
+            </fieldset>
+          }
         </div>
         <div class="pv-formulario__acoes">
           @if (editando(); as u) {
@@ -166,6 +198,9 @@
                     {{ rotuloPerfil(usuario.perfil) }}
                     @if (usuario.clienteFinalNome) {
                       <span class="pv-tabela__auxiliar">Cliente final: {{ usuario.clienteFinalNome }}</span>
+                    }
+                    @if (usuario.soCarteira) {
+                      <span class="pv-tabela__auxiliar">Só a carteira: {{ nomesDaCarteira(usuario) }}</span>
                     }
                   </td>
                   @if (ehAdmin()) {

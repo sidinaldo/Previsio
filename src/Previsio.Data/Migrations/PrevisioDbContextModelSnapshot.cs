@@ -398,6 +398,21 @@ namespace Previsio.Data.Migrations
                     b.ToTable("clientes", (string)null);
                 });
 
+            modelBuilder.Entity("Previsio.Core.Entidades.ClienteDaCarteira", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClienteFinalId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UsuarioId", "ClienteFinalId");
+
+                    b.HasIndex("ClienteFinalId");
+
+                    b.ToTable("carteiras_usuarios", (string)null);
+                });
+
             modelBuilder.Entity("Previsio.Core.Entidades.ClienteFinal", b =>
                 {
                     b.Property<int>("Id")
@@ -1568,6 +1583,9 @@ namespace Previsio.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<bool>("SoCarteira")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("UltimoAcessoEm")
                         .HasColumnType("timestamp with time zone");
 
@@ -1644,6 +1662,25 @@ namespace Previsio.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Plano");
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.ClienteDaCarteira", b =>
+                {
+                    b.HasOne("Previsio.Core.Entidades.ClienteFinal", "ClienteFinal")
+                        .WithMany()
+                        .HasForeignKey("ClienteFinalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Previsio.Core.Entidades.Usuario", "Usuario")
+                        .WithMany("Carteira")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClienteFinal");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Previsio.Core.Entidades.ClienteFinal", b =>
@@ -1901,6 +1938,11 @@ namespace Previsio.Data.Migrations
             modelBuilder.Entity("Previsio.Core.Entidades.NotaFiscal", b =>
                 {
                     b.Navigation("Parcelas");
+                });
+
+            modelBuilder.Entity("Previsio.Core.Entidades.Usuario", b =>
+                {
+                    b.Navigation("Carteira");
                 });
 #pragma warning restore 612, 618
         }

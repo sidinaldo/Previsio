@@ -138,10 +138,10 @@ public class CategoriasServiceTests
         await _db.SaveChangesAsync();
         CategoriasService servico = Servico();
 
-        Resultado<ConfiguracaoCategoriasDto> deOutra = await servico.RemoverRegraAsync(outra.Id, regra.Id, CancellationToken.None);
+        Resultado<ConfiguracaoCategoriasDto> deOutra = await servico.RemoverRegraAsync(outra.Id, regra.Id, false, CancellationToken.None);
         Assert.Equal(TipoResultado.NaoEncontrado, deOutra.Tipo);
 
-        Resultado<ConfiguracaoCategoriasDto> removida = await servico.RemoverRegraAsync(_rede.Id, regra.Id, CancellationToken.None);
+        Resultado<ConfiguracaoCategoriasDto> removida = await servico.RemoverRegraAsync(_rede.Id, regra.Id, false, CancellationToken.None);
         Assert.True(removida.Sucesso);
         Assert.Empty(_db.RegrasCategoria);
     }

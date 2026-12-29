@@ -228,10 +228,11 @@ public class FormasPagamentoService
     }
 
     public async Task<Resultado<ConfiguracaoFormasPagamentoDto>> RemoverRegraAsync(
-        int clienteId, int regraId, CancellationToken cancelamento)
+        int clienteId, int regraId, bool soDeClienteFinal, CancellationToken cancelamento)
     {
         RegraFormaPagamento? regra = await _regras.Consultar()
-            .FirstOrDefaultAsync(r => r.Id == regraId && r.ClienteId == clienteId, cancelamento);
+            .FirstOrDefaultAsync(r => r.Id == regraId && r.ClienteId == clienteId
+                && (!soDeClienteFinal || r.ClienteFinalId != null), cancelamento);
         if (regra == null)
         {
             return Resultado<ConfiguracaoFormasPagamentoDto>.NaoEncontrado(MensagemRegraNaoEncontrada);

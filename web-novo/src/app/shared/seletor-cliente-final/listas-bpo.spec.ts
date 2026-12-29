@@ -49,7 +49,7 @@ async function montar<T>(componente: Type<T>, ativo: boolean) {
     imports: [componente],
     providers: [erpDeTeste(), provideRouter([]), provideBpoDeTeste(bpo),
       { provide: PrevisioService, useValue: servico },
-      { provide: SessaoService, useValue: { clienteId: signal(5), ehAdmin: signal(false), somenteConsulta: signal(false) } },
+      { provide: SessaoService, useValue: { clienteId: signal(5), ehAdmin: signal(false), somenteConsulta: signal(false), soCarteira: signal(false) } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } }
     ]
   });

@@ -213,10 +213,11 @@ public class CategoriasService
     }
 
     public async Task<Resultado<ConfiguracaoCategoriasDto>> RemoverRegraAsync(
-        int clienteId, int regraId, CancellationToken cancelamento)
+        int clienteId, int regraId, bool soDeClienteFinal, CancellationToken cancelamento)
     {
         RegraCategoria? regra = await _regras.Consultar()
-            .FirstOrDefaultAsync(r => r.Id == regraId && r.ClienteId == clienteId, cancelamento);
+            .FirstOrDefaultAsync(r => r.Id == regraId && r.ClienteId == clienteId
+                && (!soDeClienteFinal || r.ClienteFinalId != null), cancelamento);
         if (regra == null)
         {
             return Resultado<ConfiguracaoCategoriasDto>.NaoEncontrado(MensagemRegraNaoEncontrada);

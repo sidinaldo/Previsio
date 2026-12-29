@@ -1,3 +1,4 @@
+using Previsio.Aplicacao.Comum;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Previsio.Core.Abstracoes;
@@ -43,6 +44,8 @@ public class AvisosService
     private readonly TimeProvider _relogio;
     private readonly ILogger<AvisosService> _logger;
 
+    private readonly IEscopoDados? _escopo;
+
     public AvisosService(
         IRepositorio<Cliente> clientes,
         IRepositorio<Aviso> avisos,
@@ -54,8 +57,10 @@ public class AvisosService
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger<AvisosService> logger)
+        ILogger<AvisosService> logger,
+        IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _clientes = clientes;
         _avisos = avisos;
         _usuarios = usuarios;
@@ -77,6 +82,8 @@ public class AvisosService
         await UmPorVez.WaitAsync(cancelamento);
         try
         {
+            // Os avisos são da rede toda: quem só vê a própria carteira não pode fechar nem repetir os dos outros
+            using IDisposable? rede = clienteId.HasValue ? EscopoDadosOpcional.Rede(_escopo, clienteId.Value) : null;
             IQueryable<Cliente> consulta = _clientes.Consultar().Include(c => c.Empresas).Where(c => c.Ativo);
             if (clienteId.HasValue)
             {
@@ -122,12 +129,14 @@ public class AvisosService
         {
             List<Usuario> usuarios = await _usuarios.Consultar()
                 .Include(u => u.Cliente)
+                .Include(u => u.Carteira)
                 .Where(u => u.Ativo)
                 .ToListAsync(cancelamento);
 
+            Dictionary<int, int> clienteFinalDaEmpresa = await ClienteFinalPorEmpresaAsync(cancelamento);
             foreach (Usuario usuario in usuarios)
             {
-                List<Aviso> visiveis = VisiveisPara(usuario, novos);
+                List<Aviso> visiveis = VisiveisPara(usuario, novos, clienteFinalDaEmpresa);
                 if (visiveis.Count == 0)
                 {
                     continue;
@@ -172,7 +181,7 @@ public class AvisosService
         }
         if (usuario.ClienteFinalId.HasValue)
         {
-            // Usuário de cliente final de BPO: só os avisos das empresas dele (os da rede ficam com o BPO)
+            // Usuário de cliente final de BPO (a carteira da equipe é recortada pelo filtro do banco): só os avisos das empresas dele (os da rede ficam com o BPO)
             List<int> empresas = await EmpresasDoClienteFinalAsync(usuario.ClienteFinalId.Value, cancelamento);
             consulta = consulta.Where(a => a.EmpresaId != null && empresas.Contains(a.EmpresaId.Value));
         }
@@ -267,7 +276,17 @@ public class AvisosService
             .ToListAsync(cancelamento);
     }
 
-    private static List<Aviso> VisiveisPara(Usuario usuario, List<Aviso> avisos)
+    private async Task<Dictionary<int, int>> ClienteFinalPorEmpresaAsync(CancellationToken cancelamento)
+    {
+        var vinculos = await _clientes.ConsultarSomenteLeitura()
+            .SelectMany(c => c.Empresas)
+            .Where(e => e.ClienteFinalId != null)
+            .Select(e => new { e.Id, ClienteFinalId = e.ClienteFinalId!.Value })
+            .ToListAsync(cancelamento);
+        return vinculos.ToDictionary(v => v.Id, v => v.ClienteFinalId);
+    }
+
+    private static List<Aviso> VisiveisPara(Usuario usuario, List<Aviso> avisos, Dictionary<int, int> clienteFinalDaEmpresa)
     {
         if (usuario.Perfil == PerfilUsuario.Admin)
         {
@@ -284,7 +303,16 @@ public class AvisosService
             return new List<Aviso>();
         }
         int clienteId = usuario.ClienteId.Value;
-        return avisos.Where(a => a.ClienteId == clienteId).ToList();
+        List<Aviso> daRede = avisos.Where(a => a.ClienteId == clienteId).ToList();
+        if (!usuario.SoCarteira || !usuario.Cliente.EhBpo)
+        {
+            return daRede;
+        }
+        // Só a carteira: os avisos das empresas dos clientes finais dele
+        return daRede
+            .Where(a => a.EmpresaId.HasValue && clienteFinalDaEmpresa.ContainsKey(a.EmpresaId.Value)
+                && usuario.VeClienteFinal(clienteFinalDaEmpresa[a.EmpresaId.Value]))
+            .ToList();
     }
 
     private async Task<List<ProblemaAtual>> ProblemasDaRedeAsync(Cliente cliente, CancellationToken cancelamento)
@@ -311,7 +339,7 @@ public class AvisosService
                 && (n.Situacao == SituacaoNotaSoPdf.SemChave
                     || n.Situacao == SituacaoNotaSoPdf.SemCertificado
                     || n.Situacao == SituacaoNotaSoPdf.NaoResolvida))
-            .Select(n => new NotaSoPdf { Id = n.Id, ChaveAcesso = n.ChaveAcesso, Assunto = n.Assunto, Remetente = n.Remetente, NomeRemetente = n.NomeRemetente, Motivo = n.Motivo, EmpresaCaixaId = n.EmpresaCaixaId })
+            .Select(n => new NotaSoPdf { Id = n.Id, ChaveAcesso = n.ChaveAcesso, Assunto = n.Assunto, Remetente = n.Remetente, NomeRemetente = n.NomeRemetente, Motivo = n.Motivo, EmpresaCaixaId = n.EmpresaCaixaId, EmpresaDestinoId = n.EmpresaDestinoId })
             .ToListAsync(cancelamento);
         foreach (NotaSoPdf nota in soPdf)
         {
@@ -500,7 +528,7 @@ public class AvisosService
         problema.Titulo = Limitar(titulo, 200);
         problema.Mensagem = Limitar(nota.Motivo ?? "Chegou o PDF sem o XML. Anexe o XML ou peça ao fornecedor.", 500);
         problema.Link = "/pages/notas-pendentes";
-        problema.EmpresaId = nota.EmpresaCaixaId;
+        problema.EmpresaId = nota.EmpresaDestinoId ?? nota.EmpresaCaixaId;
         return problema;
     }
 

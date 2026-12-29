@@ -90,6 +90,11 @@ export class UsuariosComponent {
     }
     return true;
   });
+  /** Equipe do BPO: vê todos os clientes finais (padrão) ou só os da carteira. */
+  readonly soCarteira = signal(false);
+  readonly carteira = signal<number[]>([]);
+  /** O campo "Acesso" é da equipe do BPO: some para gestor e para usuário de cliente final. */
+  readonly mostrarCarteira = computed(() => this.mostrarClienteFinal() && this.clienteFinalId() === null);
   readonly enviando = signal(false);
 
   // Usuário sendo alterado no formulário; null = cadastro de um novo
@@ -125,6 +130,35 @@ export class UsuariosComponent {
       return cliente.nome;
     }
     return 'Cliente ' + usuario.clienteId;
+  }
+
+  nomesDaCarteira(usuario: Usuario): string {
+    const ids = usuario.carteira ?? [];
+    // Para o admin, a lista de clientes finais é a da rede aberta: nas outras, só a quantidade
+    const nomes = this.bpo.clientesFinais().filter(item => ids.includes(item.id)).map(item => item.nome);
+    if (nomes.length === ids.length && nomes.length > 0) {
+      return nomes.join(', ');
+    }
+    return ids.length + (ids.length === 1 ? ' cliente final' : ' clientes finais');
+  }
+
+  marcarNaCarteira(clienteFinalId: number, evento: Event): void {
+    const marcado = (evento.target as HTMLInputElement).checked;
+    const outros = this.carteira().filter(id => id !== clienteFinalId);
+    if (marcado) {
+      this.carteira.set([...outros, clienteFinalId]);
+      return;
+    }
+    this.carteira.set(outros);
+  }
+
+  /** Falta escolher algum cliente final para a carteira ligada. */
+  private carteiraVazia(): boolean {
+    if (this.mostrarCarteira() && this.soCarteira() && this.carteira().length === 0) {
+      this.erro.set('Escolha ao menos um cliente final para a carteira.');
+      return true;
+    }
+    return false;
   }
 
   trocarPerfil(perfil: string): void {
@@ -172,9 +206,17 @@ export class UsuariosComponent {
       }
     }
 
+    if (this.carteiraVazia()) {
+      return;
+    }
+
     const dados: NovoUsuario = { nome: nome, email: email, senha: senha, perfil: perfil, clienteId: clienteId };
     if (this.mostrarClienteFinal() && this.clienteFinalId() !== null) {
       dados.clienteFinalId = this.clienteFinalId();
+    }
+    if (this.mostrarCarteira() && this.soCarteira()) {
+      dados.soCarteira = true;
+      dados.carteira = this.carteira();
     }
     this.limparAvisos();
     this.enviando.set(true);
@@ -187,6 +229,10 @@ export class UsuariosComponent {
         this.nome.set('');
         this.email.set('');
         this.senha.set('');
+        this.soCarteira.set(false);
+        this.carteira.set([]);
+        // A lista de clientes finais mostra quem está sem operador
+        this.bpo.carregar();
         this.mensagem.set('Usuário cadastrado. Passe a senha provisória a ele.');
       },
       error: resposta => {
@@ -237,6 +283,8 @@ export class UsuariosComponent {
     this.perfil.set(usuario.perfil);
     this.clienteId.set(usuario.clienteId);
     this.clienteFinalId.set(usuario.clienteFinalId ?? null);
+    this.soCarteira.set(usuario.soCarteira === true);
+    this.carteira.set([...(usuario.carteira ?? [])]);
     this.formularioAberto.set(true);
     this.focarFormulario();
   }
@@ -289,6 +337,20 @@ export class UsuariosComponent {
       // 0 = passa a ser usuário do BPO
       dados.clienteFinalId = clienteFinalDepois ?? 0;
     }
+    if (this.carteiraVazia()) {
+      return;
+    }
+    if (this.mostrarCarteira()) {
+      const ligada = this.soCarteira();
+      const antes = [...(usuario.carteira ?? [])].sort().join(',');
+      const depois = [...this.carteira()].sort().join(',');
+      if (ligada !== (usuario.soCarteira === true) || (ligada && antes !== depois)) {
+        dados.soCarteira = ligada;
+        if (ligada) {
+          dados.carteira = this.carteira();
+        }
+      }
+    }
     let sucesso = 'Usuário alterado.';
     // Senha em branco mantém a atual
     if (this.senha() !== '') {
@@ -338,6 +400,8 @@ export class UsuariosComponent {
     this.perfil.set(PERFIL_CLIENTE);
     this.clienteId.set(null);
     this.clienteFinalId.set(null);
+    this.soCarteira.set(false);
+    this.carteira.set([]);
   }
 
   private limparAvisos(): void {

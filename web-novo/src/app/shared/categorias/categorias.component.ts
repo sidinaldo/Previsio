@@ -5,6 +5,7 @@ import { formatarCnpj } from '../../core/implantacao';
 import { mensagemDaApi } from '../../core/mensagem-erro';
 import { ConfiguracaoCategorias, FornecedorDaRede, RegraCategoria } from '../../core/previsio.models';
 import { PrevisioService } from '../../core/previsio.service';
+import { SessaoService } from '../../core/sessao.service';
 import { CarregandoDirective } from '../carregando.directive';
 import { EscopoRegrasComponent } from '../escopo-regras/escopo-regras.component';
 import { ErpService } from '../../core/erp.service';
@@ -154,6 +155,7 @@ export class CategoriasComponent {
   protected readonly erp = inject(ErpService).nome;
 
   private readonly api = inject(PrevisioService);
+  private readonly sessao = inject(SessaoService);
 
   readonly clienteId = input.required<number>();
   /** Cliente final do BPO em configuração; nulo = geral da rede. */
@@ -190,6 +192,11 @@ export class CategoriasComponent {
     effect(aoLimpar => {
       const id = this.clienteId();
       const clienteFinalId = this.clienteFinalId();
+      if (clienteFinalId === null && this.sessao.soCarteira()) {
+        // O geral é de quem vê todos: o seletor escolhe o primeiro cliente final da carteira
+        this.dados.set(null);
+        return;
+      }
       const busca = untracked(() => this.carregar(id, clienteFinalId));
       // Troca rápida: a resposta da escolha anterior não entra na tela da nova
       aoLimpar(() => busca.unsubscribe());

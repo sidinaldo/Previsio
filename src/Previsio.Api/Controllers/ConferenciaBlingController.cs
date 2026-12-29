@@ -3,6 +3,7 @@ using Previsio.Aplicacao.Clientes;
 using Previsio.Aplicacao.Conferencia;
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.Autenticacao;
+using Previsio.Api.Autenticacao;
 
 namespace Previsio.Api.Controllers;
 
@@ -31,6 +32,7 @@ public class ConferenciaBlingController : PrevisioControllerBase
     }
 
     [HttpPut]
+    [SoQuemVeTodos]
     public async Task<ActionResult<ConferenciaBlingDto>> Alterar(int clienteId, ConferenciaBlingDto dados, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))

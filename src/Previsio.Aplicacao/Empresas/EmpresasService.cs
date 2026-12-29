@@ -30,12 +30,16 @@ public class EmpresasService
     private readonly AcessoEmpresaService _acesso;
     private readonly IProtetorSegredos _protetor;
 
+    private readonly IEscopoDados? _escopo;
+
     public EmpresasService(
         IRepositorio<Empresa> empresas,
         IRepositorio<Cliente> clientes,
         AcessoEmpresaService acesso,
-        IProtetorSegredos protetor)
+        IProtetorSegredos protetor,
+        IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _empresas = empresas;
         _clientes = clientes;
         _acesso = acesso;
@@ -363,6 +367,8 @@ public class EmpresasService
 
     private async Task<Resultado> ConferirLimiteAsync(int clienteId, CancellationToken cancelamento)
     {
+        // Conta os CNPJs da rede toda, também quando quem reativa só vê a própria carteira
+        using IDisposable rede = EscopoDadosOpcional.Rede(_escopo, clienteId);
         int ativas = await _empresas.ConsultarSomenteLeitura().CountAsync(e => e.ClienteId == clienteId && e.Ativo, cancelamento);
         return await Cobranca.LimitesPlano.ConferirAsync(_clientes.ConsultarSomenteLeitura(), clienteId, Cobranca.LimitesPlano.Cnpjs, ativas, cancelamento);
     }

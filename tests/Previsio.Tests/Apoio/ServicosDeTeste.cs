@@ -55,9 +55,10 @@ public static class ServicosDeTeste
         return new ClientesService(new Repositorio<Cliente>(db), new Repositorio<Empresa>(db), protetor);
     }
 
-    public static EmpresasService Empresas(PrevisioDbContext db, ProtetorSegredos protetor)
+    public static EmpresasService Empresas(PrevisioDbContext db, ProtetorSegredos protetor, IEscopoDados? escopo = null)
     {
-        return new EmpresasService(new Repositorio<Empresa>(db), new Repositorio<Cliente>(db), Acesso(db), protetor);
+        return new EmpresasService(new Repositorio<Empresa>(db), new Repositorio<Cliente>(db), Acesso(db), protetor,
+            escopo: escopo);
     }
 
     public static CertificadosService Certificados(PrevisioDbContext db, ProtetorSegredos protetor)
@@ -246,7 +247,7 @@ public static class ServicosDeTeste
     }
 
     public static AlertaWhatsAppService AlertaWhatsAppService(
-        PrevisioDbContext db, IEnvioWhatsApp whatsapp, IConfiguration configuracao, TimeProvider relogio)
+        PrevisioDbContext db, IEnvioWhatsApp whatsapp, IConfiguration configuracao, TimeProvider relogio, IEscopoDados? escopo = null)
     {
         return new AlertaWhatsAppService(
             new Repositorio<Cliente>(db),
@@ -260,7 +261,8 @@ public static class ServicosDeTeste
             relogio,
             NullLogger<AlertaWhatsAppService>.Instance,
             Options.Create(new AlertaVencimentosOptions()),
-            Options.Create(new FormasPagamentoOptions()));
+            Options.Create(new FormasPagamentoOptions()),
+            escopo: escopo);
     }
 
     public static MeuWhatsAppService MeuWhatsAppService(PrevisioDbContext db, TimeProvider relogio)
@@ -455,7 +457,7 @@ public static class ServicosDeTeste
         LeitorNFe leitor,
         IEnvioEmail email,
         TimeProvider relogio,
-        ILogger<NotasSoPdfService> logger)
+        ILogger<NotasSoPdfService> logger, IEscopoDados? escopo = null)
     {
         return new NotasSoPdfService(
             new Repositorio<NotaSoPdf>(db),
@@ -466,7 +468,8 @@ public static class ServicosDeTeste
             leitor,
             email,
             relogio,
-            logger);
+            logger,
+            escopo: escopo);
     }
 
     public static BuscaXmlSefazService BuscaXmlSefazService(
@@ -496,7 +499,7 @@ public static class ServicosDeTeste
         IEnvioEmail email,
         IConfiguration configuracao,
         TimeProvider relogio,
-        ILogger<AvisosService> logger)
+        ILogger<AvisosService> logger, IEscopoDados? escopo = null)
     {
         return new AvisosService(
             new Repositorio<Cliente>(db),
@@ -509,7 +512,8 @@ public static class ServicosDeTeste
             email,
             configuracao,
             relogio,
-            logger);
+            logger,
+            escopo: escopo);
     }
 
     public static ContratosService ContratosService(PrevisioDbContext db, TimeProvider relogio)
@@ -544,7 +548,7 @@ public static class ServicosDeTeste
         IConfiguration configuracao,
         TimeProvider relogio,
         ILogger<ResumoSemanalService> logger,
-        IEnvioWhatsApp? whatsapp = null)
+        IEnvioWhatsApp? whatsapp = null, IEscopoDados? escopo = null)
     {
         IEnvioWhatsApp provedor = whatsapp ?? new WhatsAppDeTeste { Configurado = false };
         return new ResumoSemanalService(
@@ -560,7 +564,8 @@ public static class ServicosDeTeste
             relogio,
             logger,
             provedor,
-            EnvioWhatsAppService(db, provedor, relogio));
+            EnvioWhatsAppService(db, provedor, relogio),
+            escopo: escopo);
     }
 
     public static RegistroNotaService RegistroNotaService(PrevisioDbContext db)

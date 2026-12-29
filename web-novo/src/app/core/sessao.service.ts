@@ -48,6 +48,15 @@ export class SessaoService {
    */
   readonly somenteConsulta = computed(() => this.usuario()?.somenteConsulta === true);
 
+  /**
+   * Equipe do BPO com acesso só à própria carteira de clientes finais. A API recorta os dados; as
+   * telas escondem o que é da rede toda (configuração geral, "Sem cliente final", empresa nova).
+   */
+  readonly soCarteira = computed(() => {
+    const usuario = this.usuario();
+    return usuario !== null && usuario.redeBpo === true && usuario.soCarteira === true;
+  });
+
   /** Nome do cliente final do usuário (só para o usuário de cliente final). */
   readonly clienteFinalNome = computed(() => this.usuario()?.clienteFinalNome ?? null);
 

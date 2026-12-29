@@ -13,4 +13,8 @@ public class ClienteFinalDto
     // Empresas (CNPJs) ativas vinculadas
     public int QuantidadeEmpresas { get; set; }
     public int QuantidadeUsuarios { get; set; }
+    // Pessoas ativas da equipe com este cliente final na carteira
+    public List<string> Operadores { get; set; } = new List<string>();
+    // O BPO usa carteiras e ninguém tem este cliente final (ativo) na sua
+    public bool SemOperador { get; set; }
 }

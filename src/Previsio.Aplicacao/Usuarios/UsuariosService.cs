@@ -19,6 +19,8 @@ public class UsuariosService
     private const int TamanhoMaximoNome = 200;
     private const string MensagemNaoEncontrado = "Usuário não encontrado.";
     private const string MensagemEmailEmUso = "Já existe um usuário com esse e-mail.";
+    public const string MensagemCarteiraPerfil = "A carteira é só para a equipe do BPO com o perfil Usuário: o gestor sempre vê todos os clientes finais.";
+    public const string MensagemCarteiraVazia = "Escolha ao menos um cliente final para a carteira.";
     public const string MensagemClienteFinalPerfil = "Usuário de cliente final tem o perfil Cliente (só consulta).";
 
     private readonly IRepositorio<Usuario> _usuarios;
@@ -51,7 +53,7 @@ public class UsuariosService
             }
         }
 
-        IQueryable<Usuario> consulta = _usuarios.ConsultarSomenteLeitura().Include(u => u.ClienteFinal);
+        IQueryable<Usuario> consulta = _usuarios.ConsultarSomenteLeitura().Include(u => u.ClienteFinal).Include(u => u.Carteira);
         if (clienteId.HasValue)
         {
             consulta = consulta.Where(u => u.ClienteId == clienteId.Value);
@@ -159,6 +161,14 @@ public class UsuariosService
         {
             usuario.ClienteFinalId = clienteFinal.Id;
         }
+        if (dados.SoCarteira)
+        {
+            Resultado carteira = await DefinirCarteiraAsync(usuario, dados.Carteira, cancelamento);
+            if (!carteira.Sucesso)
+            {
+                return RepassarCarteira(carteira);
+            }
+        }
         _autenticacao.DefinirSenha(usuario, dados.Senha);
 
         // Limite do plano: o da equipe ou o dos acessos de clientes finais (o admin da Soft.IO não conta)
@@ -201,7 +211,7 @@ public class UsuariosService
     public async Task<Resultado<UsuarioDto>> AlterarAsync(
         ClaimsPrincipal ator, int usuarioId, AlteracaoUsuarioDto dados, CancellationToken cancelamento)
     {
-        Usuario? usuario = await _usuarios.Consultar().FirstOrDefaultAsync(u => u.Id == usuarioId, cancelamento);
+        Usuario? usuario = await _usuarios.Consultar().Include(u => u.Carteira).FirstOrDefaultAsync(u => u.Id == usuarioId, cancelamento);
         if (usuario == null)
         {
             return Resultado<UsuarioDto>.NaoEncontrado(MensagemNaoEncontrado);
@@ -303,6 +313,42 @@ public class UsuariosService
             }
         }
 
+        if (usuario.Perfil != PerfilUsuario.Cliente || usuario.ClienteFinalId.HasValue)
+        {
+            if (dados.SoCarteira == true)
+            {
+                _usuarios.DescartarAlteracoes();
+                return Resultado<UsuarioDto>.Invalido(MensagemCarteiraPerfil);
+            }
+            // Virou gestor ou usuário de cliente final: a carteira não vale mais
+            usuario.SoCarteira = false;
+            usuario.Carteira.Clear();
+        }
+        else if (dados.SoCarteira.HasValue || dados.Carteira != null)
+        {
+            bool antes = usuario.SoCarteira;
+            bool depois = dados.SoCarteira ?? usuario.SoCarteira;
+            if (depois)
+            {
+                Resultado carteira = await DefinirCarteiraAsync(usuario, dados.Carteira, cancelamento);
+                if (!carteira.Sucesso)
+                {
+                    _usuarios.DescartarAlteracoes();
+                    return RepassarCarteira(carteira);
+                }
+            }
+            else
+            {
+                usuario.SoCarteira = false;
+                usuario.Carteira.Clear();
+            }
+            if (antes != depois)
+            {
+                // Muda o que as telas mostram: as sessões abertas precisam entrar de novo
+                AutenticacaoService.RevogarTokens(usuario);
+            }
+        }
+
         if (dados.NovaSenha != null)
         {
             string? erroSenha = RegrasUsuario.ValidarSenha(dados.NovaSenha);
@@ -384,6 +430,64 @@ public class UsuariosService
             return Resultado<ClienteFinal>.Invalido(Bpo.ClientesFinaisService.MensagemInativo);
         }
         return Resultado<ClienteFinal>.Ok(clienteFinal);
+    }
+
+    /// <summary>
+    /// Liga o acesso só à carteira, com os clientes finais informados (nulo mantém os atuais). Todos
+    /// precisam ser desta rede, no modo BPO, e a carteira não pode ficar vazia.
+    /// </summary>
+    private async Task<Resultado> DefinirCarteiraAsync(Usuario usuario, List<int>? clientesFinais, CancellationToken cancelamento)
+    {
+        if (usuario.Perfil != PerfilUsuario.Cliente || usuario.ClienteFinalId.HasValue || !usuario.ClienteId.HasValue)
+        {
+            return Resultado.Invalido(MensagemCarteiraPerfil);
+        }
+        int clienteId = usuario.ClienteId.Value;
+        bool bpo = await _clientes.ExisteAsync(c => c.Id == clienteId && c.EhBpo, cancelamento);
+        if (!bpo)
+        {
+            return Resultado.Invalido(Bpo.ClientesFinaisService.MensagemNaoBpo);
+        }
+        List<int> ids = usuario.Carteira.Select(c => c.ClienteFinalId).ToList();
+        if (clientesFinais != null)
+        {
+            ids = clientesFinais.Distinct().ToList();
+        }
+        if (ids.Count == 0)
+        {
+            return Resultado.Invalido(MensagemCarteiraVazia);
+        }
+        int existentes = await _clientes.ConsultarSomenteLeitura()
+            .Where(c => c.Id == clienteId)
+            .SelectMany(c => c.ClientesFinais)
+            .CountAsync(f => ids.Contains(f.Id), cancelamento);
+        if (existentes != ids.Count)
+        {
+            return Resultado.NaoEncontrado(Bpo.EscopoClienteFinalService.MensagemNaoEncontrado);
+        }
+
+        usuario.SoCarteira = true;
+        usuario.Carteira.RemoveAll(c => !ids.Contains(c.ClienteFinalId));
+        foreach (int id in ids)
+        {
+            if (!usuario.Carteira.Any(c => c.ClienteFinalId == id))
+            {
+                var item = new ClienteDaCarteira();
+                item.UsuarioId = usuario.Id;
+                item.ClienteFinalId = id;
+                usuario.Carteira.Add(item);
+            }
+        }
+        return Resultado.Ok();
+    }
+
+    private static Resultado<UsuarioDto> RepassarCarteira(Resultado erro)
+    {
+        if (erro.Tipo == TipoResultado.NaoEncontrado)
+        {
+            return Resultado<UsuarioDto>.NaoEncontrado(erro.Mensagem);
+        }
+        return Resultado<UsuarioDto>.Invalido(erro.Mensagem ?? "");
     }
 
     private static Resultado<UsuarioDto> Repassar(Resultado<ClienteFinal> erro)

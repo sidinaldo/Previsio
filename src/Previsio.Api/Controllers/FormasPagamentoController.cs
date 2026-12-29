@@ -28,6 +28,11 @@ public class FormasPagamentoController : PrevisioControllerBase
         {
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
+        if (User.SoCarteira() && !clienteFinalId.HasValue)
+        {
+            // O geral é de quem vê todos os clientes finais
+            return Forbid();
+        }
         return Responder(await _formas.ObterAsync(clienteId, clienteFinalId, cancelamento));
     }
 
@@ -38,6 +43,11 @@ public class FormasPagamentoController : PrevisioControllerBase
         if (!User.PodeAcessarCliente(clienteId))
         {
             return NotFound(ClientesService.MensagemNaoEncontrado);
+        }
+        if (User.SoCarteira() && !clienteFinalId.HasValue)
+        {
+            // O geral é de quem vê todos os clientes finais
+            return Forbid();
         }
         return Responder(await _formas.AlterarPadraoAsync(clienteId, clienteFinalId, dados, cancelamento));
     }
@@ -51,6 +61,11 @@ public class FormasPagamentoController : PrevisioControllerBase
         {
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
+        if (User.SoCarteira() && !clienteFinalId.HasValue)
+        {
+            // O geral é de quem vê todos os clientes finais
+            return Forbid();
+        }
         return Responder(await _formas.SalvarRegraAsync(clienteId, clienteFinalId, dados, cancelamento));
     }
 
@@ -62,6 +77,6 @@ public class FormasPagamentoController : PrevisioControllerBase
         {
             return NotFound(ClientesService.MensagemNaoEncontrado);
         }
-        return Responder(await _formas.RemoverRegraAsync(clienteId, regraId, cancelamento));
+        return Responder(await _formas.RemoverRegraAsync(clienteId, regraId, User.SoCarteira(), cancelamento));
     }
 }

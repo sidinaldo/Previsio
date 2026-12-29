@@ -21,6 +21,8 @@ public static class UsuarioMapeamento
         {
             dto.ClienteFinalNome = usuario.ClienteFinal.Nome;
         }
+        dto.SoCarteira = usuario.SoCarteira;
+        dto.Carteira = usuario.Carteira.Select(c => c.ClienteFinalId).OrderBy(id => id).ToList();
         dto.SomenteConsulta = usuario.ClienteFinalId.HasValue;
         dto.PodeAlterarSaldoInicial = Perfis.PodeAlterarSaldoInicial(usuario.Perfil);
         return dto;

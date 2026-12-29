@@ -17,6 +17,24 @@ public class Usuario
     public int? ClienteFinalId { get; set; }
     public ClienteFinal? ClienteFinal { get; set; }
 
+    // Só para a equipe do BPO (perfil Cliente): ligado, a pessoa só vê os clientes finais da carteira.
+    // Desligado (padrão), vê todos
+    public bool SoCarteira { get; set; }
+    public List<ClienteDaCarteira> Carteira { get; set; } = new List<ClienteDaCarteira>();
+
+    /// <summary>
+    /// A pessoa da equipe do BPO pode ver este cliente final? Nulo = o que não tem cliente final, só para
+    /// quem vê todos. Precisa da Carteira carregada: sem ela, quem é restrito não vê nada.
+    /// </summary>
+    public bool VeClienteFinal(int? clienteFinalId)
+    {
+        if (!SoCarteira)
+        {
+            return true;
+        }
+        return clienteFinalId.HasValue && Carteira.Any(c => c.ClienteFinalId == clienteFinalId.Value);
+    }
+
     public string Nome { get; set; } = "";
     public string Email { get; set; } = "";
     public string SenhaHash { get; set; } = "";

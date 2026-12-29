@@ -47,6 +47,14 @@ public static class UsuarioDeTeste
         return principal;
     }
 
+    /// <summary>Equipe do BPO com acesso só à carteira, como a validação do token deixa na requisição.</summary>
+    public static ClaimsPrincipal PrincipalDaCarteira(int clienteId, int usuarioId, params int[] clientesFinais)
+    {
+        ClaimsPrincipal principal = Principal(usuarioId, Perfis.Cliente, clienteId);
+        ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(ClaimsPrevisio.Carteira, string.Join(",", clientesFinais)));
+        return principal;
+    }
+
     public static ClaimsPrincipal PrincipalAdmin()
     {
         return Principal(1, Perfis.Admin, null);
@@ -66,7 +74,7 @@ public static class UsuarioDeTeste
         return new ClaimsPrincipal(identidade);
     }
 
-    private static ControllerContext Contexto(ClaimsPrincipal usuario)
+    public static ControllerContext Contexto(ClaimsPrincipal usuario)
     {
         var contextoHttp = new DefaultHttpContext();
         contextoHttp.User = usuario;

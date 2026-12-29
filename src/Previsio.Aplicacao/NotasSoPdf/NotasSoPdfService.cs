@@ -46,6 +46,8 @@ public class NotasSoPdfService
     private readonly TimeProvider _relogio;
     private readonly ILogger<NotasSoPdfService> _logger;
 
+    private readonly IEscopoDados? _escopo;
+
     public NotasSoPdfService(
         IRepositorio<NotaSoPdf> notasSoPdf,
         IRepositorio<NotaFiscal> notas,
@@ -55,8 +57,10 @@ public class NotasSoPdfService
         LeitorNFe leitor,
         IEnvioEmail email,
         TimeProvider relogio,
-        ILogger<NotasSoPdfService> logger)
+        ILogger<NotasSoPdfService> logger,
+        IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _notasSoPdf = notasSoPdf;
         _notas = notas;
         _clientes = clientes;
@@ -130,6 +134,8 @@ public class NotasSoPdfService
                 + ChaveAcesso.Numero(item.ChaveAcesso) + ".");
         }
 
+        // A nota pode ser de um CNPJ fora da carteira de quem anexou: a busca da empresa é na rede toda
+        using IDisposable rede = EscopoDadosOpcional.Rede(_escopo, item.ClienteId);
         await _registro.RegistrarAsync(item.ClienteId, nota, item.OrigemEmail, item.EmpresaCaixaId, cancelamento);
         int? notaId = await _notas.Consultar()
             .Where(n => n.ClienteId == item.ClienteId && n.ChaveAcesso == nota.ChaveAcesso)
@@ -162,6 +168,7 @@ public class NotasSoPdfService
             return Resultado.Invalido(MensagemChaveInvalida);
         }
 
+        using IDisposable rede = EscopoDadosOpcional.Rede(_escopo, item.ClienteId);
         bool outraComAMesmaChave = await _notasSoPdf.Consultar().AnyAsync(
             n => n.ClienteId == item.ClienteId && n.Id != item.Id && n.ChaveAcesso == digitos && Abertas.Contains(n.Situacao), cancelamento);
         if (outraComAMesmaChave)

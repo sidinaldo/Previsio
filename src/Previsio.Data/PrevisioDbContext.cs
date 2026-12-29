@@ -51,6 +51,25 @@ public class PrevisioDbContext : DbContext
         }
     }
 
+    /// <summary>Sem recorte por carteira (o normal: só quem é da equipe do BPO com acesso restrito tem).</summary>
+    public bool CarteiraDesligada
+    {
+        get { return _escopo == null || _escopo.VeTodasAsRedes || _escopo.Carteira == null; }
+    }
+
+    /// <summary>Os clientes finais visíveis quando há recorte por carteira.</summary>
+    public List<int> CarteiraDoFiltro
+    {
+        get
+        {
+            if (_escopo == null || _escopo.Carteira == null)
+            {
+                return new List<int>();
+            }
+            return _escopo.Carteira.ToList();
+        }
+    }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         // Filtro de rede nos dois lados (a empresa e o que pende dela): o aviso do EF não se aplica
@@ -58,6 +77,7 @@ public class PrevisioDbContext : DbContext
     }
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<ClienteDaCarteira> ClientesDaCarteira => Set<ClienteDaCarteira>();
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<ClienteFinal> ClientesFinais => Set<ClienteFinal>();
     public DbSet<CaixaPrevisio> CaixasPrevisio => Set<CaixaPrevisio>();
@@ -224,6 +244,14 @@ public class PrevisioDbContext : DbContext
             entidade.HasOne(f => f.Cliente)
                 .WithMany(c => c.ClientesFinais)
                 .HasForeignKey(f => f.ClienteId);
+        });
+
+        modelBuilder.Entity<ClienteDaCarteira>(entidade =>
+        {
+            entidade.ToTable("carteiras_usuarios");
+            entidade.HasKey(c => new { c.UsuarioId, c.ClienteFinalId });
+            entidade.HasOne(c => c.Usuario).WithMany(u => u.Carteira).HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            entidade.HasOne(c => c.ClienteFinal).WithMany().HasForeignKey(c => c.ClienteFinalId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<NotaSoPdf>(entidade =>
@@ -519,32 +547,49 @@ public class PrevisioDbContext : DbContext
     /// EmpresaId (pela rede da empresa), só aparece para a rede do escopo. Plano, EventoGateway, CaixaPrevisio e
     /// ConfiguracaoSaas não pertencem a uma rede e ficam fora. IgnoreQueryFilters não é usado no código: quem precisa ver mais
     /// de uma rede declara IEscopoDados.UsarSistema.
+    /// Dentro da rede do BPO, quem só tem acesso à própria carteira (CarteiraDoFiltro) vê apenas o que é das
+    /// empresas daqueles clientes finais; o que não tem empresa ou cliente final não aparece para ele.
     /// </summary>
     private void AplicarFiltroDeRede(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Cliente>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Id == RedeDoFiltro);
 
         // Com ClienteId
-        modelBuilder.Entity<Empresa>().HasQueryFilter(e => FiltroDeRedeDesligado || e.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<ClienteFinal>().HasQueryFilter(f => FiltroDeRedeDesligado || f.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<ClienteDaCarteira>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Usuario!.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<Empresa>().HasQueryFilter(e => FiltroDeRedeDesligado || (e.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (e.ClienteFinalId != null && CarteiraDoFiltro.Contains(e.ClienteFinalId.Value)))));
+        modelBuilder.Entity<ClienteFinal>().HasQueryFilter(f => FiltroDeRedeDesligado || (f.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || CarteiraDoFiltro.Contains(f.Id))));
         modelBuilder.Entity<Usuario>().HasQueryFilter(u => FiltroDeRedeDesligado || u.ClienteId == RedeDoFiltro);
         modelBuilder.Entity<Assinatura>().HasQueryFilter(a => FiltroDeRedeDesligado || a.ClienteId == RedeDoFiltro);
         modelBuilder.Entity<Fatura>().HasQueryFilter(f => FiltroDeRedeDesligado || f.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<NotaFiscal>().HasQueryFilter(n => FiltroDeRedeDesligado || n.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<NotaSoPdf>().HasQueryFilter(n => FiltroDeRedeDesligado || n.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<RegraCategoria>().HasQueryFilter(r => FiltroDeRedeDesligado || r.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<RegraFormaPagamento>().HasQueryFilter(r => FiltroDeRedeDesligado || r.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<FalhaProcessamento>().HasQueryFilter(f => FiltroDeRedeDesligado || f.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<Aviso>().HasQueryFilter(a => FiltroDeRedeDesligado || a.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<EmailIgnorado>().HasQueryFilter(e => FiltroDeRedeDesligado || e.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<NotaFiscal>().HasQueryFilter(n => FiltroDeRedeDesligado || (n.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (n.EmpresaId != null && n.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(n.Empresa!.ClienteFinalId.Value)))));
+        modelBuilder.Entity<NotaSoPdf>().HasQueryFilter(n => FiltroDeRedeDesligado || (n.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || Set<Empresa>().Any(e => e.Id == (n.EmpresaDestinoId ?? n.EmpresaCaixaId) && e.ClienteFinalId != null && CarteiraDoFiltro.Contains(e.ClienteFinalId.Value)))));
+        modelBuilder.Entity<RegraCategoria>().HasQueryFilter(r => FiltroDeRedeDesligado || (r.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || r.ClienteFinalId == null || CarteiraDoFiltro.Contains(r.ClienteFinalId.Value))));
+        modelBuilder.Entity<RegraFormaPagamento>().HasQueryFilter(r => FiltroDeRedeDesligado || (r.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || r.ClienteFinalId == null || CarteiraDoFiltro.Contains(r.ClienteFinalId.Value))));
+        modelBuilder.Entity<FalhaProcessamento>().HasQueryFilter(f => FiltroDeRedeDesligado || (f.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (f.EmpresaId != null && f.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(f.Empresa!.ClienteFinalId.Value)))));
+        modelBuilder.Entity<Aviso>().HasQueryFilter(a => FiltroDeRedeDesligado || (a.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || Set<Empresa>().Any(e => e.Id == a.EmpresaId && e.ClienteFinalId != null && CarteiraDoFiltro.Contains(e.ClienteFinalId.Value)))));
+        modelBuilder.Entity<EmailIgnorado>().HasQueryFilter(e => FiltroDeRedeDesligado || (e.ClienteId == RedeDoFiltro && CarteiraDesligada));
         modelBuilder.Entity<EnvioWhatsApp>().HasQueryFilter(e => FiltroDeRedeDesligado || e.ClienteId == RedeDoFiltro);
 
         // Só com EmpresaId (ou da nota): pela rede da empresa
-        modelBuilder.Entity<ContaPagarSincronizada>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Empresa!.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<ContaReceberSincronizada>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Empresa!.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<CategoriaFinanceira>().HasQueryFilter(c => FiltroDeRedeDesligado || c.Empresa!.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<FormaPagamento>().HasQueryFilter(f => FiltroDeRedeDesligado || f.Empresa!.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<FornecedorErp>().HasQueryFilter(f => FiltroDeRedeDesligado || f.Empresa!.ClienteId == RedeDoFiltro);
-        modelBuilder.Entity<ParcelaNota>().HasQueryFilter(p => FiltroDeRedeDesligado || p.NotaFiscal!.ClienteId == RedeDoFiltro);
+        modelBuilder.Entity<ContaPagarSincronizada>().HasQueryFilter(c => FiltroDeRedeDesligado || (c.Empresa!.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (c.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(c.Empresa!.ClienteFinalId.Value)))));
+        modelBuilder.Entity<ContaReceberSincronizada>().HasQueryFilter(c => FiltroDeRedeDesligado || (c.Empresa!.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (c.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(c.Empresa!.ClienteFinalId.Value)))));
+        modelBuilder.Entity<CategoriaFinanceira>().HasQueryFilter(c => FiltroDeRedeDesligado || (c.Empresa!.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (c.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(c.Empresa!.ClienteFinalId.Value)))));
+        modelBuilder.Entity<FormaPagamento>().HasQueryFilter(f => FiltroDeRedeDesligado || (f.Empresa!.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (f.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(f.Empresa!.ClienteFinalId.Value)))));
+        modelBuilder.Entity<FornecedorErp>().HasQueryFilter(f => FiltroDeRedeDesligado || (f.Empresa!.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (f.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(f.Empresa!.ClienteFinalId.Value)))));
+        modelBuilder.Entity<ParcelaNota>().HasQueryFilter(p => FiltroDeRedeDesligado || (p.NotaFiscal!.ClienteId == RedeDoFiltro
+            && (CarteiraDesligada || (p.NotaFiscal!.Empresa!.ClienteFinalId != null && CarteiraDoFiltro.Contains(p.NotaFiscal!.Empresa!.ClienteFinalId.Value)))));
     }
 }

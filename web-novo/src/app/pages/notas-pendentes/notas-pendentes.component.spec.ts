@@ -30,7 +30,7 @@ async function montar(ativo: boolean, embutido = false) {
     imports: [NotasPendentesComponent],
     providers: [erpDeTeste(), provideRouter([]), provideBpoDeTeste(bpo),
       { provide: PrevisioService, useValue: api },
-      { provide: SessaoService, useValue: { clienteId: signal(5), ehAdmin: signal(false), somenteConsulta: signal(false) } }
+      { provide: SessaoService, useValue: { clienteId: signal(5), ehAdmin: signal(false), somenteConsulta: signal(false), soCarteira: signal(false) } }
     ]
   });
   const fixture = TestBed.createComponent(NotasPendentesComponent);

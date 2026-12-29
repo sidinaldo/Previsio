@@ -39,12 +39,17 @@ import { BpoService } from '../../core/bpo.service';
             @if (bpo.ativo() && sessao.gereUsuarios()) {
               <app-clientes-finais id="clientes-finais" />
             }
-            <app-conferencia-bling [clienteId]="id" />
-            <app-fluxo-caixa [clienteId]="id" />
+            <!-- As configurações da rede toda são de quem vê todos os clientes finais -->
+            @if (!sessao.soCarteira()) {
+              <app-conferencia-bling [clienteId]="id" />
+              <app-fluxo-caixa [clienteId]="id" />
+            }
             <app-categorias id="categorias" [clienteId]="id" />
             <app-formas-pagamento id="formas-pagamento" [clienteId]="id" />
-            <app-alertas-vencimento [clienteId]="id" />
-            <app-resumo-semanal [clienteId]="id" />
+            @if (!sessao.soCarteira()) {
+              <app-alertas-vencimento [clienteId]="id" />
+              <app-resumo-semanal [clienteId]="id" />
+            }
             @if (sessao.gereUsuarios()) {
               <app-limite-desvio id="limite-desvio" />
             }

@@ -17,9 +17,18 @@ public interface IEscopoDados
     /// <summary>A rede visível; nulo (sem VeTodasAsRedes) = não vê dado de nenhuma rede.</summary>
     int? ClienteId { get; }
 
+    /// <summary>
+    /// Os clientes finais visíveis para quem, na equipe do BPO, só tem acesso à própria carteira.
+    /// Nulo = sem esse recorte; lista vazia = não vê dado de nenhum cliente final.
+    /// </summary>
+    IReadOnlyList<int>? Carteira { get; }
+
     /// <summary>Desliga o filtro até o Dispose. Só para o que precisa ver mais de uma rede.</summary>
     IDisposable UsarSistema();
 
     /// <summary>Mostra só a rede informada até o Dispose (a rede que o job está processando).</summary>
     IDisposable UsarRede(int clienteId);
+
+    /// <summary>Como UsarRede, só com os clientes finais informados (o que a pessoa da carteira vê).</summary>
+    IDisposable UsarCarteira(int clienteId, IReadOnlyList<int> clientesFinais);
 }

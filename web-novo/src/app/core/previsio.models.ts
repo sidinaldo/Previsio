@@ -459,6 +459,9 @@ export interface Usuario {
   redeBpo?: boolean;
   /** Só consulta (painel, dossiê, contas, notas): sem cadastro nem configuração. */
   somenteConsulta?: boolean;
+  /** Equipe do BPO: só vê os clientes finais da carteira (a lista vem só no cadastro de usuários). */
+  soCarteira?: boolean;
+  carteira?: number[];
   /** Admin e Gestor informam o saldo inicial das empresas; o Cliente só vê (decidido pela API). */
   podeAlterarSaldoInicial?: boolean;
 }
@@ -487,6 +490,9 @@ export interface NovoUsuario {
   clienteId: number | null;
   /** Rede BPO: usuário de um cliente final (perfil Cliente, só consulta). Vazio = do BPO. */
   clienteFinalId?: number | null;
+  /** Rede BPO, equipe com perfil Cliente: vê só os clientes finais da carteira. */
+  soCarteira?: boolean;
+  carteira?: number[];
 }
 
 /** PUT /api/usuarios/{id}: só os campos enviados mudam. */
@@ -499,6 +505,9 @@ export interface AlteracaoUsuario {
   novaSenha?: string;
   /** Rede BPO: muda o cliente final; 0 = passa a ser usuário do BPO. */
   clienteFinalId?: number;
+  /** Rede BPO: false = vê todos os clientes finais; true = só os da carteira (a lista troca a anterior). */
+  soCarteira?: boolean;
+  carteira?: number[];
 }
 
 export interface RespostaLogin {
@@ -1237,6 +1246,10 @@ export interface ClienteFinal {
   ativo: boolean;
   quantidadeEmpresas: number;
   quantidadeUsuarios: number;
+  /** Pessoas da equipe com este cliente final na carteira. */
+  operadores?: string[];
+  /** O BPO usa carteiras e ninguém tem este cliente final na sua. */
+  semOperador?: boolean;
 }
 
 export interface NovoClienteFinal {

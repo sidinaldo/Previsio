@@ -4,6 +4,7 @@ using Previsio.Aplicacao.Clientes;
 using Previsio.Aplicacao.Resumos;
 using Previsio.Aplicacao.Dtos;
 using Previsio.Aplicacao.Autenticacao;
+using Previsio.Api.Autenticacao;
 
 namespace Previsio.Api.Controllers;
 
@@ -32,6 +33,7 @@ public class ResumoSemanalController : PrevisioControllerBase
     }
 
     [HttpPut]
+    [SoQuemVeTodos]
     public async Task<ActionResult<ResumoSemanalDto>> Alterar(
         int clienteId, AlteracaoResumoSemanalDto dados, CancellationToken cancelamento)
     {

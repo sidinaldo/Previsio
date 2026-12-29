@@ -65,6 +65,24 @@ public class EscopoDados : IEscopoDados
         }
     }
 
+    public IReadOnlyList<int>? Carteira
+    {
+        get
+        {
+            NivelEscopoDados? declarado = Atual();
+            if (declarado != null)
+            {
+                return declarado.Carteira;
+            }
+            ClaimsPrincipal? usuario = _usuario();
+            if (usuario == null || !usuario.SoCarteira())
+            {
+                return null;
+            }
+            return usuario.Carteira();
+        }
+    }
+
     public IDisposable UsarSistema()
     {
         return Empilhar(new NivelEscopoDados(true, null));
@@ -73,6 +91,11 @@ public class EscopoDados : IEscopoDados
     public IDisposable UsarRede(int clienteId)
     {
         return Empilhar(new NivelEscopoDados(false, clienteId));
+    }
+
+    public IDisposable UsarCarteira(int clienteId, IReadOnlyList<int> clientesFinais)
+    {
+        return Empilhar(new NivelEscopoDados(false, clienteId, clientesFinais));
     }
 
     private IDisposable Empilhar(NivelEscopoDados nivel)

@@ -23,6 +23,7 @@ public class DuasRedes
             { "Cliente", db => db.Clientes.Select(x => x.Id) },
             { "Empresa", db => db.Empresas.Select(x => x.Id) },
             { "ClienteFinal", db => db.ClientesFinais.Select(x => x.Id) },
+            { "ClienteDaCarteira", db => db.ClientesDaCarteira.Select(x => x.ClienteFinalId) },
             { "Usuario", db => db.Usuarios.Select(x => x.Id) },
             { "Assinatura", db => db.Assinaturas.Select(x => x.Id) },
             { "Fatura", db => db.Faturas.Select(x => x.Id) },
@@ -92,6 +93,7 @@ public class DuasRedes
         usuario.Perfil = PerfilUsuario.Gestor;
         usuario.ClienteId = rede.Id;
         db.Usuarios.Add(usuario);
+        db.ClientesDaCarteira.Add(new ClienteDaCarteira { Usuario = usuario, ClienteFinal = final });
 
         var assinatura = new Assinatura();
         assinatura.ClienteId = rede.Id;
@@ -180,6 +182,7 @@ public class DuasRedes
 
         ids["Empresa"] = empresa.Id;
         ids["ClienteFinal"] = final.Id;
+        ids["ClienteDaCarteira"] = final.Id;
         ids["Usuario"] = usuario.Id;
         ids["Assinatura"] = assinatura.Id;
         ids["Fatura"] = fatura.Id;

@@ -24,6 +24,7 @@ Bling ──→ Sincronização (30 min) ──→ Painel, relatórios e avisos
 | Relatórios | Dossiê financeiro (projeção de caixa 30/60/90 dias, saúde dos lançamentos, comparativo e ranking), DRE gerencial e realizado × previsto; PDF (impressão) e Excel |
 | Avisos | Sininho; e-mail diário do que vence hoje e amanhã e das vencidas; resumo semanal por e-mail; alerta e resumo também por WhatsApp quando a Evolution API está configurada (`WhatsApp:*`) e o usuário cadastrou e autorizou o número |
 | Modo BPO | Uma rede BPO cadastra clientes finais, liga cada CNPJ a um deles e cria usuários do cliente final, que só consultam as próprias empresas |
+| Carteira por operador | Em Usuários, o gestor escolhe quem da equipe do BPO vê todos os clientes finais (padrão) ou só os da carteira. O recorte é no banco (filtro global) e vale para telas, planilhas, alertas, avisos e resumo; cliente final fora de todas as carteiras aparece como "Sem operador" em Configurações |
 | Contrato e cobrança | Teste grátis de 15 dias; planos com limite de CNPJs, usuários e clientes finais; assinatura e faturas pelo Asaas (desligada sem as chaves `Asaas:*`) |
 
 ### De onde vêm as notas
@@ -255,6 +256,7 @@ Todas as rotas `/api` exigem login, menos `POST /api/auth/login`, `POST /api/aut
 | `Admin` (Soft.IO) | Tudo: todas as redes, cadastro de clientes, planos, contrato e cobrança, saúde, execução manual dos jobs |
 | `Gestor` | A própria rede, e também cadastra os usuários dela, o saldo inicial das empresas e vê o plano e as faturas |
 | `Cliente` | Só os dados da própria rede (painel, contas, notas, empresas, relatórios, configurações) |
+| Usuário com "Só a carteira" (BPO) | O mesmo do Usuário, mas só dos clientes finais da carteira dele; não muda as configurações gerais do BPO nem cadastra empresa |
 | Usuário de cliente final (BPO) | Só consulta: painel, contas, notas e relatórios das empresas do cliente final dele |
 
 Pedido de dado de outra rede responde `403` ou `404` (o `404` não revela se o id existe). Além das checagens de cada
@@ -407,7 +409,7 @@ os usuários da própria rede; "consulta" = também para o usuário de cliente f
 | DELETE | `/api/empresas/{id}/bling` | Desconectar do Bling (apaga os tokens) |
 | GET | `/api/bling/callback` | Retorno do OAuth (sem login) |
 | GET/POST | `/api/usuarios` | Listar (`?clienteId=`) / cadastrar usuários (admin: todos; gestor: os da própria rede) |
-| PUT | `/api/usuarios/{id}` | Nome, e-mail, perfil, ativar/desativar, redefinir senha (admin e gestor) |
+| PUT | `/api/usuarios/{id}` | Nome, e-mail, perfil, ativar/desativar, redefinir senha, carteira do operador (`soCarteira` e `carteira`, só BPO) (admin e gestor) |
 | POST | `/api/email/testar` | Testa a conexão com uma caixa IMAP, sem ler nada (só admin) |
 
 **Modo BPO**

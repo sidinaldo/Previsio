@@ -41,6 +41,8 @@ public class ResumoSemanalService
     private readonly IEnvioWhatsApp _whatsapp;
     private readonly EnvioWhatsAppService _envioWhatsApp;
 
+    private readonly IEscopoDados? _escopo;
+
     public ResumoSemanalService(
         IRepositorio<Cliente> clientes,
         IRepositorio<Usuario> usuarios,
@@ -54,8 +56,10 @@ public class ResumoSemanalService
         TimeProvider relogio,
         ILogger<ResumoSemanalService> logger,
         IEnvioWhatsApp whatsapp,
-        EnvioWhatsAppService envioWhatsApp)
+        EnvioWhatsAppService envioWhatsApp,
+        IEscopoDados? escopo = null)
     {
+        _escopo = escopo;
         _whatsapp = whatsapp;
         _envioWhatsApp = envioWhatsApp;
         _clientes = clientes;
@@ -228,19 +232,33 @@ public class ResumoSemanalService
         try
         {
             List<Usuario> usuarios = await DestinatariosWhatsApp.Da(_usuarios.ConsultarSomenteLeitura(), cliente.Id)
+                .Include(u => u.Carteira)
                 .OrderBy(u => u.Id)
                 .ToListAsync(cancelamento);
             if (usuarios.Count == 0)
             {
                 return;
             }
-            if (resumo == null)
-            {
-                resumo = await MontarAsync(cliente, cancelamento);
-            }
             foreach (Usuario usuario in usuarios)
             {
-                string texto = ModeloWhatsAppResumo.Montar(resumo, usuario, UrlFront());
+                ResumoSemanal doUsuario;
+                if (cliente.EhBpo && usuario.SoCarteira)
+                {
+                    // Só os clientes finais da carteira dele: o filtro do banco recorta tudo
+                    using (EscopoDadosOpcional.Carteira(_escopo, usuario))
+                    {
+                        doUsuario = await MontarAsync(cliente, cancelamento);
+                    }
+                }
+                else
+                {
+                    if (resumo == null)
+                    {
+                        resumo = await MontarAsync(cliente, cancelamento);
+                    }
+                    doUsuario = resumo;
+                }
+                string texto = ModeloWhatsAppResumo.Montar(doUsuario, usuario, UrlFront());
                 await _envioWhatsApp.EnviarAsync(cliente.Id, usuario, TipoEnvioWhatsApp.ResumoSemanal, agoraLocal.Date, texto, cancelamento);
             }
         }
@@ -278,7 +296,7 @@ public class ResumoSemanalService
             await EnviarParaAsync(resumo, destinatarios, cancelamento);
         }
 
-        List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null).ToList();
+        List<Usuario> doBpo = usuarios.Where(u => u.ClienteFinalId == null && u.VeClienteFinal(null)).ToList();
         int semVinculo = await _empresas.ConsultarSomenteLeitura()
             .CountAsync(e => e.ClienteId == clienteId && e.Ativo && e.ClienteFinalId == null, cancelamento);
         if (doBpo.Count > 0 && semVinculo > 0)
@@ -441,6 +459,7 @@ public class ResumoSemanalService
     private Task<List<Usuario>> DestinatariosAsync(int clienteId, CancellationToken cancelamento)
     {
         return _usuarios.ConsultarSomenteLeitura()
+            .Include(u => u.Carteira)
             .Where(u => u.Ativo && u.Perfil != PerfilUsuario.Admin && u.ClienteId == clienteId)
             .OrderBy(u => u.Id)
             .ToListAsync(cancelamento);

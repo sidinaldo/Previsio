@@ -42,6 +42,28 @@ public static class UsuarioLogado
         return usuario.ClienteFinalId().HasValue;
     }
 
+    /// <summary>Pessoa da equipe do BPO que só vê os clientes finais da própria carteira.</summary>
+    public static bool SoCarteira(this ClaimsPrincipal usuario)
+    {
+        return usuario.FindFirst(ClaimsPrevisio.Carteira) != null;
+    }
+
+    /// <summary>Os clientes finais da carteira; vazio quando não há nenhum.</summary>
+    public static IReadOnlyList<int> Carteira(this ClaimsPrincipal usuario)
+    {
+        var ids = new List<int>();
+        string texto = usuario.FindFirst(ClaimsPrevisio.Carteira)?.Value ?? "";
+        foreach (string parte in texto.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int id;
+            if (int.TryParse(parte, NumberStyles.None, CultureInfo.InvariantCulture, out id))
+            {
+                ids.Add(id);
+            }
+        }
+        return ids;
+    }
+
     /// <summary>
     /// Administrador acessa qualquer cliente; os demais, só o próprio.
     /// </summary>

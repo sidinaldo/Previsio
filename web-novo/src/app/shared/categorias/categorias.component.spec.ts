@@ -30,7 +30,7 @@ describe('CategoriasComponent', () => {
       salvarRegraCategoria: vi.fn(() => of(dados)),
       removerRegraCategoria: vi.fn(() => of({ ...dados, regras: [] }))
     };
-    TestBed.configureTestingModule({ imports: [CategoriasComponent], providers: [erpDeTeste(), provideBpoDeTeste(bpo), { provide: SessaoService, useValue: { clienteId: signal(7) } }, { provide: PrevisioService, useValue: api }] });
+    TestBed.configureTestingModule({ imports: [CategoriasComponent], providers: [erpDeTeste(), provideBpoDeTeste(bpo), { provide: SessaoService, useValue: { clienteId: signal(7), soCarteira: signal(false) } }, { provide: PrevisioService, useValue: api }] });
     const fixture = TestBed.createComponent(CategoriasComponent);
     fixture.componentRef.setInput('clienteId', 7);
     fixture.autoDetectChanges();

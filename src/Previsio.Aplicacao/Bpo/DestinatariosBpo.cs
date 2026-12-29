@@ -9,7 +9,7 @@ namespace Previsio.Aplicacao.Bpo;
 public static class DestinatariosBpo
 {
     /// <summary>
-    /// usuariosDaRede: os usuários ativos (não admin) da rede do BPO, do BPO e dos clientes finais.
+    /// usuariosDaRede (com a Carteira carregada): os usuários ativos (não admin) da rede do BPO, do BPO e dos clientes finais.
     /// </summary>
     public static List<Usuario> Do(ClienteFinal clienteFinal, List<Usuario> usuariosDaRede)
     {
@@ -18,7 +18,7 @@ public static class DestinatariosBpo
         bool paraClienteFinal = clienteFinal.DestinoAlertas == DestinoAlertasBpo.ClienteFinal || clienteFinal.DestinoAlertas == DestinoAlertasBpo.Ambos;
         if (paraBpo)
         {
-            lista.AddRange(usuariosDaRede.Where(u => u.ClienteFinalId == null));
+            lista.AddRange(usuariosDaRede.Where(u => u.ClienteFinalId == null && u.VeClienteFinal(clienteFinal.Id)));
         }
         if (paraClienteFinal)
         {

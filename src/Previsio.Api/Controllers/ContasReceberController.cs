@@ -75,6 +75,7 @@ public class ContasReceberController : PrevisioControllerBase
     }
 
     [HttpPut("api/clientes/{clienteId:int}/fluxo-caixa")]
+    [SoQuemVeTodos]
     public async Task<ActionResult<FluxoCaixaDto>> AlterarFluxoCaixa(int clienteId, FluxoCaixaDto dados, CancellationToken cancelamento)
     {
         if (!User.PodeAcessarCliente(clienteId))
